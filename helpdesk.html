@@ -2323,12 +2323,12 @@ async function viewTicket(ticketId) {
     body += '<div class="reply-thread">'
     ;[...replies].reverse().forEach(r => {
       const author = S.users.find(u => u.id === r.author_id)
-      const initials = author ? author.full_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : '?'
+      const initials = author ? author.full_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : (r.author_id ? '?' : '⚙️')
       body += '<div class="reply-item">'
       body += '<div class="reply-avatar">' + initials + '</div>'
       body += '<div class="reply-body' + (r.is_internal ? ' internal' : '') + '">'
       body += '<div class="reply-header">'
-      body += '<span class="reply-author">' + (author ? author.full_name : '—') + (r.is_internal ? ' <span style="font-size:10px;color:var(--amber);">[Internal]</span>' : '') + '</span>'
+      body += '<span class="reply-author">' + (author ? author.full_name : (r.author_id ? '—' : 'System (CSR)')) + (r.is_internal ? ' <span style="font-size:10px;color:var(--amber);">[Internal]</span>' : '') + '</span>'
       body += '<span class="reply-time">' + formatDate(r.created_at) + '</span>'
       body += '</div>'
       body += '<div class="reply-text">' + r.body + '</div>'
