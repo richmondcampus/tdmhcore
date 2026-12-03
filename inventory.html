@@ -199,6 +199,31 @@ tr:hover td{background:var(--surf2);}
 .tl-dot.created{background:var(--accent-a);border-color:var(--accent);}
 .tl-dot.transferred{background:var(--blue-a);border-color:var(--blue);}
 .tl-dot.repaired{background:var(--amber-a);border-color:var(--amber);}
+.sr-box{margin-bottom:16px;}
+.sr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+.sr-head .sr-dim{text-transform:none;letter-spacing:0;font-weight:500;}
+.sr-dim{color:var(--txt3);}
+.sr-empty{font-size:12.5px;color:var(--txt2);background:var(--surf2);border:1px dashed var(--bdr2);border-radius:10px;padding:12px 14px;}
+.sr-card{border:1px solid var(--bdr);border-radius:10px;padding:12px 14px;margin-bottom:8px;background:var(--surf2);}
+.sr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;}
+.sr-id{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent);}
+.sr-src{color:var(--txt2);}
+.sr-out{margin-left:auto;font-weight:700;font-size:11px;padding:2px 9px;border-radius:999px;}
+.sr-out.green{background:var(--green-a,rgba(18,119,58,.12));color:var(--green,#12773A);}
+.sr-out.red{background:var(--red-a);color:var(--red);}
+.sr-out.amber{background:var(--amber-a);color:var(--amber);}
+.sr-out.grey{background:var(--surf3,#eee);color:var(--txt2);}
+.sr-title{font-size:14px;font-weight:700;margin:6px 0 6px;}
+.sr-meta{display:grid;gap:3px;font-size:12.5px;}
+.sr-meta span{display:inline-block;min-width:82px;color:var(--txt3);font-size:11px;text-transform:uppercase;letter-spacing:.3px;}
+.sr-parts{font-size:12.5px;margin-top:6px;}
+.sr-log{margin-top:8px;}
+.sr-log summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent);}
+.sr-ents{margin-top:6px;display:flex;flex-direction:column;gap:6px;}
+.sr-ent{border-left:3px solid var(--accent);padding:2px 0 2px 10px;}
+.sr-ent-h{font-size:11.5px;color:var(--txt2);}
+.sr-ent-t{font-size:12.5px;margin-top:1px;overflow-wrap:anywhere;}
+.sr-tag{font-size:10px;background:var(--surf3,#eee);color:var(--txt2);border-radius:5px;padding:0 6px;}
 .tl-dot.disposed{background:var(--red-a);border-color:var(--red);}
 .tl-content{flex:1;padding-top:4px;}
 .tl-title{font-size:13px;font-weight:600;}
@@ -1490,6 +1515,121 @@ async function renderDeletedRecords() {
   content.innerHTML += html
 }
 
+
+// ═══ SERVICE RECORD (ISO) ═══
+// Every IT Helpdesk and Maintenance ticket linked to an asset: the problem, who reported it, who
+// handled it, every action/note in order, parts requested, and the outcome. Data comes from the
+// database function asset_service_record(asset). Printable for audits.
+const SR_CACHE = {}
+function srEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
+function srWhen(ts) { if (!ts) return ''; try { return new Date(ts).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) } catch (_) { return ts } }
+function srDay(ts) { if (!ts) return ''; try { return new Date(ts).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' }) } catch (_) { return ts } }
+function srDur(a, b) {
+  if (!a || !b) return ''
+  const ms = new Date(b) - new Date(a); if (!(ms >= 0)) return ''
+  const h = ms / 3600000
+  return h < 1 ? Math.max(1, Math.round(ms / 60000)) + ' min' : h < 24 ? (Math.round(h * 10) / 10) + ' hrs' : (Math.round(h / 24 * 10) / 10) + ' days'
+}
+async function loadServiceRecord(assetId) {
+  const { data, error } = await SB.rpc('asset_service_record', { p_asset: assetId })
+  if (error) throw error
+  const list = [...((data && data.it) || []), ...((data && data.maint) || [])]
+    .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))
+  SR_CACHE[assetId] = list
+  return list
+}
+function srOutcomeClass(o) { return /Disposed|replacement/i.test(o) ? 'red' : /Cancelled/i.test(o) ? 'grey' : /Open/i.test(o) ? 'amber' : 'green' }
+function srTicketHtml(t, i) {
+  const src = t.source === 'it' ? '🖥️ IT Helpdesk' : '🔧 Maintenance'
+  const done = t.resolved_at || t.closed_at
+  let h = '<div class="sr-card">'
+  h += '<div class="sr-top"><span class="sr-id">' + srEsc(t.id) + '</span><span class="sr-src">' + src + (t.category ? ' · ' + srEsc(t.category) : '') + (t.subtype && t.subtype !== 'repair' ? ' · ' + srEsc(t.subtype) : '') + '</span>'
+  h += '<span class="sr-out ' + srOutcomeClass(t.outcome) + '">' + srEsc(t.outcome) + '</span></div>'
+  h += '<div class="sr-title">' + srEsc(t.title || '—') + '</div>'
+  h += '<div class="sr-meta">'
+  h += '<div><span>Reported</span>' + srEsc(srWhen(t.created_at)) + (t.reported_by ? ' · ' + srEsc(t.reported_by) : '') + (t.department ? ' (' + srEsc(t.department) + ')' : '') + '</div>'
+  const team = (t.team || []).filter(n => n && n !== t.technician)
+  h += '<div><span>Handled by</span>' + srEsc(t.technician || '—') + (team.length ? ' + ' + srEsc(team.join(', ')) : '') + '</div>'
+  h += '<div><span>Finished</span>' + (done ? srEsc(srWhen(done)) + ' · took ' + srEsc(srDur(t.created_at, done)) : (t.cancelled_at ? 'Cancelled ' + srEsc(srDay(t.cancelled_at)) : 'Not yet')) + '</div>'
+  if (t.outcome_note) h += '<div><span>Note</span>' + srEsc(t.outcome_note) + '</div>'
+  h += '</div>'
+  const parts = t.parts || []
+  if (parts.length) {
+    h += '<div class="sr-parts"><b>🔩 Parts:</b> ' + parts.map(p => p.items
+      ? (p.items || []).map(x => srEsc(x.name) + ' ×' + srEsc(x.qty) + ' ' + srEsc(x.unit || '')).join(', ') + ' <span class="sr-dim">(' + srEsc(p.request_no) + ', ' + srEsc(p.status) + ')</span>'
+      : srEsc(p.name) + ' ×' + srEsc(p.qty) + ' ' + srEsc(p.unit || '') + ' <span class="sr-dim">(' + srEsc(p.request_no || p.status) + ')</span>').join('; ') + '</div>'
+  }
+  const ents = t.entries || []
+  if (ents.length) {
+    h += '<details class="sr-log"><summary>📋 Actions taken (' + ents.length + ')</summary><div class="sr-ents">'
+    ents.forEach(e => {
+      h += '<div class="sr-ent"><div class="sr-ent-h">' + srEsc(srWhen(e.at)) + ' · <b>' + srEsc(e.by || 'System') + '</b>' + (e.internal ? ' <span class="sr-tag">internal note</span>' : '') + (e.type && e.type !== 'note' ? ' <span class="sr-tag">' + srEsc(e.type) + '</span>' : '') + '</div>'
+      h += '<div class="sr-ent-t">' + srEsc(e.text || '').replace(/\n/g, '<br>') + '</div></div>'
+    })
+    h += '</div></details>'
+  } else h += '<div class="sr-dim" style="font-size:12px;margin-top:6px;">Walang naitalang notes sa ticket na ito.</div>'
+  return h + '</div>'
+}
+async function renderServiceRecordInto(elId, a) {
+  const el = document.getElementById(elId); if (!el) return
+  try {
+    const list = await loadServiceRecord(a.id)
+    const done = list.filter(t => t.resolved_at || t.closed_at)
+    let h = '<div class="sr-head"><div>🛠️ Service Record <span class="sr-dim">· ' + list.length + ' ticket' + (list.length !== 1 ? 's' : '') + (done.length ? ' · last serviced ' + srEsc(srDay(done.map(t => t.resolved_at || t.closed_at).sort().pop())) : '') + '</span></div>'
+    h += '<button class="btn btn-ghost btn-sm" onclick="printServiceRecord(\'' + a.id + '\')">🖨️ Print record</button></div>'
+    if (!list.length) h += '<div class="sr-empty">Wala pang ticket na naka-link sa asset na ito. Sa Helpdesk o Maintenance, gamitin ang <b>🏷️ Link Asset</b> sa ticket para lumabas dito ang ginawa sa asset.</div>'
+    else h += list.map(srTicketHtml).join('')
+    el.innerHTML = h
+  } catch (e) {
+    el.innerHTML = '<div class="sr-empty">Hindi ma-load ang service record: ' + srEsc(e.message || e) + '</div>'
+  }
+}
+// Printable record for audits (opens a print window)
+async function printServiceRecord(assetId) {
+  const { data: a } = await SB.from('assets').select('*').eq('id', assetId).single()
+  if (!a) return
+  const list = SR_CACHE[assetId] || await loadServiceRecord(assetId)
+  const { data: hist } = await SB.from('asset_history').select('*').eq('asset_id', assetId).order('created_at', { ascending: true })
+  const cat = S.categories.find(c => c.id === a.category_id), dept = S.departments.find(d => d.id === a.dept_id)
+  const who = id => { const u = S.users.find(x => x.id === id); return u ? u.full_name : '' }
+  const specs = a.it_specs || {}
+  const row = (k, v) => v ? '<tr><th>' + srEsc(k) + '</th><td>' + srEsc(v) + '</td></tr>' : ''
+  let h = '<!doctype html><html><head><meta charset="utf-8"><title>Service Record ' + srEsc(a.asset_no) + '</title><style>'
+  h += 'body{font-family:Arial,Helvetica,sans-serif;color:#1d1b3a;margin:28px;font-size:12px}h1{font-size:20px;margin:0;color:#2B22AE}h2{font-size:13px;margin:22px 0 8px;color:#2B22AE;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #12773A;padding-bottom:4px}'
+  h += '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2B22AE;padding-bottom:10px}.hd small{color:#555}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9cbe0;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f1fa;width:30%;font-weight:600}'
+  h += '.tk{border:1px solid #c9cbe0;border-radius:6px;padding:8px 10px;margin-bottom:10px;page-break-inside:avoid}.tk .t{font-weight:700;font-size:13px}.tk .m{color:#444;margin:3px 0}.e{border-left:3px solid #12773A;padding:2px 8px;margin:4px 0}.e .w{color:#666;font-size:11px}'
+  h += '.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px}.ft{margin-top:24px;color:#777;font-size:10px}@media print{body{margin:14mm}}</style></head><body>'
+  h += '<div class="hd"><div><h1>Asset Service &amp; Maintenance Record</h1><small>Taytay Doctors Multispecialty Hospital</small></div><div style="text-align:right"><b style="font-size:15px">' + srEsc(a.asset_no) + '</b><br><small>Printed ' + srEsc(srWhen(new Date().toISOString())) + '</small></div></div>'
+  h += '<h2>Asset</h2><table>' + row('Asset name', a.asset_name) + row('Category', (cat ? cat.name : '') + (a.it_type ? ' · ' + itTypeLabel(a.it_type) : '')) + row('Brand / Model', [a.brand, a.model].filter(Boolean).join(' / ')) + row('Serial no.', a.serial_no)
+  h += row('Department', dept ? dept.dept_name : '') + row('Location', [a.location, a.location_detail].filter(Boolean).join(' — ')) + row('Assigned to', who(a.assigned_to)) + row('Acquired', [a.acquisition_date ? srDay(a.acquisition_date) : '', a.supplier, a.po_number].filter(Boolean).join(' · '))
+  h += row('Status / condition', formatStatus(a.status) + ' · ' + (a.condition || '')) + row('Computer name', specs.hostname) + row('IP / MAC', [specs.ip, specs.mac_lan, specs.mac_wifi].filter(Boolean).join(' · ')) + '</table>'
+  h += '<h2>Service history (' + list.length + ' ticket' + (list.length !== 1 ? 's' : '') + ')</h2>'
+  if (!list.length) h += '<p>No service tickets recorded for this asset.</p>'
+  list.slice().reverse().forEach(t => {
+    const done = t.resolved_at || t.closed_at
+    h += '<div class="tk"><div class="t">' + srEsc(t.id) + ' — ' + srEsc(t.title || '') + '</div>'
+    h += '<div class="m">' + (t.source === 'it' ? 'IT Helpdesk' : 'Maintenance') + (t.category ? ' · ' + srEsc(t.category) : '') + ' · <b>' + srEsc(t.outcome) + '</b></div>'
+    h += '<div class="m">Reported: ' + srEsc(srWhen(t.created_at)) + (t.reported_by ? ' by ' + srEsc(t.reported_by) : '') + (t.department ? ' (' + srEsc(t.department) + ')' : '') + '</div>'
+    h += '<div class="m">Handled by: ' + srEsc([t.technician].concat((t.team || []).filter(n => n !== t.technician)).filter(Boolean).join(', ') || '—') + ' · Finished: ' + (done ? srEsc(srWhen(done)) + ' (' + srEsc(srDur(t.created_at, done)) + ')' : 'not yet') + '</div>'
+    if (t.description) h += '<div class="m">Problem: ' + srEsc(String(t.description).slice(0, 600)).replace(/\n/g, '<br>') + '</div>'
+    ;(t.parts || []).forEach(p => { h += '<div class="m">Parts: ' + (p.items ? (p.items || []).map(x => srEsc(x.name) + ' ×' + srEsc(x.qty) + ' ' + srEsc(x.unit || '')).join(', ') + ' (' + srEsc(p.request_no) + ', ' + srEsc(p.status) + ')' : srEsc(p.name) + ' ×' + srEsc(p.qty) + ' ' + srEsc(p.unit || '') + ' (' + srEsc(p.status) + ')') + '</div>' })
+    ;(t.entries || []).forEach(e => { h += '<div class="e"><div class="w">' + srEsc(srWhen(e.at)) + ' · ' + srEsc(e.by || 'System') + (e.internal ? ' · internal note' : '') + '</div>' + srEsc(e.text || '').replace(/\n/g, '<br>') + '</div>' })
+    h += '</div>'
+  })
+  const H = (hist || [])
+  if (H.length) {
+    h += '<h2>Asset history</h2><table><tr><th style="width:22%">Date</th><th style="width:18%">Action</th><th>Details</th><th style="width:18%">By</th></tr>'
+    H.forEach(x => { h += '<tr><td>' + srEsc(srWhen(x.created_at)) + '</td><td>' + srEsc(String(x.action).replace(/_/g, ' ')) + '</td><td>' + srEsc((['ticket_linked', 'serviced'].includes(x.action) ? [x.notes] : [x.from_value && x.to_value ? x.from_value + ' → ' + x.to_value : (x.to_value || ''), x.notes]).filter(Boolean).join(' — ')) + '</td><td>' + srEsc(who(x.performed_by) || 'System') + '</td></tr>' })
+    h += '</table>'
+  }
+  h += '<div class="sig"><div>Prepared by (name &amp; signature)</div><div>Reviewed by (name &amp; signature)</div><div>Date</div></div>'
+  h += '<div class="ft">Generated from TDMH Core Inventory. Ticket details come from the IT Helpdesk and Maintenance systems.</div>'
+  h += '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>'
+  const w = window.open('', '_blank')
+  if (!w) { showToast('error', 'Pop-up blocked', 'Payagan ang pop-ups para ma-print ang record.'); return }
+  w.document.open(); w.document.write(h); w.document.close()
+}
+
 async function viewAsset(id) {
   const { data: a } = await SB.from('assets').select('*').eq('id', id).single()
   if (!a) return
@@ -1580,10 +1720,11 @@ async function viewAsset(id) {
     body += '<div style="color:var(--txt3);font-size:13px;">No history yet</div>'
   } else {
     body += '<div class="timeline">'
-    history.slice(0,10).forEach(h => {
+    history.forEach((h, hi) => {
       const performer = S.users.find(u => u.id === h.performed_by)
-      const dotClass = h.action === 'created' ? 'created' : h.action === 'transferred' ? 'transferred' : h.action.includes('repair') ? 'repaired' : h.action.includes('dispos') ? 'disposed' : ''
-      body += '<div class="tl-item"><div class="tl-dot ' + dotClass + '">' + (h.action[0]||'·').toUpperCase() + '</div>'
+      const dotClass = h.action === 'created' ? 'created' : h.action === 'transferred' ? 'transferred' : (h.action.includes('repair') || h.action === 'serviced') ? 'repaired' : h.action.includes('dispos') ? 'disposed' : ''
+      const dotIcon = h.action === 'serviced' ? '🛠' : h.action === 'ticket_linked' ? '🔗' : (h.action[0]||'·').toUpperCase()
+      body += '<div class="tl-item' + (hi >= 10 ? ' tl-more' : '') + '"' + (hi >= 10 ? ' style="display:none;"' : '') + '><div class="tl-dot ' + dotClass + '">' + dotIcon + '</div>'
       body += '<div class="tl-content"><div class="tl-title">' + h.action.replace(/_/g,' ').replace(/\b\w/g,l=>l.toUpperCase()) + '</div>'
       if (h.from_value || h.to_value) body += '<div style="font-size:11px;color:var(--txt2);">' + (h.from_value||'') + (h.to_value?' → '+h.to_value:'') + '</div>'
       if (h.notes) body += '<div style="font-size:12px;color:var(--txt2);margin-top:2px;">' + h.notes + '</div>'
@@ -1591,6 +1732,7 @@ async function viewAsset(id) {
       body += '</div></div>'
     })
     body += '</div>'
+    if (history.length > 10) body += '<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="this.parentElement.querySelectorAll(\'.tl-more\').forEach(e=>e.style.display=\'\');this.remove()">Ipakita lahat (' + history.length + ')</button>'
   }
   body += '</div>'
 
@@ -1619,32 +1761,8 @@ async function viewAsset(id) {
     body += '</div></div>'
   }
 
-  // Maintenance tickets linked to this asset
-  const { data: maintTickets } = await SB.from('maint_tickets')
-    .select('id,title,status,priority,created_at,resolved_at')
-    .eq('asset_id', a.id)
-    .order('created_at', { ascending: false }).limit(5)
-
-  // Fallback: search by asset_no in title if no direct link
-  let allMaintTickets = maintTickets || []
-  if (allMaintTickets.length === 0 && a.asset_no) {
-    const { data: byTitle } = await SB.from('maint_tickets')
-      .select('id,title,status,priority,created_at,resolved_at')
-      .ilike('title', '%' + a.asset_no + '%')
-      .order('created_at', { ascending: false }).limit(5)
-    allMaintTickets = byTitle || []
-  }
-  if (allMaintTickets.length > 0) {
-    body += '<div style="margin-bottom:16px;"><div style="font-size:12px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">🔧 Linked Maintenance Tickets</div>'
-    body += '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Title</th><th>Status</th><th>Date</th></tr></thead><tbody>'
-    allMaintTickets.forEach(t => {
-      body += '<tr><td class="td-mono" style="font-size:11px;">' + t.id + '</td>'
-      body += '<td style="font-size:12px;">' + t.title + '</td>'
-      body += '<td><span class="badge badge-' + t.status + '">' + t.status + '</span></td>'
-      body += '<td style="color:var(--txt2);font-size:11px;">' + formatDate(t.created_at) + '</td></tr>'
-    })
-    body += '</tbody></table></div></div>'
-  }
+  // Service record (IT Helpdesk + Maintenance tickets) — filled in right after the window opens
+  body += '<div id="srBox" class="sr-box"><div class="sr-head"><div>🛠️ Service Record <span class="sr-dim">· loading…</span></div></div></div>'
 
   // Checkout status
   const { data: activeCheckout } = await SB.from('asset_checkouts')
@@ -1677,8 +1795,10 @@ async function viewAsset(id) {
   } else if (!['disposed','for_disposal'].includes(a.status) && ['admin'].includes(role)) {
     footer += '<button class="btn btn-danger" onclick="updateAssetStatus(\'' + a.id + '\',\'for_disposal\')">🗑 For Disposal</button>'
   }
+  footer += '<button class="btn btn-ghost" onclick="printServiceRecord(\'' + a.id + '\')">🛠️ Service Record</button>'
   document.getElementById('assetDetailFooter').innerHTML = footer
   openModal('assetDetailModal')
+  renderServiceRecordInto('srBox', a)
 }
 
 function iF(label, value) {
