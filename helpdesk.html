@@ -3845,37 +3845,26 @@ async function submitITPartsRequest() {
   if (items.length === 0) { showToast('error','Required','Maglagay ng kahit isang item.'); return }
 
   try {
-    // Get ticket context (dept, subject, asset)
+    // Get ticket context (dept, subject, asset, and the DERP it came from, if any)
     const { data: t } = await SB.from('it_tickets')
-      .select('id,subject,dept_id,asset_id,asset_no,requester_id').eq('id', ticketId).single()
+      .select('id,subject,dept_id,asset_id,asset_no,requester_id,source_ref_id').eq('id', ticketId).single()
+
+    const typeLabel = _partsReqType === 'replacement' ? 'Replacement' : 'Parts'
+    const isReplacement = _partsReqType === 'replacement'
+
+    if (isReplacement) {
+      await submitITReplacement(ticketId, t, items, urgency, notes)
+      return
+    }
 
     // Generate CSR request number
     const { data: numData } = await SB.rpc('generate_request_no')
     const requestNo = numData || ('CSR-' + new Date().getFullYear() + '-' + Date.now().toString().slice(-4))
 
-    const typeLabel = _partsReqType === 'replacement' ? 'Replacement' : 'Parts'
     const purpose = 'IT ' + typeLabel + ' request for Ticket ' + ticketId + ' — "' + (t?.subject || '') + '"' +
       (t?.asset_no ? ' [Asset: ' + t.asset_no + ']' : '') + (notes ? ' — ' + notes : '')
 
-    // Replacement => DERP (Defective Equipment Replacement Process); Parts => purchase.
-    const isReplacement = _partsReqType === 'replacement'
-    const reqPayload = isReplacement ? {
-      request_no: requestNo,
-      request_type: 'derp',
-      derp_category: 'it',
-      dept_id: t?.dept_id || null,
-      requested_by: t?.requester_id || S.user.id,
-      urgency,
-      purpose,
-      status: 'pending_evaluation',  // needs repair-vs-replace evaluation first
-      source_system: 'it',
-      source_ref_id: null,
-      source_ref_text: ticketId,
-      asset_id: t?.asset_id || null,
-      derp_evaluator_id: S.user.id,
-      derp_evaluation_date: new Date().toISOString(),
-      derp_evaluation_notes: notes || null
-    } : {
+    const reqPayload = {
       request_no: requestNo,
       request_type: 'purchase',
       dept_id: t?.dept_id || null,
@@ -3892,55 +3881,31 @@ async function submitITPartsRequest() {
     const { data: req, error } = await SB.from('requests').insert(reqPayload).select().single()
     if (error) throw error
 
-    // Audit: log that dept-head (level 1) was auto-skipped — ONLY for purchase (parts).
-    // DERP (replacement) uses the evaluation flow, not approval levels.
-    if (!isReplacement) {
-      await SB.from('approvals').insert({
-        request_id: req.id,
-        approver_id: S.user.id,
-        approver_role: 'dept_head',
-        level: 1,
-        decision: 'approved',
-        remarks: 'Auto-skipped — internal IT ' + typeLabel + ' request (Ticket ' + ticketId + '). Routed directly to Supply Officer.',
-        decided_at: new Date().toISOString()
-      })
-    }
+    // Audit: dept-head (level 1) auto-skipped — internal IT parts request
+    await SB.from('approvals').insert({
+      request_id: req.id,
+      approver_id: S.user.id,
+      approver_role: 'dept_head',
+      level: 1,
+      decision: 'approved',
+      remarks: 'Auto-skipped — internal IT ' + typeLabel + ' request (Ticket ' + ticketId + '). Routed directly to Supply Officer.',
+      decided_at: new Date().toISOString()
+    })
 
-    // Insert request items — replacement => it_hardware (asset), parts => consumable-ish
-    const itemCategory = _partsReqType === 'replacement' ? 'it_hardware' : 'maintenance_material'
     await SB.from('request_items').insert(items.map(item => ({
       request_id: req.id,
       item_name: item.name.trim(),
       quantity: Number(item.qty) || 1,
       unit: (item.unit || 'pcs').trim(),
       estimated_cost: 0,
-      category: itemCategory
+      category: 'maintenance_material'
     })))
-
-    // For a REPLACEMENT (DERP): put the ticket ON HOLD + link it to the DERP, so it no
-    // longer shows as plainly "open" while the replacement is being evaluated/processed.
-    if (isReplacement) {
-      try {
-        const { data: curT } = await SB.from('it_tickets').select('status').eq('id', ticketId).single()
-        if (curT && curT.status !== 'on_hold') {
-          await SB.from('it_tickets').update({
-            status: 'on_hold',
-            status_before_hold: curT.status,
-            hold_reason: 'Replacement filed (DERP ' + requestNo + ')',
-            hold_started_at: new Date().toISOString(),
-            source_ref_id: req.id,
-            updated_at: new Date().toISOString()
-          }).eq('id', ticketId)
-        }
-      } catch(_) {}
-    }
 
     // Note on the ticket (internal reply)
     await SB.from('it_ticket_replies').insert({
       ticket_id: ticketId, author_id: S.user.id,
       body: '🔧 ' + typeLabel + ' request submitted to CSR (' + requestNo + '): ' +
-        items.map(i => (i.qty||1) + ' ' + (i.unit||'pcs') + ' ' + i.name).join(', ') +
-        (isReplacement ? ' — Ticket ON HOLD habang nasa DERP evaluation.' : ''),
+        items.map(i => (i.qty||1) + ' ' + (i.unit||'pcs') + ' ' + i.name).join(', '),
       is_internal: true
     })
 
@@ -3963,6 +3928,92 @@ async function submitITPartsRequest() {
   } catch(e) {
     showToast('error', 'Error', e.message)
   }
+}
+
+// REPLACEMENT from a ticket. IT has already checked the unit, so the DERP is filed as
+// ALREADY EVALUATED ("for replacement"): the database then creates the replacement purchase
+// request for the Supply Officer automatically (copying every item listed here).
+// If the ticket itself came from a DERP (forwarded from CSR), that SAME DERP is used —
+// no second DERP is created.
+async function submitITReplacement(ticketId, t, items, urgency, notes) {
+  const OPEN_DERP = ['pending_evaluation','submitted','under_evaluation','for_repair','repair_in_progress']
+  const itemsText = items.map(i => (Number(i.qty) || 1) + ' ' + (i.unit || 'pcs').trim() + ' ' + i.name.trim()).join(', ')
+  const evalNotes = 'Findings ni ' + (S.user.full_name || 'IT') + ' (Ticket ' + ticketId + '): ' + (notes || 'Kailangang palitan.') + '\nKapalit: ' + itemsText
+
+  let derp = null
+  if (t && t.source_ref_id) {
+    const { data: src } = await SB.from('requests').select('id,request_no,request_type,status,derp_csr_request_id').eq('id', t.source_ref_id).maybeSingle()
+    if (src && src.request_type === 'derp') {
+      if (src.derp_csr_request_id || ['for_replacement','csr_triggered'].includes(src.status)) {
+        showToast('error', 'May replacement na', 'Ang DERP ' + src.request_no + ' ay naka-for replacement na.'); return
+      }
+      if (OPEN_DERP.includes(src.status)) derp = src
+    }
+  }
+  if (!derp) {
+    const { data: dup } = await SB.from('requests').select('request_no').eq('request_type', 'derp').eq('source_ref_text', ticketId)
+      .not('status', 'in', '(cancelled,closed)').limit(1)
+    if (dup && dup.length) { showToast('error', 'May DERP na', 'Ang ticket na ito ay may DERP na: ' + dup[0].request_no); return }
+    const { data: numData } = await SB.rpc('generate_request_no')
+    const requestNo = numData || ('CSR-' + new Date().getFullYear() + '-' + Date.now().toString().slice(-4))
+    // Inserted first as pending; switched to for_replacement below once the items are attached
+    const { data: ins, error } = await SB.from('requests').insert({
+      request_no: requestNo, request_type: 'derp', derp_category: 'it',
+      dept_id: t?.dept_id || null, requested_by: t?.requester_id || S.user.id, urgency,
+      purpose: 'IT Replacement request for Ticket ' + ticketId + ' — "' + (t?.subject || '') + '"' + (t?.asset_no ? ' [Asset: ' + t.asset_no + ']' : '') + (notes ? ' — ' + notes : ''),
+      status: 'pending_evaluation', source_system: 'it', source_ref_id: null, source_ref_text: ticketId,
+      asset_id: t?.asset_id || null
+    }).select('id,request_no').single()
+    if (error) throw error
+    derp = ins
+  }
+
+  // The items the technician says are needed
+  const { error: itErr } = await SB.from('request_items').insert(items.map((item, i) => ({
+    request_id: derp.id, item_name: item.name.trim(), quantity: Number(item.qty) || 1,
+    unit: (item.unit || 'pcs').trim(), estimated_cost: 0, category: 'it_hardware', sort_order: i + 1
+  })))
+  if (itErr) throw itErr
+
+  // Evaluation done by IT → for replacement (DB trigger creates the purchase request)
+  const { error: upErr } = await SB.from('requests').update({
+    status: 'for_replacement', derp_decision: 'for_replacement',
+    derp_evaluator_id: S.user.id, derp_evaluation_date: new Date().toISOString(),
+    derp_evaluation_notes: evalNotes, derp_recommendation: evalNotes,
+    asset_id: t?.asset_id || null
+  }).eq('id', derp.id)
+  if (upErr) throw upErr
+
+  const { data: after } = await SB.from('requests').select('status,derp_csr_request_id').eq('id', derp.id).single()
+  let prNo = ''
+  if (after && after.derp_csr_request_id) {
+    const { data: pr } = await SB.from('requests').select('request_no').eq('id', after.derp_csr_request_id).single()
+    prNo = pr ? pr.request_no : ''
+  }
+
+  // Ticket ON HOLD while the replacement is being bought, linked to the DERP
+  try {
+    const { data: curT } = await SB.from('it_tickets').select('status').eq('id', ticketId).single()
+    const upd = { source_ref_id: derp.id, updated_at: new Date().toISOString() }
+    if (curT && curT.status !== 'on_hold') Object.assign(upd, {
+      status: 'on_hold', status_before_hold: curT.status,
+      hold_reason: 'Replacement filed (DERP ' + derp.request_no + (prNo ? ' → ' + prNo : '') + ')',
+      hold_started_at: new Date().toISOString()
+    })
+    await SB.from('it_tickets').update(upd).eq('id', ticketId)
+  } catch (_) {}
+
+  await SB.from('it_ticket_replies').insert({
+    ticket_id: ticketId, author_id: S.user.id,
+    body: '🔁 Replacement — DERP ' + derp.request_no + ' (for replacement)' + (prNo ? ', replacement request ' + prNo + ' nasa Supply Officer na' : '') + ': ' + itemsText + '. Ticket ON HOLD habang hinihintay ang kapalit.',
+    is_internal: true
+  })
+
+  closeModal('partsReqModal')
+  showToast('success', 'Replacement naipasa ✅', prNo
+    ? 'DERP ' + derp.request_no + ' → ' + prNo + ' (nasa Supply Officer na para sa stock check).'
+    : 'DERP ' + derp.request_no + ' naka-for replacement na.')
+  viewTicket(ticketId)
 }
 
 function openModal(id) { document.getElementById(id).classList.add('open') }
