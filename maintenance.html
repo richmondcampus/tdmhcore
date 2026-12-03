@@ -501,27 +501,29 @@ input[type="password"]::-ms-reveal,input[type="password"]::-ms-clear{display:non
 
 <!-- LINK ASSET MODAL -->
 <div class="modal-overlay" id="linkAssetModal">
-  <div class="modal" style="max-width:480px;">
+  <div class="modal" style="max-width:520px;">
     <div class="modal-header">
-      <h3>🏷️ Link Asset to Ticket</h3>
+      <h3 id="linkAssetTitle">🏷️ Link Asset to Ticket</h3>
       <button class="modal-close" onclick="closeLinkAsset()">✕</button>
     </div>
     <div class="modal-body">
-      <p style="font-size:13px;color:var(--txt2);margin-bottom:14px;">Scan the asset QR code or enter the asset number manually.</p>
+      <p id="linkAssetIntro" style="font-size:13px;color:var(--txt2);margin-bottom:14px;">Scan the asset QR code, or search by asset no., name, serial, brand or location.</p>
       <div id="link_scanner_wrap" style="border-radius:12px;overflow:hidden;background:#000;margin-bottom:12px;display:none;">
         <div id="link_qr_reader"></div>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <input type="text" id="link_asset_input" placeholder="Asset No. e.g. AST-IT-2026-0001"
+        <input type="text" id="link_asset_input" placeholder="Hal. AST-IT-2026-0001, printer, serial…" autocomplete="off"
           style="flex:1;padding:9px 13px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:9px;color:var(--txt);font-family:inherit;font-size:13px;outline:none;"
           onkeydown="if(event.key==='Enter')lookupLinkAsset()">
-        <button class="btn btn-ghost btn-sm" onclick="toggleLinkScanner()">📷</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleLinkScanner()" title="Scan QR">📷</button>
         <button class="btn btn-primary btn-sm" onclick="lookupLinkAsset()">Search</button>
       </div>
-      <div id="link_asset_preview" style="display:none;background:var(--surf2);border:1px solid var(--bdr2);border-radius:10px;padding:14px;"></div>
+      <div id="link_asset_preview" style="display:none;background:var(--surf2);border:1px solid var(--bdr2);border-radius:10px;padding:14px;margin-bottom:12px;"></div>
+      <div id="link_asset_list"></div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="flex-wrap:wrap;">
       <button class="btn btn-ghost" onclick="closeLinkAsset()">Cancel</button>
+      <button class="btn btn-ghost" id="linkAssetSkipBtn" style="display:none;" onclick="skipLinkAndResolve()">Laktawan → I-resolve</button>
       <button class="btn btn-primary" id="linkAssetConfirmBtn" style="display:none;" onclick="confirmLinkAsset()">🔗 Link Asset</button>
     </div>
   </div>
@@ -1436,9 +1438,9 @@ async function viewTicket(ticketId) {
   // Footer actions
   let footer = '<button class="btn btn-ghost" onclick="closeModal(\'ticketDetailModal\')">Close</button>'
 
-  // Link Asset button — always available for active tickets without asset link
-  if (!t.asset_id && !['closed','resolved'].includes(t.status) && ['technician','supervisor','admin'].includes(role)) {
-    footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">🏷️ Link Asset</button>'
+  // Link Asset — any time (even after resolve) so the asset's Service Record is complete; not for cancelled
+  if (t.status !== 'cancelled' && ['technician','supervisor','admin'].includes(role)) {
+    footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">' + (t.asset_id ? '🏷️ Palitan ang Asset' : '🏷️ Link Asset') + '</button>'
   }
 
   if (t.status === 'open' && ['technician','supervisor','admin'].includes(role)) {
@@ -1653,7 +1655,7 @@ function isPartsGuardErrorMnt(e) {
 
 async function resolveTicket(ticketId) {
  guardedCloseMnt(ticketId, 'resolve', (overridden) => {
-  confirm2('Mark this ticket as Resolved?', async () => {
+  const doResolve = async () => {
     const { data: t } = await SB.from('maint_tickets').select('*').eq('id', ticketId).single()
     await SB.from('maint_tickets').update({ status: 'resolved', resolved_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', ticketId)
   invalidateTicketCache()
@@ -1670,7 +1672,9 @@ async function resolveTicket(ticketId) {
       }
     }
     if (['all_tickets','open_tickets','my_tickets','dashboard'].includes(S.page)) showPage(S.page)
-  })
+  }
+  // Ask which asset was fixed (Skip allowed); if it already has one, the usual confirm
+  askAssetThenResolve(ticketId, doResolve, () => confirm2('Mark this ticket as Resolved?', doResolve))
  })
 }
 
@@ -2743,41 +2747,141 @@ function openAddTeamMemberModal() {
 // ═══════════════════════════════════
 // LINK ASSET TO TICKET
 // ═══════════════════════════════════
-let linkAssetState = { ticketId: null, scanner: null, foundAsset: null }
+// ═══ LINK ASSET (any time) + "Anong asset ang inayos?" on resolve ═══
+// mode 'link'    → link/change the asset of a ticket (works even after resolve, for the asset's Service Record)
+// mode 'resolve' → asked when resolving a ticket with no asset; Link & Resolve, or Skip and resolve
+// The DB trigger fn_asset_log_ticket writes the asset_history rows (ticket_linked / serviced).
+let linkAssetState = { ticketId: null, scanner: null, foundAsset: null, mode: 'link', onResolve: null, ticket: null, results: {} }
+const LINK_TICKET_TABLE = 'maint_tickets'
+const LINK_PREFER_IT = false           // Maintenance: non-IT assets listed first
+const LINK_NO_PROMPT_CATS = []   // ask for every category (Skip is always available)
 
-function openLinkAssetModal(ticketId) {
+const linkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+let linkAssetCats = null
+async function linkLoadAssetCats() {
+  if (linkAssetCats) return linkAssetCats
+  try { const { data } = await SB.from('asset_categories').select('id,name'); linkAssetCats = data || [] } catch (e) { linkAssetCats = [] }
+  return linkAssetCats
+}
+function linkIsItAsset(a) {
+  const c = (linkAssetCats || []).find(x => x.id === a.category_id)
+  return !!(c && /^it\b|it equipment/i.test(c.name))
+}
+
+async function openLinkAssetModal(ticketId, opts) {
+  opts = opts || {}
   linkAssetState.ticketId = ticketId
   linkAssetState.foundAsset = null
+  linkAssetState.mode = opts.mode === 'resolve' ? 'resolve' : 'link'
+  linkAssetState.onResolve = opts.onResolve || null
+  linkAssetState.results = {}
+  const resolveMode = linkAssetState.mode === 'resolve'
   document.getElementById('link_asset_input').value = ''
   document.getElementById('link_asset_preview').style.display = 'none'
-  document.getElementById('linkAssetConfirmBtn').style.display = 'none'
+  document.getElementById('link_asset_list').innerHTML = ''
   document.getElementById('link_scanner_wrap').style.display = 'none'
+  document.getElementById('linkAssetConfirmBtn').style.display = 'none'
+  document.getElementById('linkAssetConfirmBtn').textContent = resolveMode ? '🔗 Link at I-resolve' : '🔗 Link Asset'
+  document.getElementById('linkAssetSkipBtn').style.display = resolveMode ? 'inline-flex' : 'none'
+  document.getElementById('linkAssetTitle').textContent = resolveMode ? '🛠️ Anong asset ang inayos?' : '🏷️ Link Asset to Ticket'
+
+  const { data: t } = await SB.from(LINK_TICKET_TABLE).select('*').eq('id', ticketId).single()
+  linkAssetState.ticket = t || null
+  const intro = document.getElementById('linkAssetIntro')
+  if (resolveMode) {
+    intro.innerHTML = 'Para may record ang asset (Service Record / ISO), piliin ang inayos na equipment. ' +
+      '<b>Hindi required</b> — pindutin ang <b>Laktawan</b> kung walang asset (hal. account o software lang).'
+  } else if (t && t.asset_id) {
+    intro.innerHTML = 'Naka-link na ngayon: <b>' + linkEsc(t.asset_no || '') + '</b>. Pumili ng iba kung mali ang naka-link.'
+  } else {
+    intro.textContent = 'Scan the asset QR code, or search by asset no., name, serial, brand or location.'
+  }
   closeModal('ticketDetailModal')
   openModal('linkAssetModal')
+  linkShowSuggestions()
+}
+
+// Assets of the reporting department, as quick picks
+async function linkShowSuggestions() {
+  const t = linkAssetState.ticket
+  const box = document.getElementById('link_asset_list')
+  if (!t || !t.dept_id) { box.innerHTML = ''; return }
+  box.innerHTML = '<div style="color:var(--txt3);font-size:12px;">Naglo-load ng mga asset ng department…</div>'
+  await linkLoadAssetCats()
+  const { data } = await SB.from('assets')
+    .select('id,asset_no,asset_name,brand,model,serial_no,location,status,photo_url,category_id,dept_id')
+    .eq('dept_id', t.dept_id).order('asset_name').limit(200)
+  let rows = data || []
+  if (LINK_PREFER_IT) rows.sort((a, b) => (linkIsItAsset(b) - linkIsItAsset(a)) || String(a.asset_name).localeCompare(String(b.asset_name)))
+  else rows.sort((a, b) => (linkIsItAsset(a) - linkIsItAsset(b)) || String(a.asset_name).localeCompare(String(b.asset_name)))
+  const dept = (S.departments || []).find(d => d.id === t.dept_id)
+  const deptName = dept ? (dept.dept_name || dept.name || '') : (t.dept_name || '')
+  linkRenderList(rows.slice(0, 40), 'Mga asset ng ' + (deptName || 'department') + (rows.length > 40 ? ' (unang 40 — i-search para sa iba)' : ''))
+}
+
+function linkRenderList(rows, heading) {
+  const box = document.getElementById('link_asset_list')
+  linkAssetState.results = {}
+  if (!rows.length) { box.innerHTML = '<div style="color:var(--txt3);font-size:12px;">' + linkEsc(heading) + ': walang nakita.</div>'; return }
+  rows.forEach(a => { linkAssetState.results[a.id] = a })
+  const cur = linkAssetState.ticket && linkAssetState.ticket.asset_id
+  box.innerHTML = '<div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">' + linkEsc(heading) + '</div>' +
+    '<div style="max-height:260px;overflow:auto;border:1px solid var(--bdr2);border-radius:10px;">' +
+    rows.map(a =>
+      '<div class="link-asset-row" onclick="linkPickAsset(\'' + a.id + '\')" style="display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--bdr);cursor:pointer;' + (a.id === cur ? 'background:var(--surf3);' : '') + '">' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + linkEsc(a.asset_name) + (a.id === cur ? ' <span style="font-size:10px;color:var(--accent);">(naka-link)</span>' : '') + '</div>' +
+          '<div style="font-size:11px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+            '<span style="font-family:\'JetBrains Mono\',monospace;color:var(--accent);">' + linkEsc(a.asset_no) + '</span>' +
+            [[a.brand, a.model].filter(Boolean).join(' '), a.serial_no ? 'SN ' + a.serial_no : '', a.location].filter(Boolean).map(x => ' · ' + linkEsc(x)).join('') +
+          '</div>' +
+        '</div>' +
+        '<span style="font-size:12px;color:var(--accent);font-weight:600;">Piliin</span>' +
+      '</div>').join('') +
+    '</div>'
+}
+
+function linkPickAsset(id) {
+  const a = linkAssetState.results[id]
+  if (a) linkShowPreview(a)
+}
+
+function linkShowPreview(asset) {
+  linkAssetState.foundAsset = asset
+  const preview = document.getElementById('link_asset_preview')
+  const photoHTML = asset.photo_url
+    ? '<img src="' + linkEsc(asset.photo_url) + '" style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0;">'
+    : '<div style="width:60px;height:60px;background:var(--surf3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📦</div>'
+  preview.style.display = 'block'
+  preview.innerHTML =
+    '<div style="font-size:11px;font-weight:700;color:var(--green,#12773A);margin-bottom:8px;">✓ NAPILI</div>' +
+    '<div style="display:flex;gap:12px;align-items:center;">' + photoHTML +
+    '<div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--accent);">' + linkEsc(asset.asset_no) + '</div>' +
+    '<div style="font-size:14px;font-weight:600;">' + linkEsc(asset.asset_name) + '</div>' +
+    (asset.brand || asset.model ? '<div style="font-size:12px;color:var(--txt2);">' + linkEsc([asset.brand, asset.model].filter(Boolean).join(' / ')) + '</div>' : '') +
+    (asset.location ? '<div style="font-size:12px;color:var(--txt2);">📍 ' + linkEsc(asset.location) + '</div>' : '') +
+    '<div style="margin-top:4px;"><span style="font-size:11px;background:var(--surf3);padding:2px 8px;border-radius:6px;">' + linkEsc(asset.status) + '</span></div>' +
+    '</div></div>'
+  document.getElementById('linkAssetConfirmBtn').style.display = 'inline-flex'
+  preview.scrollIntoView({ block: 'nearest' })
 }
 
 function closeLinkAsset() {
   stopLinkScanner()
   closeModal('linkAssetModal')
+  linkAssetState.onResolve = null
 }
 
 function toggleLinkScanner() {
   const wrap = document.getElementById('link_scanner_wrap')
   if (wrap.style.display === 'none') {
-    wrap.style.display = 'block'
-    startLinkScanner()
+    wrap.style.display = 'block'; startLinkScanner()
   } else {
-    wrap.style.display = 'none'
-    stopLinkScanner()
+    wrap.style.display = 'none'; stopLinkScanner()
   }
 }
 
 function startLinkScanner() {
-  if (typeof Html5Qrcode === 'undefined') {
-    const el = document.getElementById('link_qr_reader')
-    if (el) el.innerHTML = '<div style="padding:16px;text-align:center;color:#888;">Scanner still loading — please try again in a moment, or use manual entry.</div>'
-    return
-  }
   if (linkAssetState.scanner) { try { linkAssetState.scanner.stop() } catch(e) {} }
   try {
     linkAssetState.scanner = new Html5Qrcode('link_qr_reader')
@@ -2789,8 +2893,7 @@ function startLinkScanner() {
         document.getElementById('link_scanner_wrap').style.display = 'none'
         document.getElementById('link_asset_input').value = decoded
         lookupLinkAsset()
-      },
-      () => {}
+      }, () => {}
     ).catch(() => {
       document.getElementById('link_qr_reader').innerHTML =
         '<div style="padding:16px;text-align:center;color:#888;">Camera unavailable. Use manual entry.</div>'
@@ -2806,85 +2909,85 @@ function stopLinkScanner() {
 }
 
 async function lookupLinkAsset() {
-  const code = document.getElementById('link_asset_input').value.trim()
-  if (!code) return
-  const preview = document.getElementById('link_asset_preview')
-  const confirmBtn = document.getElementById('linkAssetConfirmBtn')
-  preview.style.display = 'block'
-  preview.innerHTML = '<div style="color:var(--txt2);font-size:13px;">🔍 Searching...</div>'
-  confirmBtn.style.display = 'none'
-
-  const { data: asset } = await SB.from('assets').select('*')
-    .or('asset_no.eq.' + code + ',qr_code.eq.' + code + ',serial_no.eq.' + code)
-    .single()
-
-  if (!asset) {
-    preview.innerHTML = '<div style="color:var(--red);font-size:13px;">❌ Asset not found: <code>' + code + '</code></div>'
-    linkAssetState.foundAsset = null
+  const raw = document.getElementById('link_asset_input').value.trim()
+  if (!raw) { linkShowSuggestions(); return }
+  const code = raw.replace(/["\\]/g, '')
+  const box = document.getElementById('link_asset_list')
+  box.innerHTML = '<div style="color:var(--txt2);font-size:13px;">🔍 Searching…</div>'
+  const cols = 'id,asset_no,asset_name,brand,model,serial_no,location,status,photo_url,category_id,dept_id'
+  // 1) exact code (QR / asset no. / serial) → select right away
+  const { data: exact } = await SB.from('assets').select(cols)
+    .or('asset_no.eq."' + code + '",qr_code.eq."' + code + '",serial_no.eq."' + code + '"').limit(2)
+  if (exact && exact.length === 1) {
+    linkRenderList(exact, 'Resulta para sa "' + raw + '"')
+    linkShowPreview(exact[0])
     return
   }
-
-  linkAssetState.foundAsset = asset
-  const photoHTML = asset.photo_url
-    ? '<img src="' + asset.photo_url + '" style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0;">'
-    : '<div style="width:60px;height:60px;background:var(--surf3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📦</div>'
-
-  preview.innerHTML =
-    '<div style="display:flex;gap:12px;align-items:center;">' +
-    photoHTML +
-    '<div>' +
-    '<div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--accent);">' + asset.asset_no + '</div>' +
-    '<div style="font-size:14px;font-weight:600;">' + asset.asset_name + '</div>' +
-    (asset.brand || asset.model ? '<div style="font-size:12px;color:var(--txt2);">' + [asset.brand,asset.model].filter(Boolean).join(' / ') + '</div>' : '') +
-    '<div style="margin-top:4px;"><span class="badge badge-' + asset.status + '">' + asset.status + '</span></div>' +
-    '</div></div>'
-
-  confirmBtn.style.display = 'inline-flex'
+  // 2) partial search on the common fields
+  const like = '"%' + code.replace(/[%_]/g, '') + '%"'
+  const { data } = await SB.from('assets').select(cols)
+    .or(['asset_no', 'asset_name', 'serial_no', 'brand', 'model', 'location', 'qr_code'].map(c => c + '.ilike.' + like).join(','))
+    .order('asset_name').limit(40)
+  await linkLoadAssetCats()
+  const t = linkAssetState.ticket
+  const rows = (data || []).sort((a, b) =>
+    ((t && b.dept_id === t.dept_id) - (t && a.dept_id === t.dept_id)) ||
+    (LINK_PREFER_IT ? linkIsItAsset(b) - linkIsItAsset(a) : linkIsItAsset(a) - linkIsItAsset(b)))
+  linkRenderList(rows, 'Resulta para sa "' + raw + '"')
+  if (rows.length === 1) linkShowPreview(rows[0])
 }
 
 async function confirmLinkAsset() {
   const asset = linkAssetState.foundAsset
   const ticketId = linkAssetState.ticketId
+  const resolveMode = linkAssetState.mode === 'resolve'
+  const onResolve = linkAssetState.onResolve
   if (!asset || !ticketId) return
-
+  const btn = document.getElementById('linkAssetConfirmBtn')
+  btn.disabled = true
   try {
-    // Link asset to ticket
-    await SB.from('maint_tickets').update({
-      asset_id: asset.id,
-      asset_no: asset.asset_no,
-      updated_at: new Date().toISOString()
-    }).eq('id', ticketId)
-
-    // Update asset status to under_repair if ticket is active
-    const { data: ticket } = await SB.from('maint_tickets').select('status').eq('id', ticketId).single()
-    if (ticket && ['claimed','in_progress','for_parts'].includes(ticket.status)) {
-      await SB.from('assets').update({ status: 'under_repair', updated_at: new Date().toISOString() }).eq('id', asset.id)
+    const prev = Object.assign({}, linkAssetState.ticket || {})
+    if (prev.asset_id === asset.id) {
+      if (!resolveMode) { closeLinkAsset(); showToast('info', 'Walang binago', asset.asset_no + ' ay naka-link na.'); return }
+    } else {
+      const { error } = await SB.from(LINK_TICKET_TABLE).update({
+        asset_id: asset.id, asset_no: asset.asset_no, updated_at: new Date().toISOString()
+      }).eq('id', ticketId)
+      if (error) throw error
+      // Mark under repair only while the ticket is still being worked on (the DB puts it back to active on resolve)
+      if (typeof invalidateTicketCache === 'function') invalidateTicketCache()
+      if (!resolveMode && ['claimed', 'in_progress', 'for_parts'].includes(prev.status)) {
+        await SB.from('assets').update({ status: 'under_repair', updated_at: new Date().toISOString() }).eq('id', asset.id).eq('status', 'active')
+      }
+      await SB.from('maint_ticket_notes').insert({
+        ticket_id: ticketId, user_id: S.user.id,
+        note: (prev.asset_id ? '🏷️ Asset changed: ' + (prev.asset_no || '—') + ' → ' : '🏷️ Asset linked: ') + asset.asset_no + ' — ' + asset.asset_name,
+        note_type: 'system'
+      })
     }
-
-    // Log in asset history
-    await SB.from('asset_history').insert({
-      asset_id: asset.id,
-      action: 'updated',
-      from_value: 'unlinked',
-      to_value: 'linked to ' + ticketId,
-      performed_by: S.user.id,
-      reference_type: 'maintenance_ticket',
-      reference_id: ticketId,
-      notes: 'Asset linked to Maintenance ticket ' + ticketId
-    })
-
-    // Note on ticket
-    await SB.from('maint_ticket_notes').insert({
-      ticket_id: ticketId,
-      user_id: S.user.id,
-      note: '🏷️ Asset linked: ' + asset.asset_no + ' — ' + asset.asset_name,
-      note_type: 'system'
-    })
-
     closeLinkAsset()
+    if (resolveMode && onResolve) { await onResolve(); return }
     showToast('success', 'Asset Linked 🔗', asset.asset_no + ' linked to ' + ticketId)
     viewTicket(ticketId)
-  } catch(e) { showToast('error','Error', e.message) }
+  } catch(e) { showToast('error', 'Error', e.message || String(e)) }
+  finally { btn.disabled = false }
+}
+
+async function skipLinkAndResolve() {
+  const onResolve = linkAssetState.onResolve
+  closeLinkAsset()
+  if (onResolve) await onResolve()
+}
+
+// Before resolving: if the ticket has no asset (and is a hardware-type ticket), ask which asset was fixed.
+// proceed()  → runs the resolve. fallback() → what to do when no prompt is needed (defaults to proceed).
+async function askAssetThenResolve(ticketId, proceed, fallback) {
+  try {
+    const { data: t } = await SB.from(LINK_TICKET_TABLE).select('asset_id,category').eq('id', ticketId).single()
+    const skipCat = t && LINK_NO_PROMPT_CATS.includes(String(t.category || '').toLowerCase())
+    if (t && !t.asset_id && !skipCat) { await openLinkAssetModal(ticketId, { mode: 'resolve', onResolve: proceed }); return }
+  } catch (e) { /* never block a resolve because of the prompt */ }
+  return (fallback || proceed)()
 }
 
 // ═══════════════════════════════════
@@ -3102,7 +3205,7 @@ async function quickClaimStartMaint(ticketId) {
 
 async function quickResolveMaint(ticketId) {
  if (!(await ensureAuth())) { handleAuthLost(); return }
- guardedCloseMnt(ticketId, 'resolve', async (overridden) => {
+ guardedCloseMnt(ticketId, 'resolve', (overridden) => askAssetThenResolve(ticketId, async () => {
   await SB.from('maint_tickets').update({
     status: 'resolved', resolved_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
@@ -3123,7 +3226,7 @@ async function quickResolveMaint(ticketId) {
   showToast('success', 'Resolved ✅', ticketId + ' marked as done.')
   if (S.page === 'kanban') renderKanban()
   else showPage(S.page)
- })
+ }))
 }
 
 // UTILITIES
