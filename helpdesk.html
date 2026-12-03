@@ -3135,7 +3135,7 @@ async function saveArticle() {
 let linkAssetState = { ticketId: null, scanner: null, foundAsset: null, mode: 'link', onResolve: null, ticket: null, results: {} }
 const LINK_TICKET_TABLE = 'it_tickets'
 const LINK_PREFER_IT = true            // Helpdesk: IT Equipment assets listed first
-const LINK_NO_PROMPT_CATS = ['email / account', 'software / system']   // no physical asset to ask about
+const LINK_PROMPT_CATS = ['hardware issue', 'hardware']   // ask "Anong asset ang inayos?" only for Hardware tickets
 
 const linkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 let linkAssetCats = null
@@ -3359,14 +3359,14 @@ async function skipLinkAndResolve() {
   if (onResolve) await onResolve()
 }
 
-// Before resolving: if the ticket has no asset (and is a hardware-type ticket), ask which asset was fixed.
+// Before resolving: if a HARDWARE ticket has no asset yet, ask which asset was fixed (other categories resolve as before).
 // proceed()  → runs the resolve. fallback() → what to do when no prompt is needed (defaults to proceed).
 async function askAssetThenResolve(ticketId, proceed, fallback) {
   try {
     const { data: t } = await SB.from(LINK_TICKET_TABLE).select('asset_id,category_id').eq('id', ticketId).single()
     const cat = (S.categories || []).find(c => c.id === (t && t.category_id))
-    const skipCat = cat && LINK_NO_PROMPT_CATS.includes(String(cat.name).toLowerCase())
-    if (t && !t.asset_id && !skipCat) { await openLinkAssetModal(ticketId, { mode: 'resolve', onResolve: proceed }); return }
+    const isHw = !!cat && (LINK_PROMPT_CATS.includes(String(cat.name || '').toLowerCase()) || LINK_PROMPT_CATS.includes(String(cat.slug || '').toLowerCase()))
+    if (t && !t.asset_id && isHw) { await openLinkAssetModal(ticketId, { mode: 'resolve', onResolve: proceed }); return }
   } catch (e) { /* never block a resolve because of the prompt */ }
   return (fallback || proceed)()
 }
