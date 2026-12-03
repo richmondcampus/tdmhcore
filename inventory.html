@@ -200,6 +200,35 @@ tr:hover td{background:var(--surf2);}
 .tl-dot.transferred{background:var(--blue-a);border-color:var(--blue);}
 .tl-dot.repaired{background:var(--amber-a);border-color:var(--amber);}
 .sr-box{margin-bottom:16px;}
+.pms-ov{position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto;}
+.pms-dlg{background:var(--surf1);color:var(--txt);border:1px solid var(--bdr2);border-radius:14px;max-width:720px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.pms-hd,.pms-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;}
+.pms-hd{border-bottom:1px solid var(--bdr);}.pms-ft{border-top:1px solid var(--bdr);justify-content:flex-end;}
+.pms-bd{padding:14px 18px;}
+.pms-nd{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--txt2);margin:4px 0 12px;cursor:pointer;}
+.pms-cl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.pms-area{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px;}
+.pms-step{border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin-bottom:6px;background:var(--surf2);}
+.pms-step.pms-miss{border-color:var(--red);box-shadow:0 0 0 2px var(--red-a);}
+.pms-task{font-size:13px;}.pms-crit{font-size:11.5px;color:var(--txt2);margin-top:2px;}
+.pms-opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.pms-opt input{display:none;}.pms-opt span{display:inline-block;padding:6px 12px;border-radius:999px;border:1px solid var(--bdr2);font-size:12px;cursor:pointer;user-select:none;}
+.pms-opt.pass input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff;}
+.pms-opt.issue input:checked+span{background:var(--amber);border-color:var(--amber);color:#111;}
+.pms-opt.na input:checked+span{background:var(--surf4);border-color:var(--txt3);}
+.pms-note{width:100%;margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--bdr2);background:var(--surf1);color:var(--txt);font:inherit;font-size:12.5px;}
+.pms-next{font-size:12.5px;color:var(--accent);font-weight:600;}
+.pms-cl{margin-top:6px;}.pms-cl-row{display:flex;gap:8px;font-size:12px;padding:3px 0;}
+.pms-res{flex-shrink:0;min-width:30px;text-align:center;font-weight:700;border-radius:6px;font-size:11px;padding:1px 4px;background:var(--surf3);}
+.pms-res.pass{color:var(--accent);}.pms-res.issue{color:var(--amber);background:var(--amber-a);}
+.pms-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0 8px;}
+.pms-card{border:1px solid var(--bdr);border-radius:12px;padding:12px 14px;background:var(--surf1);font-size:12px;color:var(--txt2);}
+.pms-card .n{font-size:24px;font-weight:800;color:var(--txt);}
+.pms-card.green .n{color:var(--accent);}.pms-card.amber .n{color:var(--amber);}.pms-card.red .n{color:var(--red);}
+.pms-bar{height:8px;border-radius:99px;background:var(--surf3);overflow:hidden;margin-bottom:14px;}.pms-bar div{height:100%;background:var(--accent);}
+.pms-sub{font-size:12px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px;}
+.pms-rem{border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;background:var(--surf2);}.pms-rem summary{cursor:pointer;font-size:13px;font-weight:600;}
+@media(max-width:640px){.pms-ov{padding:0}.pms-dlg{border-radius:0;min-height:100%}}
 .sr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
 .sr-head .sr-dim{text-transform:none;letter-spacing:0;font-weight:500;}
 .sr-dim{color:var(--txt3);}
@@ -510,6 +539,67 @@ async function ensureAuth() {
   }
 }
 
+// ─── Session expired while working: log in again WITHOUT losing what's on the screen ───
+// The open form stays as it is; after re-login the user just presses Save again.
+let _reauthPromise = null
+async function requireLiveSession() {
+  if (await ensureAuth()) return true
+  return reauthPrompt()
+}
+function reauthPrompt() {
+  if (_reauthPromise) return _reauthPromise
+  _reauthPromise = new Promise(resolve => {
+    const me = getSession() || {}
+    const ov = document.createElement('div')
+    ov.id = 'reauthOverlay'
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;'
+    ov.innerHTML = '<div style="background:var(--surf1,#fff);color:var(--txt,#111);border:1px solid var(--bdr,#ddd);border-radius:14px;max-width:380px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4);">'
+      + '<div style="font-size:16px;font-weight:700;margin-bottom:6px;">🔒 Nag-expire ang session</div>'
+      + '<div style="font-size:13px;color:var(--txt2,#555);margin-bottom:14px;">Mag-login ulit para ma-save. <b>Hindi mabubura</b> ang nilagay mo sa form.</div>'
+      + '<input id="reauthUser" type="text" autocomplete="username" style="width:100%;margin-bottom:8px;padding:9px 12px;border-radius:9px;border:1px solid var(--bdr2,#ccc);background:var(--surf2,#f6f6f6);color:inherit;font:inherit;">'
+      + '<input id="reauthPass" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;margin-bottom:8px;padding:9px 12px;border-radius:9px;border:1px solid var(--bdr2,#ccc);background:var(--surf2,#f6f6f6);color:inherit;font:inherit;">'
+      + '<div id="reauthErr" style="display:none;color:var(--red,#d33);font-size:12px;margin-bottom:8px;"></div>'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;">'
+      + '<button type="button" id="reauthCancel" class="btn btn-ghost">Mamaya na</button>'
+      + '<button type="button" id="reauthGo" class="btn btn-primary">Mag-login</button></div></div>'
+    document.body.appendChild(ov)
+    const u = ov.querySelector('#reauthUser'), pw = ov.querySelector('#reauthPass'), err = ov.querySelector('#reauthErr'), go = ov.querySelector('#reauthGo')
+    u.value = (S.user && (S.user.email || S.user.employee_no)) || me.email || me.employee_no || ''
+    setTimeout(() => (u.value ? pw : u).focus(), 50)
+    const finish = ok => { ov.remove(); _reauthPromise = null; resolve(ok) }
+    ov.querySelector('#reauthCancel').onclick = () => finish(false)
+    pw.onkeydown = e => { if (e.key === 'Enter') go.click() }
+    go.onclick = async () => {
+      const id = u.value.trim(), pass = pw.value
+      if (!id || !pass) { err.textContent = 'Ilagay ang email/employee no. at password.'; err.style.display = 'block'; return }
+      go.disabled = true; go.textContent = 'Sandali...'
+      try {
+        const email = id.includes('@') ? id.toLowerCase() : id.toLowerCase().replace(/[^a-z0-9]/g, '-') + '@tdmh.local'
+        const { data, error } = await SB.auth.signInWithPassword({ email, password: pass })
+        if (error || !data.user) throw new Error('Mali ang email o password.')
+        // Must be the SAME person who is using the page
+        if (me.auth_id && data.user.id !== me.auth_id) {
+          const { data: alias } = await SB.from('user_auth_aliases').select('primary_user_id').eq('alias_auth_id', data.user.id).maybeSingle()
+          const { data: prof } = await SB.from('users').select('id').eq('auth_id', data.user.id).maybeSingle()
+          const uid = (prof && prof.id) || (alias && alias.primary_user_id)
+          if (!S.user || uid !== S.user.id) {
+            await SB.auth.signOut()
+            throw new Error('Ibang account ito. Gamitin ang account ni ' + ((S.user && S.user.full_name) || 'naka-login') + '.')
+          }
+        }
+        showToast('success', 'Naka-login ulit ✅', 'Pindutin ulit ang Save.')
+        finish(true)
+      } catch (e) {
+        err.textContent = e.message || 'Hindi maka-login.'; err.style.display = 'block'
+        go.disabled = false; go.textContent = 'Mag-login'
+      }
+    }
+  })
+  return _reauthPromise
+}
+// Any error that means "not logged in anymore" → ask to log in again instead of a confusing message
+function isAuthLostError(msg) { return /permission denied for (table|function|schema)|JWT expired|invalid JWT|jwt|not authenticated/i.test(String(msg || '')) }
+
 function handleAuthLost() {
   try { showToast('warning', 'Session expired', 'Nag-expire ang session. Mag-login ulit.') } catch(e) {}
   setTimeout(() => { try { clearSession() } catch(e) {}; location.reload() }, 1500)
@@ -679,6 +769,7 @@ function renderSidebarNav() {
     { id:'transfers', icon:'↔️', label:'Transfers', roles:['encoder','admin'] },
     { id:'disposals', icon:'🗑️', label:'Disposals', roles:['encoder','admin'] },
     { id:'deleted_records', icon:'♻️', label:'Deleted Records', roles:['encoder','admin'] },
+    { id:'pms', icon:'🧹', label:'Computer PMS', roles:['encoder','admin'] },
     { id:'pm_schedule', icon:'🔧', label:'PM Schedule', roles:['encoder','admin'] },
     { id:'for_maintenance', icon:'⚠️', label:'For Repair/DERP', roles:['encoder','admin'] },
     { id:'depreciation', icon:'📉', label:'Depreciation', roles:['encoder','admin'] },
@@ -704,7 +795,7 @@ const PAGE_TITLES = {
   depreciation:'Depreciation Report', 
   reports:'Reports', checkouts:'Borrowing / Checkout',
   physical_count:'Physical Count', transfers:'Asset Transfers',
-  disposals:'Disposal Certificates', deleted_records:'Deleted Records', pm_schedule:'PM Schedule', how_to:'How-To Guide'
+  disposals:'Disposal Certificates', deleted_records:'Deleted Records', pm_schedule:'PM Schedule', pms:'Computer PMS (semi-annual)', how_to:'How-To Guide'
 }
 
 function showPage(page) {
@@ -727,7 +818,7 @@ function invPages() {
     reports: renderReports,
     checkouts: renderCheckouts, physical_count: renderPhysicalCount,
     transfers: renderTransfers, disposals: renderDisposals, deleted_records: renderDeletedRecords,
-    pm_schedule: renderPMSchedule, how_to: renderHowTo
+    pm_schedule: renderPMSchedule, pms: renderPmsPage, how_to: renderHowTo
   }
 }
 // Reload the current page with fresh data but keep what the person typed or picked in its
@@ -1590,6 +1681,7 @@ async function printServiceRecord(assetId) {
   if (!a) return
   const list = SR_CACHE[assetId] || await loadServiceRecord(assetId)
   const { data: hist } = await SB.from('asset_history').select('*').eq('asset_id', assetId).order('created_at', { ascending: true })
+  let pmsList = []; try { pmsList = await loadAssetPms(assetId) } catch (_) {}
   const cat = S.categories.find(c => c.id === a.category_id), dept = S.departments.find(d => d.id === a.dept_id)
   const who = id => { const u = S.users.find(x => x.id === id); return u ? u.full_name : '' }
   const specs = a.it_specs || {}
@@ -1616,10 +1708,22 @@ async function printServiceRecord(assetId) {
     ;(t.entries || []).forEach(e => { h += '<div class="e"><div class="w">' + srEsc(srWhen(e.at)) + ' · ' + srEsc(e.by || 'System') + (e.internal ? ' · internal note' : '') + '</div>' + srEsc(e.text || '').replace(/\n/g, '<br>') + '</div>' })
     h += '</div>'
   })
+  if (pmsList.length || isPmsAsset(a)) {
+    h += '<h2>Preventive maintenance — semi-annual (' + pmsList.length + ')</h2>'
+    h += '<p style="margin:0 0 6px">Last PMS: <b>' + srEsc(pmsDay(a.last_pm_date)) + '</b> · Next PMS: <b>' + srEsc(pmsDay(a.next_pm_date)) + '</b></p>'
+    if (pmsList.length) {
+      h += '<table><tr><th style="width:16%">Cycle</th><th style="width:14%">Date</th><th style="width:18%">Performed by</th><th style="width:12%">Result</th><th>Checklist issues / findings</th></tr>'
+      pmsList.forEach(p => {
+        const iss = (p.checklist || []).filter(c => c.result === 'issue').map(c => c.step + '. ' + c.task + (c.note ? ' — ' + c.note : ''))
+        h += '<tr><td>' + srEsc(pmsCycleLabel(p.cycle)) + '</td><td>' + srEsc(pmsDay(p.performed_at)) + '</td><td>' + srEsc([who(p.performed_by), p.helpers].filter(Boolean).join(' + ')) + '</td><td>' + srEsc((PMS_RESULT[p.result] || [p.result])[0].replace(/^\S+\s/, '')) + '</td><td>' + srEsc([iss.join('; '), p.findings, p.ticket_id ? 'Ticket ' + p.ticket_id : ''].filter(Boolean).join(' — ') || 'All checklist steps passed') + '</td></tr>'
+      })
+      h += '</table>'
+    }
+  }
   const H = (hist || [])
   if (H.length) {
     h += '<h2>Asset history</h2><table><tr><th style="width:22%">Date</th><th style="width:18%">Action</th><th>Details</th><th style="width:18%">By</th></tr>'
-    H.forEach(x => { h += '<tr><td>' + srEsc(srWhen(x.created_at)) + '</td><td>' + srEsc(String(x.action).replace(/_/g, ' ')) + '</td><td>' + srEsc((['ticket_linked', 'serviced'].includes(x.action) ? [x.notes] : [x.from_value && x.to_value ? x.from_value + ' → ' + x.to_value : (x.to_value || ''), x.notes]).filter(Boolean).join(' — ')) + '</td><td>' + srEsc(who(x.performed_by) || 'System') + '</td></tr>' })
+    H.forEach(x => { h += '<tr><td>' + srEsc(srWhen(x.created_at)) + '</td><td>' + srEsc(String(x.action).replace(/_/g, ' ')) + '</td><td>' + srEsc((['ticket_linked', 'serviced', 'pm_done'].includes(x.action) ? [x.notes] : [x.from_value && x.to_value ? x.from_value + ' → ' + x.to_value : (x.to_value || ''), x.notes]).filter(Boolean).join(' — ')) + '</td><td>' + srEsc(who(x.performed_by) || 'System') + '</td></tr>' })
     h += '</table>'
   }
   h += '<div class="sig"><div>Prepared by (name &amp; signature)</div><div>Reviewed by (name &amp; signature)</div><div>Date</div></div>'
@@ -1627,6 +1731,414 @@ async function printServiceRecord(assetId) {
   h += '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>'
   const w = window.open('', '_blank')
   if (!w) { showToast('error', 'Pop-up blocked', 'Payagan ang pop-ups para ma-print ang record.'); return }
+  w.document.open(); w.document.write(h); w.document.close()
+}
+
+// ═══ SEMI-ANNUAL PMS (computers) — for ISO ═══
+// Every System Unit / Laptop / All-in-One gets a preventive maintenance every 6 months.
+// Each PMS is recorded per asset with the 12-step IT PMS checklist (physical + virtual),
+// sets the asset's Last / Next PMS dates, shows in the asset's Service Record, and is summarised
+// per cycle (H1 = Jan–Jun, H2 = Jul–Dec) in the PMS page with a printable ISO report.
+const PMS_TYPES = ['system_unit', 'laptop', 'all_in_one']
+const PMS_AREAS = { prep: 'Preparation', phys: 'Physical', hw: 'Hardware', sw: 'Virtual / Software', net: 'Network', rec: 'Records' }
+const PMS_STEPS = [
+  [1, 'prep', 'Inform the department and user; save open work; shut down and unplug properly', 'User agreed on the time; unit powered off'],
+  [2, 'phys', 'Clean dust from CPU interior, fans, heatsink and power supply (blower / brush)', 'No dust build-up; fans spin freely'],
+  [3, 'phys', 'Clean monitor, keyboard and mouse; check cables and connectors', 'Cables secure, no frayed wires; peripherals working'],
+  [4, 'phys', 'Check UPS / AVR: battery backup test and indicator lights', 'Holds load on battery; no fault light / alarm'],
+  [5, 'hw', 'Check storage health (SMART) and free disk space', 'Drive healthy; at least 15% free'],
+  [6, 'hw', 'Check RAM and CPU temperature / usage at idle', 'No overheating; no abnormal usage'],
+  [7, 'sw', 'Run Windows Update; confirm Windows and Office activation', 'Updates installed; OS and Office activated'],
+  [8, 'sw', 'Update antivirus definitions and run a quick scan', 'Definitions current; no threats (or removed)'],
+  [9, 'sw', 'Clear temp files; check startup programs; remove unauthorized software', 'Only approved hospital software'],
+  [10, 'net', 'Confirm IP, network / internet and access to hospital systems (Agimat, Core, printers)', 'Unit connects; IP matches the record'],
+  [11, 'rec', 'Verify PC name, sticker / control no. and user against this asset record; update if changed', 'Record matches the unit'],
+  [12, 'rec', 'Record the PMS here; file an IT ticket for any repair needed', 'Saved the same day; ticket no. noted'],
+]
+const PMS_RESULT = { ok: ['✅ OK', 'green'], with_findings: ['⚠️ May findings', 'amber'], not_done: ['⛔ Hindi nagawa', 'red'] }
+
+function isPmsAsset(a) { return !!(a && PMS_TYPES.includes(a.it_type)) }
+function pmsToday() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }   // Manila date
+function pmsAddMonths(d, n) {
+  if (!d) return ''
+  const [y, m, day] = d.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1 + n, 1))
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()
+  t.setUTCDate(Math.min(day, last))
+  return t.toISOString().slice(0, 10)
+}
+function pmsCycleOf(d) { const [y, m] = String(d || pmsToday()).split('-').map(Number); return y + '-' + (m <= 6 ? 'H1' : 'H2') }
+function pmsCycleRange(c) { const [y, h] = c.split('-'); return h === 'H1' ? [y + '-01-01', y + '-06-30'] : [y + '-07-01', y + '-12-31'] }
+function pmsCycleLabel(c) { const [y, h] = c.split('-'); return h + ' ' + y + (h === 'H1' ? ' (Jan–Jun)' : ' (Jul–Dec)') }
+function pmsCycleList() {
+  const cur = pmsCycleOf(pmsToday()), out = []
+  let [y, h] = ['2026', 'H1']
+  for (let i = 0; i < 40; i++) {
+    const c = y + '-' + h; out.push(c)
+    if (c === cur) { out.push(h === 'H1' ? y + '-H2' : (Number(y) + 1) + '-H1'); break }
+    if (h === 'H1') h = 'H2'; else { h = 'H1'; y = String(Number(y) + 1) }
+  }
+  return out.reverse()
+}
+function pmsDay(d) { if (!d) return '—'; try { return new Date(d + (String(d).length === 10 ? 'T00:00:00+08:00' : '')).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' }) } catch (_) { return d } }
+function pmsDue(a) {
+  const next = a.next_pm_date, today = pmsToday()
+  if (!next) return a.last_pm_date ? { cls: 'grey', txt: 'Walang next date' } : { cls: 'grey', txt: 'Wala pang record' }
+  if (next < today) return { cls: 'red', txt: 'Overdue (' + pmsDay(next) + ')' }
+  if (next <= pmsAddMonths(today, 1)) return { cls: 'amber', txt: 'Due ' + pmsDay(next) }
+  return { cls: 'green', txt: 'Susunod: ' + pmsDay(next) }
+}
+function pmsCanRecord() { return ['encoder', 'admin'].includes(S.user && S.user.inventory_role) }
+function pmsUserName(id) { const u = (S.users || []).concat(S._pmsStaff || []).find(x => x.id === id); return u ? u.full_name : '' }
+
+// ── Asset form: Last / Next PMS fields (for computers) ──
+function pmsFormFieldsHtml() {
+  const p = S._pm || {}
+  return '<div class="it-group"><div class="it-gt">🧹 Preventive Maintenance (tuwing 6 na buwan)</div><div class="it-grid">'
+    + '<div class="field"><label>Huling PMS</label><input type="date" id="af_last_pm" value="' + escH(p.last || '') + '" onchange="pmsFormAuto()"></div>'
+    + '<div class="field"><label>Susunod na PMS</label><input type="date" id="af_next_pm" value="' + escH(p.next || '') + '" oninput="S._pm=Object.assign(S._pm||{},{touched:true})"></div>'
+    + '</div><div class="it-note" style="margin-top:0;">Kusang +6 na buwan mula sa huling PMS. Kapag ni-record ang PMS sa asset, kusa rin itong mag-a-update.</div></div>'
+}
+function pmsFormCapture() {
+  const l = document.getElementById('af_last_pm'), n = document.getElementById('af_next_pm')
+  if (l || n) S._pm = Object.assign(S._pm || {}, { last: l ? l.value : '', next: n ? n.value : '' })
+}
+function pmsFormAuto() {
+  const l = document.getElementById('af_last_pm'), n = document.getElementById('af_next_pm')
+  if (!l || !n) return
+  if (l.value && (!n.value || !(S._pm && S._pm.touched))) n.value = pmsAddMonths(l.value, 6)
+  pmsFormCapture()
+}
+function pmsFormCollect(payload) {
+  if (!PMS_TYPES.includes(payload.it_type)) return
+  const l = (document.getElementById('af_last_pm') || {}).value || ''
+  const n = (document.getElementById('af_next_pm') || {}).value || ''
+  payload.last_pm_date = l || null
+  payload.next_pm_date = n || (l ? pmsAddMonths(l, 6) : null)
+}
+
+// ── Asset window: PMS section ──
+async function loadAssetPms(assetId) {
+  const { data, error } = await SB.from('asset_pms').select('*').eq('asset_id', assetId).order('performed_at', { ascending: false }).order('created_at', { ascending: false })
+  if (error) throw error
+  return data || []
+}
+function pmsChecklistHtml(list, onlyIssues) {
+  const rows = (list || []).filter(c => !onlyIssues || c.result === 'issue')
+  if (!rows.length) return ''
+  return '<div class="pms-cl">' + rows.map(c =>
+    '<div class="pms-cl-row"><span class="pms-res ' + (c.result || '') + '">' + (c.result === 'pass' ? '✓' : c.result === 'issue' ? '⚠' : 'N/A') + '</span>'
+    + '<span><b>' + escH(c.step) + '.</b> ' + escH(c.task) + (c.note ? ' — <i>' + escH(c.note) + '</i>' : '') + '</span></div>').join('') + '</div>'
+}
+function pmsRecordCard(p) {
+  const [lbl, cls] = PMS_RESULT[p.result] || [p.result, 'grey']
+  const issues = (p.checklist || []).filter(c => c.result === 'issue').length
+  const passes = (p.checklist || []).filter(c => c.result === 'pass').length
+  let h = '<div class="sr-card"><div class="sr-top"><span class="sr-id">' + escH(pmsCycleLabel(p.cycle)) + '</span>'
+    + '<span class="sr-src">' + escH(pmsDay(p.performed_at)) + ' · ' + escH(pmsUserName(p.performed_by) || '—') + (p.helpers ? ' + ' + escH(p.helpers) : '') + '</span>'
+    + '<span class="sr-out ' + cls + '">' + lbl + '</span></div>'
+  h += '<div class="sr-meta" style="margin-top:6px;"><div><span>Checklist</span>' + passes + ' pass' + (issues ? ' · <b style="color:var(--amber)">' + issues + ' may problema</b>' : '') + '</div>'
+  if (p.findings) h += '<div><span>Findings</span>' + escH(p.findings) + '</div>'
+  if (p.ticket_id) h += '<div><span>Ticket</span>' + escH(p.ticket_id) + '</div>'
+  if (p.next_due) h += '<div><span>Susunod</span>' + escH(pmsDay(p.next_due)) + '</div>'
+  h += '</div>'
+  if (issues) h += pmsChecklistHtml(p.checklist, true)
+  if ((p.checklist || []).length) h += '<details class="sr-log"><summary>📋 Buong checklist (' + p.checklist.length + ')</summary>' + pmsChecklistHtml(p.checklist, false) + '</details>'
+  if (S.user && S.user.inventory_role === 'admin') h += '<div style="text-align:right;margin-top:6px;"><button class="btn btn-ghost btn-sm" style="font-size:11px;color:var(--red);" onclick="deletePmsRecord(\'' + p.id + '\',\'' + p.asset_id + '\')">Burahin (mali ang na-record)</button></div>'
+  return h + '</div>'
+}
+async function renderPmsInto(elId, a) {
+  const el = document.getElementById(elId); if (!el) return
+  try {
+    const list = await loadAssetPms(a.id)
+    if (!isPmsAsset(a) && !list.length) { el.innerHTML = ''; return }
+    const due = pmsDue(a)
+    let h = '<div class="sr-head"><div>🧹 PMS (semi-annual) <span class="sr-dim">· Huling PMS: ' + escH(pmsDay(a.last_pm_date)) + '</span> <span class="sr-out ' + due.cls + '" style="margin-left:4px;">' + escH(due.txt) + '</span></div>'
+    if (pmsCanRecord()) h += '<button class="btn btn-primary btn-sm" onclick="openPmsForm(\'' + a.id + '\')">🧹 Record PMS</button>'
+    h += '</div>'
+    if (!list.length) h += '<div class="sr-empty">Wala pang naka-record na PMS sa computer na ito.' + (pmsCanRecord() ? ' Pindutin ang <b>🧹 Record PMS</b> pagkatapos linisin at i-check ang unit.' : '') + '</div>'
+    else h += list.slice(0, 4).map(pmsRecordCard).join('') + (list.length > 4 ? '<div class="sr-dim" style="font-size:12px;">+ ' + (list.length - 4) + ' pang mas lumang PMS (nasa printable Service Record).</div>' : '')
+    el.innerHTML = '<div class="sr-box">' + h + '</div>'
+  } catch (e) {
+    el.innerHTML = '<div class="sr-empty">Hindi ma-load ang PMS: ' + escH(e.message || e) + '</div>'
+  }
+}
+async function deletePmsRecord(id, assetId) {
+  if (!confirm('Burahin ang PMS record na ito? (Para lang sa maling na-record.)')) return
+  const { error } = await SB.from('asset_pms').delete().eq('id', id)
+  if (error) { showToast('error', 'Error', error.message); return }
+  showToast('success', 'Nabura', 'Inalis ang PMS record.')
+  if (document.getElementById('assetDetailModal')?.classList.contains('open')) viewAsset(assetId)
+  if (S.page === 'pms') renderPmsPage()
+}
+
+// ── Record PMS form ──
+async function pmsLoadStaff() {
+  if (S._pmsStaff) return S._pmsStaff
+  const { data } = await SB.from('users').select('id,full_name,it_role,inventory_role').eq('is_active', true)
+    .or('it_role.in.(technician,supervisor,admin),inventory_role.in.(encoder,admin)').order('full_name')
+  S._pmsStaff = data || []
+  return S._pmsStaff
+}
+async function openPmsForm(assetId) {
+  if (!pmsCanRecord()) { showToast('error', 'Hindi pwede', 'Para lang sa IT / inventory encoder ang pag-record ng PMS.'); return }
+  const { data: a } = await SB.from('assets').select('*').eq('id', assetId).single()
+  if (!a) return
+  const staff = await pmsLoadStaff()
+  const today = pmsToday()
+  document.getElementById('pmsOverlay')?.remove()
+  const ov = document.createElement('div')
+  ov.id = 'pmsOverlay'; ov.className = 'pms-ov'
+  const sp = a.it_specs || {}
+  let h = '<div class="pms-dlg"><div class="pms-hd"><div><div style="font-size:16px;font-weight:700;">🧹 Record PMS</div>'
+    + '<div style="font-size:12px;color:var(--txt2);">' + escH(a.asset_no) + ' — ' + escH(a.asset_name) + (sp.hostname ? ' · ' + escH(sp.hostname) : '') + '</div></div>'
+    + '<button class="modal-close" onclick="closePmsForm()">✕</button></div><div class="pms-bd">'
+  h += '<div class="field-row-3">'
+    + '<div class="field"><label>Petsa ginawa</label><input type="date" id="pms_date" value="' + today + '" max="' + today + '" onchange="pmsDateChanged()"></div>'
+    + '<div class="field"><label>Cycle</label><select id="pms_cycle" onchange="this.dataset.touched=1">' + pmsCycleList().map(c => '<option value="' + c + '"' + (c === pmsCycleOf(today) ? ' selected' : '') + '>' + pmsCycleLabel(c) + '</option>').join('') + '</select></div>'
+    + '<div class="field"><label>Ginawa ni</label><select id="pms_by">' + staff.map(u => '<option value="' + u.id + '"' + (u.id === S.user.id ? ' selected' : '') + '>' + escH(u.full_name) + '</option>').join('') + (staff.some(u => u.id === S.user.id) ? '' : '<option value="' + S.user.id + '" selected>' + escH(S.user.full_name) + '</option>') + '</select></div>'
+    + '</div>'
+  h += '<div class="field"><label>Kasama (optional)</label><input type="text" id="pms_helpers" placeholder="hal. Emman Lobarbio"></div>'
+  h += '<label class="pms-nd"><input type="checkbox" id="pms_notdone" onchange="pmsNotDoneChanged()"> Hindi nagawa ang PMS sa unit na ito (hal. wala ang unit, ginagamit, sira) — ilagay ang dahilan sa Findings</label>'
+  h += '<div id="pms_cl_wrap"><div class="pms-cl-head"><b>Checklist</b><span><button type="button" class="btn btn-ghost btn-sm" onclick="pmsAllPass()">✓ Lahat Pass</button></span></div>'
+  let lastArea = ''
+  PMS_STEPS.forEach(([n, area, task, crit]) => {
+    if (area !== lastArea) { h += '<div class="pms-area">' + escH(PMS_AREAS[area]) + '</div>'; lastArea = area }
+    h += '<div class="pms-step" id="pms_s' + n + '"><div class="pms-task"><b>' + n + '.</b> ' + escH(task) + '<div class="pms-crit">✔ ' + escH(crit) + '</div></div>'
+      + '<div class="pms-opts">'
+      + ['pass', 'issue', 'na'].map(r => '<label class="pms-opt ' + r + '"><input type="radio" name="pms_r' + n + '" value="' + r + '" onchange="pmsStepChanged(' + n + ')"><span>' + (r === 'pass' ? '✓ Pass' : r === 'issue' ? '⚠ May problema' : 'N/A') + '</span></label>').join('')
+      + '</div><input type="text" class="pms-note" id="pms_n' + n + '" placeholder="Note (ano ang nakita / ginawa)" style="display:none;"></div>'
+  })
+  h += '</div>'
+  h += '<div class="field" style="margin-top:12px;"><label>Findings / Remarks <span id="pms_find_req" style="color:var(--red);display:none;">*</span></label><textarea id="pms_findings" rows="3" placeholder="Buod ng nakita at ginawa, hal. pinalitan ang thermal paste; mababa ang disk space"></textarea></div>'
+  h += '<div class="field"><label>IT ticket no. (kung may kailangang ayusin)</label><input type="text" id="pms_ticket" placeholder="hal. IT-2026-0123"></div>'
+  h += '<div class="pms-next" id="pms_next_info"></div>'
+  h += '</div><div class="pms-ft"><button class="btn btn-ghost" onclick="closePmsForm()">Cancel</button><button class="btn btn-primary" id="pms_save" onclick="savePms(\'' + a.id + '\')">💾 I-save ang PMS</button></div></div>'
+  ov.innerHTML = h
+  document.body.appendChild(ov)
+  pmsDateChanged()
+}
+function closePmsForm() { document.getElementById('pmsOverlay')?.remove() }
+function pmsDateChanged() {
+  const d = document.getElementById('pms_date')?.value, cyc = document.getElementById('pms_cycle')
+  if (d && cyc && !cyc.dataset.touched) { const c = pmsCycleOf(d); if ([...cyc.options].some(o => o.value === c)) cyc.value = c }
+  const info = document.getElementById('pms_next_info')
+  if (info) info.textContent = d ? 'Susunod na PMS: ' + pmsDay(pmsAddMonths(d, 6)) + ' (6 na buwan)' : ''
+}
+function pmsStepChanged(n) {
+  const v = document.querySelector('input[name="pms_r' + n + '"]:checked')?.value
+  const note = document.getElementById('pms_n' + n)
+  note.style.display = v === 'issue' ? '' : (note.value ? '' : 'none')
+  document.getElementById('pms_s' + n).classList.remove('pms-miss')
+  const anyIssue = PMS_STEPS.some(([k]) => document.querySelector('input[name="pms_r' + k + '"]:checked')?.value === 'issue')
+  document.getElementById('pms_find_req').style.display = anyIssue ? '' : 'none'
+}
+function pmsAllPass() {
+  PMS_STEPS.forEach(([n]) => {
+    if (!document.querySelector('input[name="pms_r' + n + '"]:checked')) { const r = document.querySelector('input[name="pms_r' + n + '"][value="pass"]'); if (r) r.checked = true }
+    pmsStepChanged(n)
+  })
+}
+function pmsNotDoneChanged() {
+  const nd = document.getElementById('pms_notdone').checked
+  document.getElementById('pms_cl_wrap').style.display = nd ? 'none' : ''
+  document.getElementById('pms_find_req').style.display = nd ? '' : 'none'
+  document.getElementById('pms_next_info').style.display = nd ? 'none' : ''
+}
+async function savePms(assetId) {
+  const btn = document.getElementById('pms_save')
+  const date = document.getElementById('pms_date').value
+  const notDone = document.getElementById('pms_notdone').checked
+  const findings = document.getElementById('pms_findings').value.trim()
+  if (!date) { showToast('error', 'Kulang', 'Ilagay ang petsa.'); return }
+  if (date > pmsToday()) { showToast('error', 'Mali ang petsa', 'Hindi pwedeng future date.'); return }
+  const checklist = []
+  let missing = 0, issues = 0
+  if (!notDone) {
+    PMS_STEPS.forEach(([n, area, task]) => {
+      const r = document.querySelector('input[name="pms_r' + n + '"]:checked')?.value
+      if (!r) { missing++; document.getElementById('pms_s' + n).classList.add('pms-miss'); return }
+      if (r === 'issue') issues++
+      const note = document.getElementById('pms_n' + n).value.trim()
+      checklist.push({ step: n, area: PMS_AREAS[area], task, result: r, note: note || null })
+    })
+    if (missing) { showToast('error', 'Kulang ang checklist', missing + ' step ang wala pang sagot (naka-pula).'); document.querySelector('.pms-miss')?.scrollIntoView({ block: 'center' }); return }
+  }
+  if ((issues || notDone) && !findings) { showToast('error', 'Kulang', notDone ? 'Ilagay ang dahilan kung bakit hindi nagawa.' : 'May step na may problema — ilagay ang findings.'); document.getElementById('pms_findings').focus(); return }
+  if (!(await requireLiveSession())) return
+  btn.disabled = true; btn.textContent = 'Sine-save...'
+  try {
+    const { error } = await SB.from('asset_pms').insert({
+      asset_id: assetId, cycle: document.getElementById('pms_cycle').value, performed_at: date,
+      performed_by: document.getElementById('pms_by').value || S.user.id,
+      helpers: document.getElementById('pms_helpers').value.trim() || null,
+      checklist, result: notDone ? 'not_done' : (issues ? 'with_findings' : 'ok'),
+      findings: findings || null, ticket_id: document.getElementById('pms_ticket').value.trim() || null,
+      created_by: S.user.id
+    })
+    if (error) throw error
+    closePmsForm()
+    showToast('success', 'Na-record ang PMS ✅', notDone ? 'Naka-record bilang hindi nagawa.' : 'Susunod na PMS: ' + pmsDay(pmsAddMonths(date, 6)))
+    if (S.page === 'pms') renderPmsPage()
+    if (document.getElementById('assetDetailModal')?.classList.contains('open')) viewAsset(assetId)
+  } catch (e) {
+    showToast('error', 'Error', e.message || String(e))
+    btn.disabled = false; btn.textContent = '💾 I-save ang PMS'
+  }
+}
+
+// ── PMS page: cycle progress + ISO summary ──
+async function pmsLoadCycle(cycle) {
+  const [{ data: units, error: e1 }, { data: recs, error: e2 }, { data: cyc }] = await Promise.all([
+    SB.from('assets').select('id,asset_no,asset_name,it_type,it_specs,dept_id,location,status,last_pm_date,next_pm_date,assigned_to')
+      .in('it_type', PMS_TYPES).is('deleted_at', null).not('status', 'in', '(disposed,lost)').order('asset_no'),
+    SB.from('asset_pms').select('*').eq('cycle', cycle).order('performed_at', { ascending: false }),
+    SB.from('pms_cycles').select('*').eq('cycle', cycle).maybeSingle()
+  ])
+  if (e1) throw e1
+  if (e2) throw e2
+  const byAsset = {}
+  ;(recs || []).forEach(r => { if (!byAsset[r.asset_id] || (byAsset[r.asset_id].result === 'not_done' && r.result !== 'not_done')) byAsset[r.asset_id] = r })
+  const [from, to] = pmsCycleRange(cycle), today = pmsToday()
+  const ended = today > to
+  const rows = (units || []).map(a => {
+    const r = byAsset[a.id]
+    const dept = (S.departments || []).find(d => d.id === a.dept_id)
+    const st = r ? r.result : (ended ? 'missed' : 'pending')
+    return { a, r, st, dept: dept ? dept.dept_name : '—', name: (a.it_specs && a.it_specs.hostname) || '' }
+  })
+  return { rows, cyc: cyc || null, from, to, ended, recs: recs || [] }
+}
+const PMS_ST = { ok: ['✅ Tapos — OK', 'green'], with_findings: ['⚠️ Tapos — may findings', 'amber'], not_done: ['⛔ Hindi nagawa', 'red'], pending: ['⏳ Hindi pa', 'grey'], missed: ['❌ Hindi nagawa (lumipas ang cycle)', 'red'] }
+function pmsStats(rows) {
+  const s = { total: rows.length, ok: 0, with_findings: 0, not_done: 0, pending: 0, missed: 0 }
+  rows.forEach(x => { s[x.st] = (s[x.st] || 0) + 1 })
+  s.done = s.ok + s.with_findings
+  s.pct = s.total ? Math.round(s.done / s.total * 1000) / 10 : 0
+  return s
+}
+async function renderPmsPage() {
+  const content = document.getElementById('mainContent')
+  const cycles = pmsCycleList()
+  S._pmsCycle = S._pmsCycle || pmsCycleOf(pmsToday())
+  const prev = { dept: document.getElementById('pmsDept')?.value || '', st: document.getElementById('pmsSt')?.value || '', q: document.getElementById('pmsQ')?.value || '' }
+  let data
+  try { data = await pmsLoadCycle(S._pmsCycle) } catch (e) { content.innerHTML = '<div class="sr-empty">Hindi ma-load: ' + escH(e.message || e) + '</div>'; return }
+  S._pmsData = data
+  const s = pmsStats(data.rows)
+  let h = '<div class="page-header"><div><h2>🧹 Computer PMS (tuwing 6 na buwan)</h2><p style="font-size:13px;color:var(--txt2);">Lahat ng System Unit, Laptop at All-in-One. Para sa ISO: may record ang bawat PMS at may summary kada cycle.</p></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="pmsCycle" onchange="S._pmsCycle=this.value;renderPmsPage()">' + cycles.map(c => '<option value="' + c + '"' + (c === S._pmsCycle ? ' selected' : '') + '>' + pmsCycleLabel(c) + '</option>').join('') + '</select>'
+    + '<button class="btn btn-ghost" onclick="exportPmsCsv()">⬇️ CSV</button><button class="btn btn-primary" onclick="printPmsReport()">🖨️ ISO Report</button></div></div>'
+  if (!data.rows.length) {
+    h += '<div class="sr-empty" style="margin-top:12px;">Wala pang computer na naka-tag. Sa asset, piliin ang Category na <b>IT Equipment</b> at ang uri na <b>System Unit / Laptop / All-in-One</b> para lumabas dito.</div>'
+    content.innerHTML = h; return
+  }
+  h += '<div class="pms-cards">'
+    + '<div class="pms-card"><div class="n">' + s.total + '</div><div>Computers</div></div>'
+    + '<div class="pms-card green"><div class="n">' + s.done + '</div><div>Tapos (' + s.pct + '%)</div></div>'
+    + '<div class="pms-card amber"><div class="n">' + s.with_findings + '</div><div>May findings</div></div>'
+    + '<div class="pms-card ' + (data.ended ? 'red' : 'grey') + '"><div class="n">' + (s.pending + s.missed) + '</div><div>' + (data.ended ? 'Hindi nagawa' : 'Hindi pa') + '</div></div>'
+    + '<div class="pms-card red"><div class="n">' + s.not_done + '</div><div>Hindi nagawa (may dahilan)</div></div>'
+    + '</div>'
+  h += '<div class="pms-bar"><div style="width:' + s.pct + '%"></div></div>'
+  // cycle remarks (schedule / deviation) — saved for the ISO report
+  const cy = data.cyc || {}
+  h += '<details class="pms-rem"' + (cy.remarks ? '' : '') + '><summary>📝 Schedule at remarks ng cycle (kasama sa ISO report)' + (cy.remarks ? ' — <span class="sr-dim">may laman</span>' : '') + '</summary>'
+    + '<div class="field-row" style="margin-top:10px;"><div class="field"><label>Planned mula</label><input type="date" id="pmsFrom" value="' + escH(cy.planned_from || '') + '"></div><div class="field"><label>Planned hanggang</label><input type="date" id="pmsTo" value="' + escH(cy.planned_to || '') + '"></div></div>'
+    + '<div class="field"><label>Remarks / schedule deviation</label><textarea id="pmsRemarks" rows="3" placeholder="hal. Inilipat ang cycle sa Dec 2–12 dahil sa staffing...">' + escH(cy.remarks || '') + '</textarea></div>'
+    + (pmsCanRecord() ? '<button class="btn btn-secondary btn-sm" onclick="savePmsCycle()">💾 I-save ang remarks</button>' : '') + '</details>'
+  // by department
+  const depts = {}
+  data.rows.forEach(x => { const d = depts[x.dept] = depts[x.dept] || []; d.push(x) })
+  h += '<div class="pms-sub">Kada department</div><div class="table-wrap"><table><thead><tr><th>Department</th><th>Computers</th><th>Tapos</th><th>May findings</th><th>Hindi pa / hindi nagawa</th><th>%</th></tr></thead><tbody>'
+  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + escH(k) + '</td><td>' + t.total + '</td><td>' + t.done + '</td><td>' + t.with_findings + '</td><td>' + (t.pending + t.missed + t.not_done) + '</td><td><b>' + t.pct + '%</b></td></tr>' })
+  h += '</tbody></table></div>'
+  // unit list
+  h += '<div class="pms-sub">Bawat computer</div><div class="filter-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">'
+    + '<input type="text" id="pmsQ" placeholder="🔍 Asset no., pangalan, PC name..." oninput="renderPmsTable()" style="flex:1;min-width:180px;" value="' + escH(prev.q) + '">'
+    + '<select id="pmsDept" onchange="renderPmsTable()"><option value="">Lahat ng department</option>' + Object.keys(depts).sort().map(k => '<option' + (k === prev.dept ? ' selected' : '') + '>' + escH(k) + '</option>').join('') + '</select>'
+    + '<select id="pmsSt" onchange="renderPmsTable()"><option value="">Lahat ng status</option>' + Object.keys(PMS_ST).map(k => '<option value="' + k + '"' + (k === prev.st ? ' selected' : '') + '>' + PMS_ST[k][0] + '</option>').join('') + '</select></div>'
+  h += '<div id="pmsTable"></div>'
+  content.innerHTML = h
+  renderPmsTable()
+}
+function renderPmsTable() {
+  const box = document.getElementById('pmsTable'); if (!box || !S._pmsData) return
+  const q = (document.getElementById('pmsQ')?.value || '').toLowerCase().trim()
+  const dept = document.getElementById('pmsDept')?.value || ''
+  const st = document.getElementById('pmsSt')?.value || ''
+  const rows = S._pmsData.rows.filter(x => (!dept || x.dept === dept) && (!st || x.st === st) &&
+    (!q || [x.a.asset_no, x.a.asset_name, x.name, x.dept, x.a.location].join(' ').toLowerCase().includes(q)))
+  const order = { pending: 0, missed: 0, not_done: 1, with_findings: 2, ok: 3 }
+  rows.sort((x, y) => (order[x.st] - order[y.st]) || x.dept.localeCompare(y.dept) || String(x.a.asset_no).localeCompare(String(y.a.asset_no)))
+  let h = '<div class="table-wrap"><table><thead><tr><th>Asset</th><th>Department</th><th>Status (' + escH(pmsCycleLabel(S._pmsCycle).split(' (')[0]) + ')</th><th>Ginawa</th><th>Findings</th><th>Susunod</th><th></th></tr></thead><tbody>'
+  if (!rows.length) h += '<tr><td colspan="7" style="text-align:center;color:var(--txt2);padding:24px;">Walang tugma.</td></tr>'
+  rows.forEach(x => {
+    const [lbl, cls] = PMS_ST[x.st]
+    h += '<tr><td><a href="javascript:void(0)" onclick="viewAsset(\'' + x.a.id + '\')" class="td-mono" style="color:var(--accent);">' + escH(x.a.asset_no) + '</a><div style="font-size:12px;">' + escH(x.a.asset_name) + (x.name ? ' · <span class="sr-dim">' + escH(x.name) + '</span>' : '') + '</div></td>'
+      + '<td>' + escH(x.dept) + '</td><td><span class="sr-out ' + cls + '" style="margin:0;">' + lbl + '</span></td>'
+      + '<td style="font-size:12px;">' + (x.r ? escH(pmsDay(x.r.performed_at)) + '<br><span class="sr-dim">' + escH(pmsUserName(x.r.performed_by)) + '</span>' : '—') + '</td>'
+      + '<td style="font-size:12px;max-width:260px;">' + (x.r && x.r.findings ? escH(x.r.findings) : '—') + (x.r && x.r.ticket_id ? '<br><span class="sr-dim">' + escH(x.r.ticket_id) + '</span>' : '') + '</td>'
+      + '<td style="font-size:12px;">' + escH(pmsDay(x.a.next_pm_date)) + '</td>'
+      + '<td>' + (pmsCanRecord() && (!x.r || x.r.result === 'not_done') ? '<button class="btn btn-primary btn-sm" onclick="openPmsForm(\'' + x.a.id + '\')">🧹 Record</button>' : '') + '</td></tr>'
+  })
+  box.innerHTML = h + '</tbody></table></div>'
+}
+async function savePmsCycle() {
+  const row = { cycle: S._pmsCycle, planned_from: document.getElementById('pmsFrom').value || null, planned_to: document.getElementById('pmsTo').value || null,
+    remarks: document.getElementById('pmsRemarks').value.trim() || null, updated_by: S.user.id, updated_at: new Date().toISOString() }
+  const { error } = await SB.from('pms_cycles').upsert(row)
+  if (error) { showToast('error', 'Error', error.message); return }
+  showToast('success', 'Na-save', 'Kasama na ito sa ISO report.')
+}
+function exportPmsCsv() {
+  const d = S._pmsData; if (!d) return
+  const head = ['Cycle', 'Asset No.', 'Asset Name', 'PC Name', 'Department', 'Status', 'Date Done', 'Performed By', 'Helpers', 'Checklist Pass', 'Checklist Issues', 'Findings', 'Ticket', 'Next PMS']
+  const lines = [head].concat(d.rows.map(x => [pmsCycleLabel(S._pmsCycle), x.a.asset_no, x.a.asset_name, x.name, x.dept, PMS_ST[x.st][0].replace(/^\S+\s/, ''),
+    x.r ? x.r.performed_at : '', x.r ? pmsUserName(x.r.performed_by) : '', x.r ? x.r.helpers || '' : '',
+    x.r ? (x.r.checklist || []).filter(c => c.result === 'pass').length : '', x.r ? (x.r.checklist || []).filter(c => c.result === 'issue').length : '',
+    x.r ? x.r.findings || '' : '', x.r ? x.r.ticket_id || '' : '', x.a.next_pm_date || '']))
+  const csv = lines.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }))
+  a.download = 'PMS-' + S._pmsCycle + '.csv'; a.click()
+}
+function printPmsReport() {
+  const d = S._pmsData; if (!d) return
+  const s = pmsStats(d.rows), cy = d.cyc || {}
+  const E = escH
+  let h = '<!doctype html><html><head><meta charset="utf-8"><title>Computer PMS Report ' + E(S._pmsCycle) + '</title><style>'
+    + 'body{font-family:Arial,Helvetica,sans-serif;color:#1d1b3a;margin:28px;font-size:11.5px}h1{font-size:19px;margin:0;color:#2B22AE}h2{font-size:12.5px;margin:20px 0 8px;color:#2B22AE;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #12773A;padding-bottom:4px}'
+    + '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2B22AE;padding-bottom:10px}.hd small{color:#555}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9cbe0;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f1fa;font-weight:600}'
+    + '.kpi{display:flex;gap:10px;margin-top:10px}.kpi div{flex:1;border:1px solid #c9cbe0;border-radius:6px;padding:8px;text-align:center}.kpi b{display:block;font-size:18px;color:#2B22AE}.ok{color:#12773A;font-weight:700}.warn{color:#b26b00;font-weight:700}.bad{color:#c0392b;font-weight:700}'
+    + '.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px}.ft{margin-top:20px;color:#777;font-size:10px}@media print{body{margin:12mm}tr{page-break-inside:avoid}}</style></head><body>'
+  h += '<div class="hd"><div><h1>Semi-Annual Computer Preventive Maintenance (PMS) Report</h1><small>Taytay Doctors Multispecialty Hospital — IT</small></div><div style="text-align:right"><b style="font-size:14px">' + E(pmsCycleLabel(S._pmsCycle)) + '</b><br><small>Printed ' + E(pmsDay(pmsToday())) + '</small></div></div>'
+  h += '<h2>Summary</h2><div class="kpi"><div><b>' + s.total + '</b>Computers in scope</div><div><b>' + s.done + '</b>PMS done</div><div><b>' + s.pct + '%</b>Compliance</div><div><b>' + s.with_findings + '</b>With findings</div><div><b>' + (s.pending + s.missed + s.not_done) + '</b>Not done</div></div>'
+  h += '<table style="margin-top:10px"><tr><th style="width:28%">Cycle period</th><td>' + E(pmsDay(d.from)) + ' – ' + E(pmsDay(d.to)) + '</td></tr>'
+    + '<tr><th>Planned schedule</th><td>' + (cy.planned_from ? E(pmsDay(cy.planned_from)) + ' – ' + E(pmsDay(cy.planned_to || cy.planned_from)) : '—') + '</td></tr>'
+    + '<tr><th>Frequency</th><td>Every 6 months per unit (System Unit, Laptop, All-in-One)</td></tr>'
+    + '<tr><th>Remarks / schedule deviation</th><td>' + (cy.remarks ? E(cy.remarks).replace(/\n/g, '<br>') : '—') + '</td></tr></table>'
+  const depts = {}; d.rows.forEach(x => { (depts[x.dept] = depts[x.dept] || []).push(x) })
+  h += '<h2>By department</h2><table><tr><th>Department</th><th>Computers</th><th>Done</th><th>With findings</th><th>Not done</th><th>%</th></tr>'
+  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + E(k) + '</td><td>' + t.total + '</td><td>' + t.done + '</td><td>' + t.with_findings + '</td><td>' + (t.pending + t.missed + t.not_done) + '</td><td>' + t.pct + '%</td></tr>' })
+  h += '<tr><th>Total</th><th>' + s.total + '</th><th>' + s.done + '</th><th>' + s.with_findings + '</th><th>' + (s.pending + s.missed + s.not_done) + '</th><th>' + s.pct + '%</th></tr></table>'
+  const byTech = {}; d.rows.filter(x => x.r && x.r.result !== 'not_done').forEach(x => { const n = pmsUserName(x.r.performed_by) || '—'; byTech[n] = (byTech[n] || 0) + 1 })
+  if (Object.keys(byTech).length) h += '<h2>Performed by</h2><table><tr><th>IT staff</th><th>Units</th></tr>' + Object.keys(byTech).sort().map(k => '<tr><td>' + E(k) + '</td><td>' + byTech[k] + '</td></tr>').join('') + '</table>'
+  h += '<h2>Unit list</h2><table><tr><th>#</th><th>Asset No.</th><th>Computer</th><th>Department</th><th>Date done</th><th>Performed by</th><th>Result</th><th>Findings / ticket</th></tr>'
+  d.rows.slice().sort((x, y) => x.dept.localeCompare(y.dept) || String(x.a.asset_no).localeCompare(String(y.a.asset_no))).forEach((x, i) => {
+    const res = x.st === 'ok' ? '<span class="ok">OK</span>' : x.st === 'with_findings' ? '<span class="warn">With findings</span>' : x.st === 'not_done' ? '<span class="bad">Not done</span>' : x.st === 'missed' ? '<span class="bad">Not done</span>' : 'Pending'
+    h += '<tr><td>' + (i + 1) + '</td><td>' + E(x.a.asset_no) + '</td><td>' + E(x.a.asset_name) + (x.name ? '<br><small>' + E(x.name) + '</small>' : '') + '</td><td>' + E(x.dept) + '</td><td>' + (x.r ? E(pmsDay(x.r.performed_at)) : '—') + '</td><td>' + (x.r ? E(pmsUserName(x.r.performed_by)) : '—') + '</td><td>' + res + '</td><td>' + (x.r ? E(x.r.findings || '') + (x.r.ticket_id ? ' (' + E(x.r.ticket_id) + ')' : '') : '') + '</td></tr>'
+  })
+  h += '</table>'
+  const issueCount = {}
+  d.recs.forEach(r => (r.checklist || []).forEach(c => { if (c.result === 'issue') issueCount[c.step] = (issueCount[c.step] || 0) + 1 }))
+  h += '<h2>PMS checklist (procedure)</h2><table><tr><th>Step</th><th>Area</th><th>Task</th><th>Pass criteria</th><th>Units with issue</th></tr>'
+    + PMS_STEPS.map(([n, ar, t, c]) => '<tr><td>' + n + '</td><td>' + E(PMS_AREAS[ar]) + '</td><td>' + E(t) + '</td><td>' + E(c) + '</td><td>' + (issueCount[n] || 0) + '</td></tr>').join('') + '</table>'
+  h += '<div class="sig"><div>Prepared by (name &amp; signature)</div><div>Reviewed by (name &amp; signature)</div><div>Noted by (name &amp; signature)</div></div>'
+  h += '<div class="ft">Generated from TDMH Core Inventory. Each PMS is recorded per asset with the full checklist; see the asset\'s Service Record for details.</div>'
+  h += '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>'
+  const w = window.open('', '_blank')
+  if (!w) { showToast('error', 'Pop-up blocked', 'Payagan ang pop-ups para ma-print ang report.'); return }
   w.document.open(); w.document.write(h); w.document.close()
 }
 
@@ -1723,7 +2235,7 @@ async function viewAsset(id) {
     history.forEach((h, hi) => {
       const performer = S.users.find(u => u.id === h.performed_by)
       const dotClass = h.action === 'created' ? 'created' : h.action === 'transferred' ? 'transferred' : (h.action.includes('repair') || h.action === 'serviced') ? 'repaired' : h.action.includes('dispos') ? 'disposed' : ''
-      const dotIcon = h.action === 'serviced' ? '🛠' : h.action === 'ticket_linked' ? '🔗' : (h.action[0]||'·').toUpperCase()
+      const dotIcon = h.action === 'serviced' ? '🛠' : h.action === 'ticket_linked' ? '🔗' : h.action === 'pm_done' ? '🧹' : (h.action[0]||'·').toUpperCase()
       body += '<div class="tl-item' + (hi >= 10 ? ' tl-more' : '') + '"' + (hi >= 10 ? ' style="display:none;"' : '') + '><div class="tl-dot ' + dotClass + '">' + dotIcon + '</div>'
       body += '<div class="tl-content"><div class="tl-title">' + h.action.replace(/_/g,' ').replace(/\b\w/g,l=>l.toUpperCase()) + '</div>'
       if (h.from_value || h.to_value) body += '<div style="font-size:11px;color:var(--txt2);">' + (h.from_value||'') + (h.to_value?' → '+h.to_value:'') + '</div>'
@@ -1762,6 +2274,7 @@ async function viewAsset(id) {
   }
 
   // Service record (IT Helpdesk + Maintenance tickets) — filled in right after the window opens
+  body += '<div id="pmsBox"></div>'
   body += '<div id="srBox" class="sr-box"><div class="sr-head"><div>🛠️ Service Record <span class="sr-dim">· loading…</span></div></div></div>'
 
   // Checkout status
@@ -1798,6 +2311,7 @@ async function viewAsset(id) {
   footer += '<button class="btn btn-ghost" onclick="printServiceRecord(\'' + a.id + '\')">🛠️ Service Record</button>'
   document.getElementById('assetDetailFooter').innerHTML = footer
   openModal('assetDetailModal')
+  renderPmsInto('pmsBox', a)
   renderServiceRecordInto('srBox', a)
 }
 
@@ -2038,6 +2552,7 @@ function renderItFields() {
   const cur = Object.assign({}, S._itSpecs || {})
   document.querySelectorAll('#itSpecsBox .it-in').forEach(el => { cur[el.dataset.k] = el.value })
   S._itSpecs = cur
+  pmsFormCapture()
   const typeSel = document.getElementById('af_it_type')
   const type = typeSel ? typeSel.value : ''
   const t = IT_TYPES.find(x => x[0] === type)
@@ -2051,6 +2566,7 @@ function renderItFields() {
     if (!ks.length) return
     h += '<div class="it-group"><div class="it-gt">' + title + '</div><div class="it-grid">' + ks.map(k => itFieldHtml(k, cur[k])).join('') + '</div></div>'
   })
+  if (PMS_TYPES.includes(type)) h += pmsFormFieldsHtml()
   area.innerHTML = h
 }
 function itFormatMac(el) {
@@ -2135,6 +2651,7 @@ async function openAssetForm(assetId) {
   html += '</div>'
   // IT Equipment: type + optional details
   S._itSpecs = Object.assign({}, (a && a.it_specs) || {})
+  S._pm = { last: (a && a.last_pm_date) || '', next: (a && a.next_pm_date) || '', touched: !!(a && a.next_pm_date) }
   const itType = (a && a.it_type) || (a ? guessItType(a.asset_name) : '')
   html += '<div id="itSpecsBox" class="it-box" style="display:none;">'
   html += '<div class="field" style="margin-bottom:6px;"><label>Uri ng IT equipment</label><select id="af_it_type" onchange="renderItFields()"><option value="">— Pumili —</option>'
@@ -2229,6 +2746,7 @@ async function uploadAssetPhoto(assetId) {
 }
 
 async function saveAsset() {
+  if (!(await requireLiveSession())) return
   const name = document.getElementById('af_name')?.value.trim()
   const catId = document.getElementById('af_cat')?.value
   if (!name) { showToast('error','Validation','Asset name is required.'); return }
@@ -2260,6 +2778,7 @@ async function saveAsset() {
   document.querySelectorAll('#itSpecsBox input[data-k$="ip"]').forEach(el => itCheckIp(el))
   document.querySelectorAll('#itSpecsBox input[data-k^="mac_"]').forEach(el => itFormatMac(el))
   Object.assign(payload, collectItSpecs())
+  pmsFormCollect(payload)
   warnDuplicateNet(payload.it_specs || {}, S.editingAssetId).catch(() => {})
 
   try {
@@ -3568,6 +4087,10 @@ function toggleSidebar() { document.getElementById('sidebar').classList.toggle('
 function closeSidebar() { document.getElementById('sidebar').classList.remove('open') }
 
 function showToast(type, title, body) {
+  if (type === 'error' && S.user && isAuthLostError(body)) {
+    ensureAuth().then(ok => { if (!ok) reauthPrompt() })
+    title = 'Nag-expire ang session'; body = 'Mag-login ulit, tapos ulitin ang ginawa mo. Hindi nabura ang nasa form.'
+  }
   const c = document.getElementById('toastContainer')
   const icons = { success:'✅', error:'❌', info:'ℹ️', warning:'⚠️' }
   const el = document.createElement('div')
