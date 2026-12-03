@@ -2982,11 +2982,8 @@ async function skipLinkAndResolve() {
 // Before resolving: if the ticket has no asset (and is a hardware-type ticket), ask which asset was fixed.
 // proceed()  → runs the resolve. fallback() → what to do when no prompt is needed (defaults to proceed).
 async function askAssetThenResolve(ticketId, proceed, fallback) {
-  try {
-    const { data: t } = await SB.from(LINK_TICKET_TABLE).select('asset_id,category').eq('id', ticketId).single()
-    const skipCat = t && LINK_NO_PROMPT_CATS.includes(String(t.category || '').toLowerCase())
-    if (t && !t.asset_id && !skipCat) { await openLinkAssetModal(ticketId, { mode: 'resolve', onResolve: proceed }); return }
-  } catch (e) { /* never block a resolve because of the prompt */ }
+  // Maintenance: resolve right away — no "Anong asset ang inayos?" prompt.
+  // (Link Asset is still available any time from the ticket window.)
   return (fallback || proceed)()
 }
 
