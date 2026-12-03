@@ -163,6 +163,23 @@ tr:hover td{background:var(--surf2);}
 .field select option{background:var(--surf1);}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
 .field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+/* IT Equipment details */
+.it-box{border:1px solid var(--bdr2);border-radius:12px;padding:14px;margin:6px 0 14px;background:var(--surf2);}
+.it-group{margin-top:12px;}
+.it-gt{font-size:12px;font-weight:700;color:var(--txt2);margin-bottom:8px;}
+.it-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+.it-grid .field{margin-bottom:10px;}
+.it-hint{font-size:11px;color:var(--amber);margin-top:3px;min-height:0;}
+.it-hint:empty{display:none;}
+.it-warn{border-color:var(--amber)!important;}
+.it-note{font-size:11px;color:var(--txt3);margin-top:6px;}
+.it-empty{font-size:12.5px;color:var(--txt3);padding:6px 0;}
+.it-detail{border:1px solid var(--bdr);border-radius:10px;padding:14px;margin-bottom:16px;background:var(--surf2);}
+.it-detail-h{font-size:12px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+.it-detail-h span{text-transform:none;letter-spacing:0;font-weight:600;color:var(--accent);margin-left:6px;}
+.it-dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.it-dl{font-size:11px;color:var(--txt2);}
+.it-dv{font-size:13px;font-weight:600;overflow-wrap:anywhere;}
 
 /* QR / SCANNER */
 .scanner-wrap{border-radius:12px;overflow:hidden;background:#000;position:relative;}
@@ -223,7 +240,7 @@ tr:hover td{background:var(--surf2);}
   .sidebar.open{left:0;}
   .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99;}
   .sidebar.open~.sidebar-overlay{display:block;}
-  .field-row,.field-row-3{grid-template-columns:1fr;}
+  .field-row,.field-row-3,.it-grid,.it-dgrid{grid-template-columns:1fr;}
   .asset-grid{grid-template-columns:1fr;}
   .content{padding:12px;}
   .hamburger{display:flex!important;}
@@ -674,7 +691,11 @@ function showPage(page) {
   closeSidebar()
   const content = document.getElementById('mainContent')
   content.innerHTML = '<div class="empty-state"><div class="empty-icon">' + hourglass() + '</div></div>'
-  const pages = {
+  const pages = invPages()
+  if (pages[page]) pages[page]()
+}
+function invPages() {
+  return {
     dashboard: renderDashboard, all_assets: renderAllAssets,
     by_category: renderByCategory, by_department: renderByDepartment,
     for_maintenance: renderForMaintenance, depreciation: renderDepreciation,
@@ -683,7 +704,35 @@ function showPage(page) {
     transfers: renderTransfers, disposals: renderDisposals, deleted_records: renderDeletedRecords,
     pm_schedule: renderPMSchedule, how_to: renderHowTo
   }
-  if (pages[page]) pages[page]()
+}
+// Reload the current page with fresh data but keep what the person typed or picked in its
+// search boxes and filters, and where they had scrolled to (used after delete / edit / transfer).
+async function refreshPageKeepFilters() {
+  const main = document.getElementById('mainContent')
+  if (!main) return
+  const snap = [...main.querySelectorAll('input[id],select[id]')]
+    .filter(el => el.type !== 'file' && el.type !== 'button')
+    .map(el => ({ id: el.id, cb: el.type === 'checkbox' || el.type === 'radio', v: (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value }))
+  const y = window.scrollY
+  const fn = invPages()[S.page]
+  if (!fn) return
+  await fn()
+  const restored = []
+  snap.forEach(s => {
+    const el = document.getElementById(s.id)
+    if (!el || !main.contains(el)) return
+    if (s.cb) { if (el.checked !== s.v) { el.checked = s.v; restored.push(el) } }
+    else if (el.value !== s.v) {
+      if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === s.v)) return
+      el.value = s.v; restored.push(el)
+    }
+  })
+  // Re-apply the page's own filtering with the restored values
+  if (restored.length) {
+    if (document.getElementById('assetTableBody') && typeof filterAssets === 'function') filterAssets()
+    else restored.forEach(el => el.dispatchEvent(new Event(el.tagName === 'SELECT' || el.cb ? 'change' : 'input', { bubbles: true })))
+  }
+  requestAnimationFrame(() => window.scrollTo(0, y))
 }
 
 // ═══════════════════════════════════
@@ -879,7 +928,7 @@ async function renderAllAssets() {
   html += '</div></div>'
 
   html += '<div class="filter-bar">'
-  html += '<input type="text" id="assetSearch" placeholder="🔍 Search name, asset no, serial..." oninput="filterAssets()" style="min-width:220px;">'
+  html += '<input type="text" id="assetSearch" placeholder="🔍 Search name, asset no, serial, IP, MAC..." oninput="filterAssets()" style="min-width:220px;">'
   html += '<select id="assetCatFilter" onchange="filterAssets()">'
   html += '<option value="">All Categories</option>'
   S.categories.forEach(c => { html += '<option value="' + c.id + '">' + c.icon + ' ' + c.name + '</option>' })
@@ -926,7 +975,7 @@ function buildAssetRows(assets) {
     rows += '<td><strong>' + a.asset_name + '</strong>'
     if (a.serial_no) rows += '<br><span style="font-size:11px;color:var(--txt2);">S/N: ' + a.serial_no + '</span>'
     rows += '</td>'
-    rows += '<td>' + (cat ? cat.icon + ' ' + cat.name : '—') + '</td>'
+    rows += '<td>' + (cat ? cat.icon + ' ' + cat.name : '—') + (a.it_type ? '<br><span style="font-size:11px;color:var(--txt2);">' + itTypeShort(a.it_type) + '</span>' : '') + '</td>'
     rows += '<td style="color:var(--txt2);">' + [a.brand, a.model].filter(Boolean).join(' / ') + '</td>'
     rows += '<td style="color:var(--txt2);">' + (dept ? dept.dept_name : '—') + '</td>'
     rows += '<td style="color:var(--txt2);">' + (a.location||'—') + '</td>'
@@ -968,7 +1017,9 @@ function filterAssets() {
     a.asset_no.toLowerCase().includes(search) ||
     a.asset_name.toLowerCase().includes(search) ||
     (a.serial_no||'').toLowerCase().includes(search) ||
-    (a.brand||'').toLowerCase().includes(search)
+    (a.brand||'').toLowerCase().includes(search) ||
+    itTypeLabel(a.it_type).toLowerCase().includes(search) ||
+    Object.values(a.it_specs || {}).some(v => String(v).toLowerCase().includes(search))
   )
   if (cat) filtered = filtered.filter(a => a.category_id === cat)
   if (status) filtered = filtered.filter(a => a.status === status)
@@ -1389,17 +1440,23 @@ function openDeleteRecordModal(assetId) {
     const reason = (document.getElementById('del_reason')?.value || '').trim()
     if (!reason) { showToast('error','Dahilan','Kailangan ng dahilan bago i-delete.'); return }
     try {
-      await SB.from('assets').update({
+      okBtn.disabled = true
+      const { data: upd, error: delErr } = await SB.from('assets').update({
         deleted_at: new Date().toISOString(), deleted_by: S.user.id, delete_reason: reason,
         updated_at: new Date().toISOString()
-      }).eq('id', assetId)
+      }).eq('id', assetId).select('id')
+      okBtn.disabled = false
+      if (delErr) throw delErr
+      if (!upd || !upd.length) { showToast('error','Hindi na-delete','Walang pahintulot ang account mo na i-delete ang record na ito.'); return }
       await SB.from('asset_history').insert({
         asset_id: assetId, action: 'deleted', to_value: 'record deleted', performed_by: S.user.id, notes: reason
       })
       closeModal('confirmModal')
+      closeModal('assetDetailModal')
+      S.assets = (S.assets || []).filter(x => x.id !== assetId)
       showToast('success','Deleted','Na-delete ang record. Nakatala sa Deleted Records.')
-      if (S.page === 'assets') { S.assets = await loadAssets(); renderAllAssets() }
-      else if (S.page === 'deleted_records') renderDeletedRecords()
+      // Disappears from the screen right away; same page, same search and filters
+      await refreshPageKeepFilters()
     } catch(e) { showToast('error','Error', e.message) }
   }
   openModal('confirmModal')
@@ -1463,7 +1520,7 @@ async function viewAsset(id) {
 
   // Info grid
   body += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">'
-  body += iF('Category', cat ? cat.icon + ' ' + cat.name : '—')
+  body += iF('Category', cat ? cat.icon + ' ' + cat.name + (a.it_type ? ' · ' + itTypeShort(a.it_type) : '') : '—')
   body += iF('Brand / Model', [a.brand,a.model].filter(Boolean).join(' / ') || '—')
   body += iF('Serial No.', a.serial_no || '—')
   body += iF('Department', dept ? dept.dept_name : '—')
@@ -1474,6 +1531,7 @@ async function viewAsset(id) {
   body += iF('Supplier', a.supplier || '—')
   body += iF('PO Number', a.po_number || '—')
   body += '</div>'
+  body += itDetailsHtml(a)
 
   // Depreciation
   if (a.acquisition_date && a.acquisition_cost > 0) {
@@ -1715,6 +1773,217 @@ async function logAcquisitionCost(assetId, amount, sourceSystem, refId) {
 async function runBackgroundChecks() {
   await Promise.all([checkWarrantyAlerts(), checkPMSchedules()])
 }
+
+// ═══ IT EQUIPMENT: type + optional technical details ═══
+// When the category is "IT Equipment", the form asks what kind of equipment it is and then shows
+// only the fields that make sense for that kind (e.g. a System Unit gets computer name, IP, MAC,
+// CPU, RAM, OS…; a Printer gets connection, IP, ink/toner). Every field is optional.
+// Stored in assets.it_type and assets.it_specs (jsonb). Passwords and product keys are NOT kept
+// here on purpose: every inventory user can read asset records.
+const IT_F = {
+  hostname:   ['Computer / device name', 'e.g. TDMH-ADM-PC01'],
+  ip:         ['IP address', 'e.g. 192.168.1.25', 'ip'],
+  ip_mode:    ['IP assignment', '', 'sel', ['DHCP (automatic)', 'Static (fixed)']],
+  mac_lan:    ['MAC address (LAN / Ethernet)', 'AA:BB:CC:DD:EE:FF', 'mac'],
+  mac_wifi:   ['MAC address (Wi-Fi)', 'AA:BB:CC:DD:EE:FF', 'mac'],
+  net_port:   ['Network port / switch port', 'e.g. Wall jack 3F-12, Switch A port 8'],
+  cpu:        ['Processor (CPU)', 'e.g. Intel Core i5-12400'],
+  ram:        ['RAM', 'e.g. 8 GB DDR4'],
+  storage:    ['Storage', 'e.g. 512 GB SSD + 1 TB HDD'],
+  gpu:        ['Graphics card', 'e.g. Built-in / GTX 1650'],
+  motherboard:['Motherboard', 'e.g. ASUS H610M'],
+  os:         ['Operating system', 'e.g. Windows 11 Pro 23H2'],
+  os_license: ['Windows license', '', 'sel', ['Genuine – OEM (came with unit)', 'Genuine – Retail', 'Genuine – Volume / Company', 'Not activated', 'Unknown']],
+  office:     ['MS Office / Office apps', 'e.g. Office 2021, WPS, None'],
+  office_license: ['Office license', '', 'sel', ['Genuine', 'Microsoft 365 (subscription)', 'Free version (WPS / LibreOffice)', 'Not activated', 'None / Unknown']],
+  antivirus:  ['Antivirus', 'e.g. Windows Defender, ESET'],
+  domain:     ['Domain / Workgroup', 'e.g. WORKGROUP'],
+  win_user:   ['Windows user / login name', 'e.g. admitting01'],
+  remote_id:  ['AnyDesk / TeamViewer ID', 'e.g. 123 456 789'],
+  monitor_asset: ['Connected monitor (asset no.)', 'e.g. AST-IT-0012'],
+  ups_asset:  ['Connected UPS / AVR (asset no.)', 'e.g. AST-IT-0040'],
+  role:       ['Server role', 'e.g. File server, Database, HIS'],
+  battery:    ['Battery health', 'e.g. Good, holds 3 hours'],
+  printer_kind: ['Printer type', '', 'sel', ['Ink tank', 'Inkjet (cartridge)', 'Laser', 'Dot matrix', 'Thermal / receipt', 'Label / barcode printer']],
+  connection: ['Connection', '', 'sel', ['USB', 'Network (LAN cable)', 'Wi-Fi', 'USB + Network', 'Bluetooth', 'Wireless (USB receiver)']],
+  consumable: ['Ink / toner / ribbon model', 'e.g. Epson 003, HP 85A'],
+  connected_pc: ['Connected to (computer name or asset no.)', 'e.g. TDMH-PHARM-PC02'],
+  screen_size:['Screen size', 'e.g. 21.5 inch'],
+  resolution: ['Resolution', 'e.g. 1920×1080'],
+  ports:      ['Ports', 'e.g. HDMI, VGA, DisplayPort'],
+  capacity:   ['Capacity', 'e.g. 650 VA / 360 W'],
+  battery_date: ['Battery last replaced', '', 'date'],
+  imei1:      ['IMEI 1', '15 digits'],
+  imei2:      ['IMEI 2', '15 digits'],
+  phone_no:   ['Phone number / SIM', 'e.g. 0917 123 4567 (Globe)'],
+  account:    ['Account signed in (email)', 'e.g. tdmh.pharmacy@gmail.com'],
+  terminal_id:['Terminal / device ID', ''],
+  device_kind:['Device type', '', 'sel', ['Router', 'Switch', 'Access point (Wi-Fi)', 'Firewall', 'Modem / ONU', 'Media converter', 'Other']],
+  firmware:   ['Firmware version', ''],
+  admin_url:  ['Admin page address', 'e.g. http://192.168.1.1'],
+  ports_count:['Number of ports', 'e.g. 24'],
+  ssid:       ['Wi-Fi name (SSID)', ''],
+  rack:       ['Rack / cabinet location', 'e.g. Server room rack 1'],
+  cctv_kind:  ['CCTV type', '', 'sel', ['IP camera', 'Analog camera', 'NVR', 'DVR']],
+  channels:   ['Channels / cameras', 'e.g. 16'],
+  phone_kind: ['Telephone type', '', 'sel', ['Analog', 'IP phone', 'Cordless']],
+  extension:  ['Local / extension no.', 'e.g. 214'],
+  lumens:     ['Brightness (lumens)', 'e.g. 3500'],
+  lamp_hours: ['Lamp hours used', ''],
+  specs:      ['Other specs / details', '', 'area'],
+}
+const IT_G = {
+  net:     ['🌐 Network', ['hostname', 'ip', 'ip_mode', 'mac_lan', 'mac_wifi', 'net_port']],
+  hw:      ['🧠 Hardware', ['cpu', 'ram', 'storage', 'gpu', 'motherboard']],
+  sw:      ['🪟 Software & licenses', ['os', 'os_license', 'office', 'office_license', 'antivirus', 'domain', 'win_user', 'remote_id']],
+  pclink:  ['🔗 Connected equipment', ['monitor_asset', 'ups_asset']],
+  printer: ['🖨️ Printer', ['printer_kind', 'connection', 'consumable', 'connected_pc']],
+  pnet:    ['🌐 Network (if network printer)', ['ip', 'ip_mode', 'mac_lan', 'mac_wifi']],
+  scanner: ['🖨️ Scanner', ['connection', 'connected_pc']],
+  monitor: ['🖥️ Display', ['screen_size', 'resolution', 'ports', 'connected_pc']],
+  ups:     ['🔋 Power', ['capacity', 'battery_date', 'connected_pc']],
+  mobile:  ['📱 Phone / tablet', ['imei1', 'imei2', 'phone_no', 'os', 'storage', 'account', 'mac_wifi', 'remote_id']],
+  pos:     ['🧾 Handheld POS', ['terminal_id', 'phone_no', 'connection', 'mac_wifi', 'ip']],
+  netdev:  ['🌐 Network device', ['device_kind', 'ip', 'mac_lan', 'admin_url', 'firmware', 'ports_count', 'ssid', 'rack']],
+  cctv:    ['📹 CCTV', ['cctv_kind', 'ip', 'mac_lan', 'channels', 'storage', 'firmware']],
+  tel:     ['☎️ Telephone', ['phone_kind', 'extension', 'ip', 'mac_lan']],
+  proj:    ['📽️ Projector', ['lumens', 'resolution', 'lamp_hours', 'ports']],
+  periph:  ['🔌 Connection', ['connection', 'connected_pc']],
+  usb:     ['💾 Storage device', ['capacity', 'connection']],
+  laptop:  ['🔋 Laptop', ['battery']],
+  server:  ['🗄️ Server', ['role', 'rack']],
+  other:   ['📝 Details', ['specs']],
+}
+const IT_TYPES = [
+  ['system_unit', 'System Unit (Desktop / CPU)', ['net', 'hw', 'sw', 'pclink']],
+  ['laptop', 'Laptop', ['net', 'hw', 'sw', 'laptop']],
+  ['all_in_one', 'All-in-One PC', ['net', 'hw', 'sw']],
+  ['server', 'Server', ['server', 'net', 'hw', 'sw']],
+  ['monitor', 'Monitor', ['monitor']],
+  ['printer', 'Printer', ['printer', 'pnet']],
+  ['scanner', 'Scanner', ['scanner']],
+  ['ups', 'UPS / AVR', ['ups']],
+  ['network', 'Network device (Router / Switch / Access point)', ['netdev']],
+  ['cctv', 'CCTV / NVR / DVR', ['cctv']],
+  ['telephone', 'Telephone / IP phone', ['tel']],
+  ['mobile', 'Mobile phone', ['mobile']],
+  ['tablet', 'Tablet', ['mobile']],
+  ['pos', 'Handheld POS', ['pos']],
+  ['projector', 'Projector', ['proj']],
+  ['keyboard', 'Keyboard', ['periph']],
+  ['mouse', 'Mouse', ['periph']],
+  ['webcam', 'Webcam', ['periph']],
+  ['signature_pad', 'Signature pad', ['periph']],
+  ['speaker', 'Speaker / headset', ['periph']],
+  ['usb_storage', 'USB / external drive', ['usb']],
+  ['charger', 'Charger / adapter / cable', ['periph']],
+  ['other', 'Other IT equipment', ['other']],
+]
+function isItCategory(catId) { const c = S.categories.find(x => x.id === catId); return !!c && /^it\s*equipment$/i.test((c.name || '').trim()) }
+function itTypeLabel(k) { const t = IT_TYPES.find(x => x[0] === k); return t ? t[1] : '' }
+function itTypeShort(k) { return itTypeLabel(k).replace(/\s*\(.*\)\s*$/, '') }
+// Suggest a type from the asset name for older assets that have none yet (only a suggestion in the form)
+function guessItType(name) {
+  const n = String(name || '').toLowerCase()
+  const rules = [[/charger|adaptor|adapter|cord|cable|case|extension|extender|hub/, 'charger'], [/laptop|notebook|aspire|thinkpad|vivobook/, 'laptop'],
+    [/all.?in.?one|aio\b/, 'all_in_one'], [/server|nas\b/, 'server'], [/\bcpu\b|system unit|desktop/, 'system_unit'], [/monitor/, 'monitor'],
+    [/printer|l3210|l3110|l3310|l5290|laserjet|deskjet/, 'printer'], [/scan/, 'scanner'], [/\bups\b|\bavr\b/, 'ups'],
+    [/router|switch|access point|\bap\b|modem|firewall/, 'network'], [/cctv|camera|nvr|dvr/, 'cctv'], [/telephone|ip phone|landline/, 'telephone'],
+    [/tablet|ipad|xpad|tab\b/, 'tablet'], [/i ?phone|cellphone|redmi|samsung galaxy|mobile/, 'mobile'], [/\bpos\b/, 'pos'], [/projector/, 'projector'],
+    [/keyboard/, 'keyboard'], [/mouse/, 'mouse'], [/webcam/, 'webcam'], [/signature pad/, 'signature_pad'], [/speaker|headset/, 'speaker'], [/\busb\b|flash ?drive|external/, 'usb_storage']]
+  const hit = rules.find(([re]) => re.test(n))
+  return hit ? hit[1] : ''
+}
+function itFieldHtml(key, val) {
+  const f = IT_F[key]; if (!f) return ''
+  const [label, ph, kind, opts] = f
+  const v = val == null ? '' : String(val)
+  const id = 'it_' + key
+  const base = 'class="it-in" data-k="' + key + '" id="' + id + '"'
+  let input
+  if (kind === 'sel') input = '<select ' + base + '><option value="">—</option>' + opts.map(o => '<option' + (o === v ? ' selected' : '') + '>' + escH(o) + '</option>').join('') + (v && !opts.includes(v) ? '<option selected>' + escH(v) + '</option>' : '') + '</select>'
+  else if (kind === 'date') input = '<input type="date" ' + base + ' value="' + escH(v) + '">'
+  else if (kind === 'area') input = '<textarea ' + base + ' rows="3" placeholder="' + escH(ph) + '">' + escH(v) + '</textarea>'
+  else input = '<input type="text" ' + base + ' value="' + escH(v) + '" placeholder="' + escH(ph) + '" autocomplete="off"' + (kind === 'mac' ? ' onblur="itFormatMac(this)" style="font-family:\'JetBrains Mono\',monospace;"' : kind === 'ip' ? ' onblur="itCheckIp(this)" style="font-family:\'JetBrains Mono\',monospace;"' : '') + '>'
+  return '<div class="field"><label>' + escH(label) + '</label>' + input + '<div class="it-hint" id="' + id + '_hint"></div></div>'
+}
+function escH(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
+// Build the IT section of the asset form for the chosen type
+function renderItFields() {
+  const box = document.getElementById('itSpecsBox'); if (!box) return
+  const catId = document.getElementById('af_cat')?.value
+  if (!isItCategory(catId)) { box.style.display = 'none'; return }
+  box.style.display = ''
+  // keep what was typed when switching type
+  const cur = Object.assign({}, S._itSpecs || {})
+  document.querySelectorAll('#itSpecsBox .it-in').forEach(el => { cur[el.dataset.k] = el.value })
+  S._itSpecs = cur
+  const typeSel = document.getElementById('af_it_type')
+  const type = typeSel ? typeSel.value : ''
+  const t = IT_TYPES.find(x => x[0] === type)
+  const area = document.getElementById('itSpecsFields')
+  if (!t) { area.innerHTML = '<div class="it-empty">Pumili ng uri para lumabas ang mga detalye (lahat optional).</div>'; return }
+  const seen = new Set()
+  let h = ''
+  t[2].forEach(g => {
+    const [title, keys] = IT_G[g]
+    const ks = keys.filter(k => !seen.has(k)); ks.forEach(k => seen.add(k))
+    if (!ks.length) return
+    h += '<div class="it-group"><div class="it-gt">' + title + '</div><div class="it-grid">' + ks.map(k => itFieldHtml(k, cur[k])).join('') + '</div></div>'
+  })
+  area.innerHTML = h
+}
+function itFormatMac(el) {
+  const raw = (el.value || '').trim(); const hint = document.getElementById(el.id + '_hint')
+  if (!raw) { if (hint) hint.textContent = ''; el.classList.remove('it-warn'); return }
+  const hex = raw.replace(/[^0-9a-f]/gi, '').toUpperCase()
+  if (hex.length === 12) { el.value = hex.match(/.{2}/g).join(':'); el.classList.remove('it-warn'); if (hint) hint.textContent = '' }
+  else { el.classList.add('it-warn'); if (hint) hint.textContent = 'Mukhang kulang o sobra ang MAC (dapat 12 na letra/numero). Pwede pa ring i-save.' }
+}
+function itCheckIp(el) {
+  const v = (el.value || '').trim(); const hint = document.getElementById(el.id + '_hint')
+  const ok = !v || /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(v)
+  el.value = v; el.classList.toggle('it-warn', !ok)
+  if (hint) hint.textContent = ok ? '' : 'Mukhang mali ang IP (hal. 192.168.1.25). Pwede pa ring i-save.'
+}
+// Read the IT section from the form → { it_type, it_specs }
+function collectItSpecs() {
+  const catId = document.getElementById('af_cat')?.value
+  if (!isItCategory(catId)) return { it_type: null, it_specs: {} }
+  const type = document.getElementById('af_it_type')?.value || null
+  const specs = {}
+  document.querySelectorAll('#itSpecsBox .it-in').forEach(el => { const v = (el.value || '').trim(); if (v) specs[el.dataset.k] = v })
+  return { it_type: type, it_specs: specs }
+}
+// Friendly warning (does not block) when an IP / MAC is already recorded on another asset
+async function warnDuplicateNet(specs, selfId) {
+  const checks = [['ip', 'IP address'], ['mac_lan', 'MAC (LAN)'], ['mac_wifi', 'MAC (Wi-Fi)']].filter(([k]) => specs[k])
+  if (!checks.length) return
+  const msgs = []
+  for (const [k, label] of checks) {
+    const qv = '"' + String(specs[k]).replace(/"/g, '') + '"'
+    let q = SB.from('assets').select('asset_no,asset_name').is('deleted_at', null).or('it_specs->>ip.eq.' + qv + ',it_specs->>mac_lan.eq.' + qv + ',it_specs->>mac_wifi.eq.' + qv).limit(3)
+    if (selfId) q = q.neq('id', selfId)
+    const { data } = await q
+    if (data && data.length) msgs.push(label + ' ' + specs[k] + ' → nakatala rin sa ' + data.map(d => d.asset_no).join(', '))
+  }
+  if (msgs.length) showToast('warning', 'Paalala: may kapareho', msgs.join(' · '))
+}
+// Detail view section
+function itDetailsHtml(a) {
+  if (!isItCategory(a.category_id) || (!a.it_type && !Object.keys(a.it_specs || {}).length)) return ''
+  const t = IT_TYPES.find(x => x[0] === a.it_type)
+  const specs = a.it_specs || {}
+  const order = t ? [...new Set(t[2].flatMap(g => IT_G[g][1]))] : []
+  Object.keys(specs).forEach(k => { if (!order.includes(k)) order.push(k) })
+  const rows = order.filter(k => specs[k]).map(k => {
+    const mono = ['ip', 'mac_lan', 'mac_wifi', 'imei1', 'imei2', 'remote_id', 'hostname', 'admin_url'].includes(k)
+    return '<div class="it-dt"><div class="it-dl">' + escH((IT_F[k] || [k])[0]) + '</div><div class="it-dv"' + (mono ? ' style="font-family:\'JetBrains Mono\',monospace;"' : '') + '>' + escH(specs[k]) + '</div></div>'
+  }).join('')
+  return '<div class="it-detail"><div class="it-detail-h">💻 IT Details' + (t ? ' <span>' + escH(t[1]) + '</span>' : '') + '</div>'
+    + (rows ? '<div class="it-dgrid">' + rows + '</div>' : '<div style="font-size:12px;color:var(--txt3);">Wala pang naitalang detalye. Pindutin ang Edit para magdagdag.</div>') + '</div>'
+}
+
 async function openAssetForm(assetId) {
   S.editingAssetId = assetId || null
   let a = null
@@ -1742,8 +2011,16 @@ async function openAssetForm(assetId) {
   html += '<div style="font-size:12px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Basic Information</div>'
   html += '<div class="field-row">'
   html += '<div class="field"><label>Asset Name <span style="color:var(--red);">*</span></label><input type="text" id="af_name" value="' + (a?a.asset_name:'') + '" placeholder="e.g. Dell Latitude 5420"></div>'
-  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="af_cat">' + catOptions + '</select></div>'
+  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="af_cat" onchange="renderItFields()">' + catOptions + '</select></div>'
   html += '</div>'
+  // IT Equipment: type + optional details
+  S._itSpecs = Object.assign({}, (a && a.it_specs) || {})
+  const itType = (a && a.it_type) || (a ? guessItType(a.asset_name) : '')
+  html += '<div id="itSpecsBox" class="it-box" style="display:none;">'
+  html += '<div class="field" style="margin-bottom:6px;"><label>Uri ng IT equipment</label><select id="af_it_type" onchange="renderItFields()"><option value="">— Pumili —</option>'
+  IT_TYPES.forEach(t => { html += '<option value="' + t[0] + '"' + (t[0] === itType ? ' selected' : '') + '>' + escH(t[1]) + '</option>' })
+  html += '</select>' + (a && !a.it_type && itType ? '<div class="it-hint" style="color:var(--accent);">Mungkahi batay sa pangalan. Palitan kung mali.</div>' : '') + '</div>'
+  html += '<div id="itSpecsFields"></div><div class="it-note">Lahat ng detalye dito ay optional. Huwag ilagay dito ang mga password o product key.</div></div>'
 
   html += '<div class="field-row-3">'
   html += '<div class="field"><label>Brand</label><input type="text" id="af_brand" value="' + (a?a.brand||'':'') + '" placeholder="Dell, Samsung..."></div>'
@@ -1803,6 +2080,7 @@ async function openAssetForm(assetId) {
   html += '<div class="field"><label>Notes</label><textarea id="af_notes" rows="2">' + (a?a.notes||'':'') + '</textarea></div>'
 
   document.getElementById('assetFormBody').innerHTML = html
+  renderItFields()
   closeModal('assetDetailModal')
   openModal('assetFormModal')
 }
@@ -1858,6 +2136,11 @@ async function saveAsset() {
     notes: document.getElementById('af_notes')?.value.trim() || null,
     updated_at: new Date().toISOString()
   }
+  // IT Equipment details (all optional)
+  document.querySelectorAll('#itSpecsBox input[data-k$="ip"]').forEach(el => itCheckIp(el))
+  document.querySelectorAll('#itSpecsBox input[data-k^="mac_"]').forEach(el => itFormatMac(el))
+  Object.assign(payload, collectItSpecs())
+  warnDuplicateNet(payload.it_specs || {}, S.editingAssetId).catch(() => {})
 
   try {
     if (S.editingAssetId) {
@@ -1891,7 +2174,7 @@ async function saveAsset() {
       showToast('success','Asset Added 🏷️', payload.asset_no + ' — ' + name)
       viewAsset(newAsset.id)
     }
-    if (['dashboard','all_assets'].includes(S.page)) showPage(S.page)
+    refreshPageKeepFilters()
   } catch(e) { showToast('error','Error', e.message); console.error(e) }
 }
 
@@ -1905,7 +2188,7 @@ async function updateAssetStatus(assetId, newStatus) {
     })
     closeModal('assetDetailModal')
     showToast('success','Updated', 'Asset status updated.')
-    if (['dashboard','all_assets','for_maintenance'].includes(S.page)) showPage(S.page)
+    refreshPageKeepFilters()
   })
 }
 
@@ -2045,8 +2328,7 @@ async function openTransferModal(assetId) {
       closeModal('confirmModal')
       closeModal('assetDetailModal')
       showToast('success','Transferred','Asset transferred successfully.')
-      if (S.page === 'transfers') renderTransfers()
-      else if (S.page === 'all_assets') renderAllAssets()
+      refreshPageKeepFilters()
     } catch(e) { showToast('error','Error', e.message) }
   }
   closeModal('assetDetailModal')
