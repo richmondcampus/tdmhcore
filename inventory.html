@@ -1709,13 +1709,13 @@ async function printServiceRecord(assetId) {
     h += '</div>'
   })
   if (pmsList.length || isPmsAsset(a)) {
-    h += '<h2>Preventive maintenance — semi-annual (' + pmsList.length + ')</h2>'
+    h += '<h2>Preventive maintenance — every 6 months (' + pmsList.length + ')</h2>'
     h += '<p style="margin:0 0 6px">Last PMS: <b>' + srEsc(pmsDay(a.last_pm_date)) + '</b> · Next PMS: <b>' + srEsc(pmsDay(a.next_pm_date)) + '</b></p>'
     if (pmsList.length) {
-      h += '<table><tr><th style="width:16%">Cycle</th><th style="width:14%">Date</th><th style="width:18%">Performed by</th><th style="width:12%">Result</th><th>Checklist issues / findings</th></tr>'
+      h += '<table><tr><th style="width:14%">Date</th><th style="width:14%">Next due</th><th style="width:18%">Performed by</th><th style="width:12%">Result</th><th>Checklist issues / findings</th></tr>'
       pmsList.forEach(p => {
         const iss = (p.checklist || []).filter(c => c.result === 'issue').map(c => c.step + '. ' + c.task + (c.note ? ' — ' + c.note : ''))
-        h += '<tr><td>' + srEsc(pmsCycleLabel(p.cycle)) + '</td><td>' + srEsc(pmsDay(p.performed_at)) + '</td><td>' + srEsc([who(p.performed_by), p.helpers].filter(Boolean).join(' + ')) + '</td><td>' + srEsc((PMS_RESULT[p.result] || [p.result])[0].replace(/^\S+\s/, '')) + '</td><td>' + srEsc([iss.join('; '), p.findings, p.ticket_id ? 'Ticket ' + p.ticket_id : ''].filter(Boolean).join(' — ') || 'All checklist steps passed') + '</td></tr>'
+        h += '<tr><td>' + srEsc(pmsDay(p.performed_at)) + '</td><td>' + srEsc(pmsDay(p.next_due)) + '</td><td>' + srEsc([who(p.performed_by), p.helpers].filter(Boolean).join(' + ')) + '</td><td>' + srEsc((PMS_RESULT[p.result] || [p.result])[0].replace(/^\S+\s/, '')) + '</td><td>' + srEsc([iss.join('; '), p.findings, p.ticket_id ? 'Ticket ' + p.ticket_id : ''].filter(Boolean).join(' — ') || 'All checklist steps passed') + '</td></tr>'
       })
       h += '</table>'
     }
@@ -1834,8 +1834,8 @@ function pmsRecordCard(p) {
   const [lbl, cls] = PMS_RESULT[p.result] || [p.result, 'grey']
   const issues = (p.checklist || []).filter(c => c.result === 'issue').length
   const passes = (p.checklist || []).filter(c => c.result === 'pass').length
-  let h = '<div class="sr-card"><div class="sr-top"><span class="sr-id">' + escH(pmsCycleLabel(p.cycle)) + '</span>'
-    + '<span class="sr-src">' + escH(pmsDay(p.performed_at)) + ' · ' + escH(pmsUserName(p.performed_by) || '—') + (p.helpers ? ' + ' + escH(p.helpers) : '') + '</span>'
+  let h = '<div class="sr-card"><div class="sr-top"><span class="sr-id">' + escH(pmsDay(p.performed_at)) + '</span>'
+    + '<span class="sr-src">' + escH(pmsUserName(p.performed_by) || '—') + (p.helpers ? ' + ' + escH(p.helpers) : '') + '</span>'
     + '<span class="sr-out ' + cls + '">' + lbl + '</span></div>'
   h += '<div class="sr-meta" style="margin-top:6px;"><div><span>Checklist</span>' + passes + ' pass' + (issues ? ' · <b style="color:var(--amber)">' + issues + ' may problema</b>' : '') + '</div>'
   if (p.findings) h += '<div><span>Findings</span>' + escH(p.findings) + '</div>'
@@ -1893,9 +1893,10 @@ async function openPmsForm(assetId) {
   let h = '<div class="pms-dlg"><div class="pms-hd"><div><div style="font-size:16px;font-weight:700;">🧹 Record PMS</div>'
     + '<div style="font-size:12px;color:var(--txt2);">' + escH(a.asset_no) + ' — ' + escH(a.asset_name) + (sp.hostname ? ' · ' + escH(sp.hostname) : '') + '</div></div>'
     + '<button class="modal-close" onclick="closePmsForm()">✕</button></div><div class="pms-bd">'
-  h += '<div class="field-row-3">'
+  const lastInfo = a.last_pm_date ? 'Huling PMS: ' + pmsDay(a.last_pm_date) + (a.next_pm_date ? ' · due: ' + pmsDay(a.next_pm_date) : '') : 'Wala pang naunang PMS record.'
+  h += '<div style="font-size:12px;color:var(--txt2);margin-bottom:10px;">' + escH(lastInfo) + '</div>'
+  h += '<div class="field-row">'
     + '<div class="field"><label>Petsa ginawa</label><input type="date" id="pms_date" value="' + today + '" max="' + today + '" onchange="pmsDateChanged()"></div>'
-    + '<div class="field"><label>Cycle</label><select id="pms_cycle" onchange="this.dataset.touched=1">' + pmsCycleList().map(c => '<option value="' + c + '"' + (c === pmsCycleOf(today) ? ' selected' : '') + '>' + pmsCycleLabel(c) + '</option>').join('') + '</select></div>'
     + '<div class="field"><label>Ginawa ni</label><select id="pms_by">' + staff.map(u => '<option value="' + u.id + '"' + (u.id === S.user.id ? ' selected' : '') + '>' + escH(u.full_name) + '</option>').join('') + (staff.some(u => u.id === S.user.id) ? '' : '<option value="' + S.user.id + '" selected>' + escH(S.user.full_name) + '</option>') + '</select></div>'
     + '</div>'
   h += '<div class="field"><label>Kasama (optional)</label><input type="text" id="pms_helpers" placeholder="hal. Emman Lobarbio"></div>'
@@ -1920,8 +1921,7 @@ async function openPmsForm(assetId) {
 }
 function closePmsForm() { document.getElementById('pmsOverlay')?.remove() }
 function pmsDateChanged() {
-  const d = document.getElementById('pms_date')?.value, cyc = document.getElementById('pms_cycle')
-  if (d && cyc && !cyc.dataset.touched) { const c = pmsCycleOf(d); if ([...cyc.options].some(o => o.value === c)) cyc.value = c }
+  const d = document.getElementById('pms_date')?.value
   const info = document.getElementById('pms_next_info')
   if (info) info.textContent = d ? 'Susunod na PMS: ' + pmsDay(pmsAddMonths(d, 6)) + ' (6 na buwan)' : ''
 }
@@ -1969,7 +1969,7 @@ async function savePms(assetId) {
   btn.disabled = true; btn.textContent = 'Sine-save...'
   try {
     const { error } = await SB.from('asset_pms').insert({
-      asset_id: assetId, cycle: document.getElementById('pms_cycle').value, performed_at: date,
+      asset_id: assetId, cycle: pmsCycleOf(date), performed_at: date,
       performed_by: document.getElementById('pms_by').value || S.user.id,
       helpers: document.getElementById('pms_helpers').value.trim() || null,
       checklist, result: notDone ? 'not_done' : (issues ? 'with_findings' : 'ok'),
@@ -1987,71 +1987,121 @@ async function savePms(assetId) {
   }
 }
 
-// ── PMS page: cycle progress + ISO summary ──
-async function pmsLoadCycle(cycle) {
-  const [{ data: units, error: e1 }, { data: recs, error: e2 }, { data: cyc }] = await Promise.all([
+// ── PMS page: rolling 6-month schedule per computer + ISO report by period ──
+// Each computer has its OWN due date: last PMS + 6 months. No fixed calendar cycle —
+// a unit cleaned on Dec 3 is next due Jun 3, one cleaned on Jan 15 is next due Jul 15.
+// The report covers a period (e.g. Jul–Dec 2026): PMS done in that period + status of every unit.
+const PMS_ST = {
+  overdue: ['🔴 Overdue', 'red'], due_soon: ['🟠 Due within 30 days', 'amber'],
+  ok: ['🟢 Up to date', 'green'], none: ['⚪ Wala pang PMS record', 'grey']
+}
+function pmsUnitStatus(a, asOf) {
+  const today = asOf || pmsToday()
+  if (!a.next_pm_date && !a.last_pm_date) return 'none'
+  const next = a.next_pm_date || pmsAddMonths(a.last_pm_date, 6)
+  if (next < today) return 'overdue'
+  if (next <= pmsAddMonths(today, 1)) return 'due_soon'
+  return 'ok'
+}
+function pmsPeriods() {
+  const today = pmsToday(), y = Number(today.slice(0, 4)), h2 = Number(today.slice(5, 7)) > 6
+  const list = [['last6', 'Huling 6 na buwan', pmsAddMonths(today, -6), today]]
+  let yy = y, hh = h2
+  for (let i = 0; i < 4; i++) {
+    list.push([yy + (hh ? '-H2' : '-H1'), (hh ? 'Jul–Dec ' : 'Jan–Jun ') + yy, yy + (hh ? '-07-01' : '-01-01'), yy + (hh ? '-12-31' : '-06-30')])
+    if (hh) hh = false; else { hh = true; yy-- }
+    if (yy < 2026) break
+  }
+  return list
+}
+function pmsPeriodSel() {
+  const ps = pmsPeriods()
+  if (!S._pmsPeriod) { const p = ps[1] || ps[0]; S._pmsPeriod = { key: p[0], from: p[2], to: p[3], label: p[1] } }
+  return S._pmsPeriod
+}
+function pmsSetPeriod(key) {
+  if (key === 'custom') {
+    const f = document.getElementById('pmsPF')?.value, t = document.getElementById('pmsPT')?.value
+    if (!f || !t || f > t) { showToast('error', 'Mali ang petsa', 'Ilagay ang "mula" at "hanggang".'); return }
+    S._pmsPeriod = { key: 'custom', from: f, to: t, label: pmsDay(f) + ' – ' + pmsDay(t) }
+  } else {
+    const p = pmsPeriods().find(x => x[0] === key); if (!p) return
+    S._pmsPeriod = { key: p[0], from: p[2], to: p[3], label: p[1] }
+  }
+  renderPmsPage()
+}
+async function pmsLoad(period) {
+  const remKey = period.from + '~' + period.to
+  const [{ data: units, error: e1 }, { data: recs, error: e2 }, { data: rem }] = await Promise.all([
     SB.from('assets').select('id,asset_no,asset_name,it_type,it_specs,dept_id,location,status,last_pm_date,next_pm_date,assigned_to')
       .in('it_type', PMS_TYPES).is('deleted_at', null).not('status', 'in', '(disposed,lost)').order('asset_no'),
-    SB.from('asset_pms').select('*').eq('cycle', cycle).order('performed_at', { ascending: false }),
-    SB.from('pms_cycles').select('*').eq('cycle', cycle).maybeSingle()
+    SB.from('asset_pms').select('*').gte('performed_at', period.from).lte('performed_at', period.to).order('performed_at', { ascending: false }),
+    SB.from('pms_cycles').select('*').eq('cycle', remKey).maybeSingle()
   ])
   if (e1) throw e1
   if (e2) throw e2
-  const byAsset = {}
-  ;(recs || []).forEach(r => { if (!byAsset[r.asset_id] || (byAsset[r.asset_id].result === 'not_done' && r.result !== 'not_done')) byAsset[r.asset_id] = r })
-  const [from, to] = pmsCycleRange(cycle), today = pmsToday()
-  const ended = today > to
+  const inPeriod = {}
+  ;(recs || []).forEach(r => { (inPeriod[r.asset_id] = inPeriod[r.asset_id] || []).push(r) })
   const rows = (units || []).map(a => {
-    const r = byAsset[a.id]
     const dept = (S.departments || []).find(d => d.id === a.dept_id)
-    const st = r ? r.result : (ended ? 'missed' : 'pending')
-    return { a, r, st, dept: dept ? dept.dept_name : '—', name: (a.it_specs && a.it_specs.hostname) || '' }
+    const list = inPeriod[a.id] || []
+    const done = list.find(r => r.result !== 'not_done') || null
+    return { a, list, r: done || list[0] || null, done: !!done, st: pmsUnitStatus(a), dept: dept ? dept.dept_name : '—', name: (a.it_specs && a.it_specs.hostname) || '' }
   })
-  return { rows, cyc: cyc || null, from, to, ended, recs: recs || [] }
+  return { rows, recs: recs || [], rem: rem || null, remKey }
 }
-const PMS_ST = { ok: ['✅ Tapos — OK', 'green'], with_findings: ['⚠️ Tapos — may findings', 'amber'], not_done: ['⛔ Hindi nagawa', 'red'], pending: ['⏳ Hindi pa', 'grey'], missed: ['❌ Hindi nagawa (lumipas ang cycle)', 'red'] }
 function pmsStats(rows) {
-  const s = { total: rows.length, ok: 0, with_findings: 0, not_done: 0, pending: 0, missed: 0 }
-  rows.forEach(x => { s[x.st] = (s[x.st] || 0) + 1 })
-  s.done = s.ok + s.with_findings
-  s.pct = s.total ? Math.round(s.done / s.total * 1000) / 10 : 0
+  const s = { total: rows.length, overdue: 0, due_soon: 0, ok: 0, none: 0, doneInPeriod: 0, findings: 0, notDone: 0 }
+  rows.forEach(x => {
+    s[x.st]++
+    if (x.done) s.doneInPeriod++
+    if (x.done && x.r.result === 'with_findings') s.findings++
+    if (!x.done && x.list.some(r => r.result === 'not_done')) s.notDone++
+  })
+  s.current = s.ok + s.due_soon
+  s.pct = s.total ? Math.round(s.current / s.total * 1000) / 10 : 0
+  s.periodPct = s.total ? Math.round(s.doneInPeriod / s.total * 1000) / 10 : 0
   return s
 }
 async function renderPmsPage() {
   const content = document.getElementById('mainContent')
-  const cycles = pmsCycleList()
-  S._pmsCycle = S._pmsCycle || pmsCycleOf(pmsToday())
+  const period = pmsPeriodSel()
   const prev = { dept: document.getElementById('pmsDept')?.value || '', st: document.getElementById('pmsSt')?.value || '', q: document.getElementById('pmsQ')?.value || '' }
   let data
-  try { data = await pmsLoadCycle(S._pmsCycle) } catch (e) { content.innerHTML = '<div class="sr-empty">Hindi ma-load: ' + escH(e.message || e) + '</div>'; return }
+  try { data = await pmsLoad(period) } catch (e) { content.innerHTML = '<div class="sr-empty">Hindi ma-load: ' + escH(e.message || e) + '</div>'; return }
   S._pmsData = data
   const s = pmsStats(data.rows)
-  let h = '<div class="page-header"><div><h2>🧹 Computer PMS (tuwing 6 na buwan)</h2><p style="font-size:13px;color:var(--txt2);">Lahat ng System Unit, Laptop at All-in-One. Para sa ISO: may record ang bawat PMS at may summary kada cycle.</p></div>'
-    + '<div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="pmsCycle" onchange="S._pmsCycle=this.value;renderPmsPage()">' + cycles.map(c => '<option value="' + c + '"' + (c === S._pmsCycle ? ' selected' : '') + '>' + pmsCycleLabel(c) + '</option>').join('') + '</select>'
-    + '<button class="btn btn-ghost" onclick="exportPmsCsv()">⬇️ CSV</button><button class="btn btn-primary" onclick="printPmsReport()">🖨️ ISO Report</button></div></div>'
+  const ps = pmsPeriods()
+  let h = '<div class="page-header"><div><h2>🧹 Computer PMS (tuwing 6 na buwan)</h2><p style="font-size:13px;color:var(--txt2);">Bawat computer ay may sariling due date: <b>huling PMS + 6 na buwan</b>. Lahat ng System Unit, Laptop at All-in-One.</p></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-ghost" onclick="exportPmsCsv()">⬇️ CSV</button><button class="btn btn-primary" onclick="printPmsReport()">🖨️ ISO Report</button></div></div>'
   if (!data.rows.length) {
     h += '<div class="sr-empty" style="margin-top:12px;">Wala pang computer na naka-tag. Sa asset, piliin ang Category na <b>IT Equipment</b> at ang uri na <b>System Unit / Laptop / All-in-One</b> para lumabas dito.</div>'
     content.innerHTML = h; return
   }
-  h += '<div class="pms-cards">'
+  h += '<div class="pms-sub" style="margin-top:6px;">Status ngayon (' + escH(pmsDay(pmsToday())) + ')</div><div class="pms-cards">'
     + '<div class="pms-card"><div class="n">' + s.total + '</div><div>Computers</div></div>'
-    + '<div class="pms-card green"><div class="n">' + s.done + '</div><div>Tapos (' + s.pct + '%)</div></div>'
-    + '<div class="pms-card amber"><div class="n">' + s.with_findings + '</div><div>May findings</div></div>'
-    + '<div class="pms-card ' + (data.ended ? 'red' : 'grey') + '"><div class="n">' + (s.pending + s.missed) + '</div><div>' + (data.ended ? 'Hindi nagawa' : 'Hindi pa') + '</div></div>'
-    + '<div class="pms-card red"><div class="n">' + s.not_done + '</div><div>Hindi nagawa (may dahilan)</div></div>'
-    + '</div>'
-  h += '<div class="pms-bar"><div style="width:' + s.pct + '%"></div></div>'
-  // cycle remarks (schedule / deviation) — saved for the ISO report
-  const cy = data.cyc || {}
-  h += '<details class="pms-rem"' + (cy.remarks ? '' : '') + '><summary>📝 Schedule at remarks ng cycle (kasama sa ISO report)' + (cy.remarks ? ' — <span class="sr-dim">may laman</span>' : '') + '</summary>'
-    + '<div class="field-row" style="margin-top:10px;"><div class="field"><label>Planned mula</label><input type="date" id="pmsFrom" value="' + escH(cy.planned_from || '') + '"></div><div class="field"><label>Planned hanggang</label><input type="date" id="pmsTo" value="' + escH(cy.planned_to || '') + '"></div></div>'
-    + '<div class="field"><label>Remarks / schedule deviation</label><textarea id="pmsRemarks" rows="3" placeholder="hal. Inilipat ang cycle sa Dec 2–12 dahil sa staffing...">' + escH(cy.remarks || '') + '</textarea></div>'
-    + (pmsCanRecord() ? '<button class="btn btn-secondary btn-sm" onclick="savePmsCycle()">💾 I-save ang remarks</button>' : '') + '</details>'
+    + '<div class="pms-card green"><div class="n">' + s.ok + '</div><div>Up to date</div></div>'
+    + '<div class="pms-card amber"><div class="n">' + s.due_soon + '</div><div>Due within 30 days</div></div>'
+    + '<div class="pms-card red"><div class="n">' + s.overdue + '</div><div>Overdue</div></div>'
+    + '<div class="pms-card grey"><div class="n">' + s.none + '</div><div>Wala pang record</div></div>'
+    + '</div><div class="pms-bar"><div style="width:' + s.pct + '%"></div></div>'
+    + '<div style="font-size:12px;color:var(--txt2);margin:-8px 0 14px;">Compliance: <b>' + s.pct + '%</b> ng computers ang hindi overdue sa 6-month PMS.</div>'
+  // period (for the report)
+  h += '<div class="pms-rem"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><b style="font-size:13px;">📅 Period ng report:</b>'
+    + '<select id="pmsPer" onchange="if(this.value===\'custom\'){document.getElementById(\'pmsCustom\').style.display=\'flex\'}else{pmsSetPeriod(this.value)}">'
+    + ps.map(p => '<option value="' + p[0] + '"' + (p[0] === period.key ? ' selected' : '') + '>' + escH(p[1]) + '</option>').join('')
+    + '<option value="custom"' + (period.key === 'custom' ? ' selected' : '') + '>Custom…</option></select>'
+    + '<span id="pmsCustom" style="display:' + (period.key === 'custom' ? 'flex' : 'none') + ';gap:6px;align-items:center;"><input type="date" id="pmsPF" value="' + period.from + '"> – <input type="date" id="pmsPT" value="' + period.to + '"><button class="btn btn-secondary btn-sm" onclick="pmsSetPeriod(\'custom\')">OK</button></span></div>'
+    + '<div style="font-size:12.5px;color:var(--txt2);margin-top:8px;">' + escH(pmsDay(period.from)) + ' – ' + escH(pmsDay(period.to)) + ': <b>' + s.doneInPeriod + '</b> sa ' + s.total + ' computers ang na-PMS (' + s.periodPct + '%) · ' + s.findings + ' may findings' + (s.notDone ? ' · ' + s.notDone + ' hindi nagawa (may dahilan)' : '') + '</div>'
+    + '<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12.5px;">📝 Schedule at remarks para sa period na ito (kasama sa ISO report)' + (data.rem && data.rem.remarks ? ' — <span class="sr-dim">may laman</span>' : '') + '</summary>'
+    + '<div class="field-row" style="margin-top:10px;"><div class="field"><label>Planned mula</label><input type="date" id="pmsFrom" value="' + escH((data.rem && data.rem.planned_from) || '') + '"></div><div class="field"><label>Planned hanggang</label><input type="date" id="pmsTo" value="' + escH((data.rem && data.rem.planned_to) || '') + '"></div></div>'
+    + '<div class="field"><label>Remarks / schedule deviation</label><textarea id="pmsRemarks" rows="3" placeholder="hal. Ang PMS ay ginawa Dec 2–12 dahil sa staffing...">' + escH((data.rem && data.rem.remarks) || '') + '</textarea></div>'
+    + (pmsCanRecord() ? '<button class="btn btn-secondary btn-sm" onclick="savePmsCycle()">💾 I-save ang remarks</button>' : '') + '</details></div>'
   // by department
   const depts = {}
-  data.rows.forEach(x => { const d = depts[x.dept] = depts[x.dept] || []; d.push(x) })
-  h += '<div class="pms-sub">Kada department</div><div class="table-wrap"><table><thead><tr><th>Department</th><th>Computers</th><th>Tapos</th><th>May findings</th><th>Hindi pa / hindi nagawa</th><th>%</th></tr></thead><tbody>'
-  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + escH(k) + '</td><td>' + t.total + '</td><td>' + t.done + '</td><td>' + t.with_findings + '</td><td>' + (t.pending + t.missed + t.not_done) + '</td><td><b>' + t.pct + '%</b></td></tr>' })
+  data.rows.forEach(x => { (depts[x.dept] = depts[x.dept] || []).push(x) })
+  h += '<div class="pms-sub">Kada department</div><div class="table-wrap"><table><thead><tr><th>Department</th><th>Computers</th><th>Up to date</th><th>Due ≤30 days</th><th>Overdue</th><th>Walang record</th><th>Na-PMS sa period</th></tr></thead><tbody>'
+  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + escH(k) + '</td><td>' + t.total + '</td><td>' + t.ok + '</td><td>' + t.due_soon + '</td><td' + (t.overdue ? ' style="color:var(--red);font-weight:700;"' : '') + '>' + t.overdue + '</td><td>' + t.none + '</td><td>' + t.doneInPeriod + '</td></tr>' })
   h += '</tbody></table></div>'
   // unit list
   h += '<div class="pms-sub">Bawat computer</div><div class="filter-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">'
@@ -2069,70 +2119,79 @@ function renderPmsTable() {
   const st = document.getElementById('pmsSt')?.value || ''
   const rows = S._pmsData.rows.filter(x => (!dept || x.dept === dept) && (!st || x.st === st) &&
     (!q || [x.a.asset_no, x.a.asset_name, x.name, x.dept, x.a.location].join(' ').toLowerCase().includes(q)))
-  const order = { pending: 0, missed: 0, not_done: 1, with_findings: 2, ok: 3 }
-  rows.sort((x, y) => (order[x.st] - order[y.st]) || x.dept.localeCompare(y.dept) || String(x.a.asset_no).localeCompare(String(y.a.asset_no)))
-  let h = '<div class="table-wrap"><table><thead><tr><th>Asset</th><th>Department</th><th>Status (' + escH(pmsCycleLabel(S._pmsCycle).split(' (')[0]) + ')</th><th>Ginawa</th><th>Findings</th><th>Susunod</th><th></th></tr></thead><tbody>'
+  const order = { overdue: 0, none: 1, due_soon: 2, ok: 3 }
+  rows.sort((x, y) => (order[x.st] - order[y.st]) || String(x.a.next_pm_date || '').localeCompare(String(y.a.next_pm_date || '')) || x.dept.localeCompare(y.dept))
+  let h = '<div class="table-wrap"><table><thead><tr><th>Asset</th><th>Department</th><th>Huling PMS</th><th>Findings</th><th>Susunod (due)</th><th>Status</th><th></th></tr></thead><tbody>'
   if (!rows.length) h += '<tr><td colspan="7" style="text-align:center;color:var(--txt2);padding:24px;">Walang tugma.</td></tr>'
   rows.forEach(x => {
     const [lbl, cls] = PMS_ST[x.st]
+    const last = x.r && x.done ? x.r : null
     h += '<tr><td><a href="javascript:void(0)" onclick="viewAsset(\'' + x.a.id + '\')" class="td-mono" style="color:var(--accent);">' + escH(x.a.asset_no) + '</a><div style="font-size:12px;">' + escH(x.a.asset_name) + (x.name ? ' · <span class="sr-dim">' + escH(x.name) + '</span>' : '') + '</div></td>'
-      + '<td>' + escH(x.dept) + '</td><td><span class="sr-out ' + cls + '" style="margin:0;">' + lbl + '</span></td>'
-      + '<td style="font-size:12px;">' + (x.r ? escH(pmsDay(x.r.performed_at)) + '<br><span class="sr-dim">' + escH(pmsUserName(x.r.performed_by)) + '</span>' : '—') + '</td>'
-      + '<td style="font-size:12px;max-width:260px;">' + (x.r && x.r.findings ? escH(x.r.findings) : '—') + (x.r && x.r.ticket_id ? '<br><span class="sr-dim">' + escH(x.r.ticket_id) + '</span>' : '') + '</td>'
+      + '<td>' + escH(x.dept) + '</td>'
+      + '<td style="font-size:12px;">' + escH(pmsDay(x.a.last_pm_date)) + (last ? '<br><span class="sr-dim">' + escH(pmsUserName(last.performed_by)) + '</span>' : '') + '</td>'
+      + '<td style="font-size:12px;max-width:240px;">' + (last && last.findings ? escH(last.findings) : '—') + (last && last.ticket_id ? '<br><span class="sr-dim">' + escH(last.ticket_id) + '</span>' : '') + '</td>'
       + '<td style="font-size:12px;">' + escH(pmsDay(x.a.next_pm_date)) + '</td>'
-      + '<td>' + (pmsCanRecord() && (!x.r || x.r.result === 'not_done') ? '<button class="btn btn-primary btn-sm" onclick="openPmsForm(\'' + x.a.id + '\')">🧹 Record</button>' : '') + '</td></tr>'
+      + '<td><span class="sr-out ' + cls + '" style="margin:0;">' + lbl + '</span></td>'
+      + '<td>' + (pmsCanRecord() ? '<button class="btn ' + (x.st === 'ok' ? 'btn-ghost' : 'btn-primary') + ' btn-sm" onclick="openPmsForm(\'' + x.a.id + '\')">🧹 Record</button>' : '') + '</td></tr>'
   })
   box.innerHTML = h + '</tbody></table></div>'
 }
 async function savePmsCycle() {
-  const row = { cycle: S._pmsCycle, planned_from: document.getElementById('pmsFrom').value || null, planned_to: document.getElementById('pmsTo').value || null,
+  const row = { cycle: S._pmsData.remKey, planned_from: document.getElementById('pmsFrom').value || null, planned_to: document.getElementById('pmsTo').value || null,
     remarks: document.getElementById('pmsRemarks').value.trim() || null, updated_by: S.user.id, updated_at: new Date().toISOString() }
   const { error } = await SB.from('pms_cycles').upsert(row)
   if (error) { showToast('error', 'Error', error.message); return }
   showToast('success', 'Na-save', 'Kasama na ito sa ISO report.')
 }
 function exportPmsCsv() {
-  const d = S._pmsData; if (!d) return
-  const head = ['Cycle', 'Asset No.', 'Asset Name', 'PC Name', 'Department', 'Status', 'Date Done', 'Performed By', 'Helpers', 'Checklist Pass', 'Checklist Issues', 'Findings', 'Ticket', 'Next PMS']
-  const lines = [head].concat(d.rows.map(x => [pmsCycleLabel(S._pmsCycle), x.a.asset_no, x.a.asset_name, x.name, x.dept, PMS_ST[x.st][0].replace(/^\S+\s/, ''),
-    x.r ? x.r.performed_at : '', x.r ? pmsUserName(x.r.performed_by) : '', x.r ? x.r.helpers || '' : '',
-    x.r ? (x.r.checklist || []).filter(c => c.result === 'pass').length : '', x.r ? (x.r.checklist || []).filter(c => c.result === 'issue').length : '',
-    x.r ? x.r.findings || '' : '', x.r ? x.r.ticket_id || '' : '', x.a.next_pm_date || '']))
+  const d = S._pmsData, p = S._pmsPeriod; if (!d) return
+  const head = ['Asset No.', 'Asset Name', 'PC Name', 'Department', 'Last PMS', 'Next PMS (due)', 'Status today', 'PMS in period (' + p.from + ' to ' + p.to + ')', 'Performed By', 'Result', 'Checklist Issues', 'Findings', 'Ticket']
+  const lines = [head].concat(d.rows.map(x => {
+    const r = x.done ? x.r : null
+    return [x.a.asset_no, x.a.asset_name, x.name, x.dept, x.a.last_pm_date || '', x.a.next_pm_date || '', PMS_ST[x.st][0].replace(/^\S+\s/, ''),
+      r ? r.performed_at : (x.list.length ? 'Not done' : ''), r ? pmsUserName(r.performed_by) : '', r ? (r.result === 'ok' ? 'OK' : 'With findings') : '',
+      r ? (r.checklist || []).filter(c => c.result === 'issue').map(c => c.step + '. ' + c.task + (c.note ? ' (' + c.note + ')' : '')).join('; ') : '',
+      (r || x.r) ? ((r || x.r).findings || '') : '', r ? r.ticket_id || '' : '']
+  }))
   const csv = lines.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }))
-  a.download = 'PMS-' + S._pmsCycle + '.csv'; a.click()
+  a.download = 'PMS-' + p.from + '_to_' + p.to + '.csv'; a.click()
 }
 function printPmsReport() {
-  const d = S._pmsData; if (!d) return
-  const s = pmsStats(d.rows), cy = d.cyc || {}
+  const d = S._pmsData, p = S._pmsPeriod; if (!d) return
+  const s = pmsStats(d.rows), rem = d.rem || {}
   const E = escH
-  let h = '<!doctype html><html><head><meta charset="utf-8"><title>Computer PMS Report ' + E(S._pmsCycle) + '</title><style>'
+  let h = '<!doctype html><html><head><meta charset="utf-8"><title>Computer PMS Report ' + E(p.from) + ' to ' + E(p.to) + '</title><style>'
     + 'body{font-family:Arial,Helvetica,sans-serif;color:#1d1b3a;margin:28px;font-size:11.5px}h1{font-size:19px;margin:0;color:#2B22AE}h2{font-size:12.5px;margin:20px 0 8px;color:#2B22AE;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #12773A;padding-bottom:4px}'
     + '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2B22AE;padding-bottom:10px}.hd small{color:#555}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9cbe0;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f1fa;font-weight:600}'
     + '.kpi{display:flex;gap:10px;margin-top:10px}.kpi div{flex:1;border:1px solid #c9cbe0;border-radius:6px;padding:8px;text-align:center}.kpi b{display:block;font-size:18px;color:#2B22AE}.ok{color:#12773A;font-weight:700}.warn{color:#b26b00;font-weight:700}.bad{color:#c0392b;font-weight:700}'
     + '.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px}.ft{margin-top:20px;color:#777;font-size:10px}@media print{body{margin:12mm}tr{page-break-inside:avoid}}</style></head><body>'
-  h += '<div class="hd"><div><h1>Semi-Annual Computer Preventive Maintenance (PMS) Report</h1><small>Taytay Doctors Multispecialty Hospital — IT</small></div><div style="text-align:right"><b style="font-size:14px">' + E(pmsCycleLabel(S._pmsCycle)) + '</b><br><small>Printed ' + E(pmsDay(pmsToday())) + '</small></div></div>'
-  h += '<h2>Summary</h2><div class="kpi"><div><b>' + s.total + '</b>Computers in scope</div><div><b>' + s.done + '</b>PMS done</div><div><b>' + s.pct + '%</b>Compliance</div><div><b>' + s.with_findings + '</b>With findings</div><div><b>' + (s.pending + s.missed + s.not_done) + '</b>Not done</div></div>'
-  h += '<table style="margin-top:10px"><tr><th style="width:28%">Cycle period</th><td>' + E(pmsDay(d.from)) + ' – ' + E(pmsDay(d.to)) + '</td></tr>'
-    + '<tr><th>Planned schedule</th><td>' + (cy.planned_from ? E(pmsDay(cy.planned_from)) + ' – ' + E(pmsDay(cy.planned_to || cy.planned_from)) : '—') + '</td></tr>'
-    + '<tr><th>Frequency</th><td>Every 6 months per unit (System Unit, Laptop, All-in-One)</td></tr>'
-    + '<tr><th>Remarks / schedule deviation</th><td>' + (cy.remarks ? E(cy.remarks).replace(/\n/g, '<br>') : '—') + '</td></tr></table>'
+  h += '<div class="hd"><div><h1>Computer Preventive Maintenance (PMS) Report</h1><small>Taytay Doctors Multispecialty Hospital — IT · Every 6 months per unit</small></div><div style="text-align:right"><b style="font-size:14px">' + E(pmsDay(p.from)) + ' – ' + E(pmsDay(p.to)) + '</b><br><small>Printed ' + E(pmsDay(pmsToday())) + '</small></div></div>'
+  h += '<h2>Summary</h2><div class="kpi"><div><b>' + s.total + '</b>Computers in scope</div><div><b>' + s.doneInPeriod + '</b>PMS done in period (' + s.periodPct + '%)</div><div><b>' + s.findings + '</b>With findings</div><div><b>' + s.overdue + '</b>Overdue as of print date</div><div><b>' + s.pct + '%</b>Compliance (not overdue)</div></div>'
+  h += '<table style="margin-top:10px"><tr><th style="width:28%">Frequency</th><td>Every 6 months per unit: next PMS = last PMS + 6 months (System Unit, Laptop, All-in-One)</td></tr>'
+    + '<tr><th>Report period</th><td>' + E(pmsDay(p.from)) + ' – ' + E(pmsDay(p.to)) + '</td></tr>'
+    + '<tr><th>Planned schedule</th><td>' + (rem.planned_from ? E(pmsDay(rem.planned_from)) + ' – ' + E(pmsDay(rem.planned_to || rem.planned_from)) : '—') + '</td></tr>'
+    + '<tr><th>Status as of ' + E(pmsDay(pmsToday())) + '</th><td>Up to date: ' + s.ok + ' · Due within 30 days: ' + s.due_soon + ' · Overdue: ' + s.overdue + ' · No PMS record: ' + s.none + '</td></tr>'
+    + '<tr><th>Remarks / schedule deviation</th><td>' + (rem.remarks ? E(rem.remarks).replace(/\n/g, '<br>') : '—') + '</td></tr></table>'
   const depts = {}; d.rows.forEach(x => { (depts[x.dept] = depts[x.dept] || []).push(x) })
-  h += '<h2>By department</h2><table><tr><th>Department</th><th>Computers</th><th>Done</th><th>With findings</th><th>Not done</th><th>%</th></tr>'
-  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + E(k) + '</td><td>' + t.total + '</td><td>' + t.done + '</td><td>' + t.with_findings + '</td><td>' + (t.pending + t.missed + t.not_done) + '</td><td>' + t.pct + '%</td></tr>' })
-  h += '<tr><th>Total</th><th>' + s.total + '</th><th>' + s.done + '</th><th>' + s.with_findings + '</th><th>' + (s.pending + s.missed + s.not_done) + '</th><th>' + s.pct + '%</th></tr></table>'
-  const byTech = {}; d.rows.filter(x => x.r && x.r.result !== 'not_done').forEach(x => { const n = pmsUserName(x.r.performed_by) || '—'; byTech[n] = (byTech[n] || 0) + 1 })
-  if (Object.keys(byTech).length) h += '<h2>Performed by</h2><table><tr><th>IT staff</th><th>Units</th></tr>' + Object.keys(byTech).sort().map(k => '<tr><td>' + E(k) + '</td><td>' + byTech[k] + '</td></tr>').join('') + '</table>'
-  h += '<h2>Unit list</h2><table><tr><th>#</th><th>Asset No.</th><th>Computer</th><th>Department</th><th>Date done</th><th>Performed by</th><th>Result</th><th>Findings / ticket</th></tr>'
+  h += '<h2>By department</h2><table><tr><th>Department</th><th>Computers</th><th>PMS done in period</th><th>With findings</th><th>Up to date</th><th>Due ≤30 days</th><th>Overdue</th><th>No record</th></tr>'
+  Object.keys(depts).sort().forEach(k => { const t = pmsStats(depts[k]); h += '<tr><td>' + E(k) + '</td><td>' + t.total + '</td><td>' + t.doneInPeriod + '</td><td>' + t.findings + '</td><td>' + t.ok + '</td><td>' + t.due_soon + '</td><td>' + t.overdue + '</td><td>' + t.none + '</td></tr>' })
+  h += '<tr><th>Total</th><th>' + s.total + '</th><th>' + s.doneInPeriod + '</th><th>' + s.findings + '</th><th>' + s.ok + '</th><th>' + s.due_soon + '</th><th>' + s.overdue + '</th><th>' + s.none + '</th></tr></table>'
+  const byTech = {}; d.recs.filter(r => r.result !== 'not_done').forEach(r => { const n = pmsUserName(r.performed_by) || '—'; byTech[n] = (byTech[n] || 0) + 1 })
+  if (Object.keys(byTech).length) h += '<h2>Performed by (in period)</h2><table><tr><th>IT staff</th><th>PMS done</th></tr>' + Object.keys(byTech).sort().map(k => '<tr><td>' + E(k) + '</td><td>' + byTech[k] + '</td></tr>').join('') + '</table>'
+  h += '<h2>Unit list</h2><table><tr><th>#</th><th>Asset No.</th><th>Computer</th><th>Department</th><th>PMS in period</th><th>Performed by</th><th>Result / findings</th><th>Next due</th><th>Status</th></tr>'
   d.rows.slice().sort((x, y) => x.dept.localeCompare(y.dept) || String(x.a.asset_no).localeCompare(String(y.a.asset_no))).forEach((x, i) => {
-    const res = x.st === 'ok' ? '<span class="ok">OK</span>' : x.st === 'with_findings' ? '<span class="warn">With findings</span>' : x.st === 'not_done' ? '<span class="bad">Not done</span>' : x.st === 'missed' ? '<span class="bad">Not done</span>' : 'Pending'
-    h += '<tr><td>' + (i + 1) + '</td><td>' + E(x.a.asset_no) + '</td><td>' + E(x.a.asset_name) + (x.name ? '<br><small>' + E(x.name) + '</small>' : '') + '</td><td>' + E(x.dept) + '</td><td>' + (x.r ? E(pmsDay(x.r.performed_at)) : '—') + '</td><td>' + (x.r ? E(pmsUserName(x.r.performed_by)) : '—') + '</td><td>' + res + '</td><td>' + (x.r ? E(x.r.findings || '') + (x.r.ticket_id ? ' (' + E(x.r.ticket_id) + ')' : '') : '') + '</td></tr>'
+    const r = x.done ? x.r : null, nd = !r && x.list.find(z => z.result === 'not_done')
+    const res = r ? (r.result === 'ok' ? '<span class="ok">OK</span>' : '<span class="warn">With findings</span>') + (r.findings ? ' — ' + E(r.findings) : '') + (r.ticket_id ? ' (' + E(r.ticket_id) + ')' : '')
+      : nd ? '<span class="bad">Not done</span> — ' + E(nd.findings || '') : '—'
+    const stc = x.st === 'overdue' ? 'bad' : x.st === 'due_soon' ? 'warn' : x.st === 'ok' ? 'ok' : ''
+    h += '<tr><td>' + (i + 1) + '</td><td>' + E(x.a.asset_no) + '</td><td>' + E(x.a.asset_name) + (x.name ? '<br><small>' + E(x.name) + '</small>' : '') + '</td><td>' + E(x.dept) + '</td><td>' + (r ? E(pmsDay(r.performed_at)) : '—') + '</td><td>' + (r ? E(pmsUserName(r.performed_by)) : '—') + '</td><td>' + res + '</td><td>' + E(pmsDay(x.a.next_pm_date)) + '</td><td class="' + stc + '">' + E(PMS_ST[x.st][0].replace(/^\S+\s/, '')) + '</td></tr>'
   })
   h += '</table>'
   const issueCount = {}
   d.recs.forEach(r => (r.checklist || []).forEach(c => { if (c.result === 'issue') issueCount[c.step] = (issueCount[c.step] || 0) + 1 }))
-  h += '<h2>PMS checklist (procedure)</h2><table><tr><th>Step</th><th>Area</th><th>Task</th><th>Pass criteria</th><th>Units with issue</th></tr>'
+  h += '<h2>PMS checklist (procedure)</h2><table><tr><th>Step</th><th>Area</th><th>Task</th><th>Pass criteria</th><th>Units with issue (period)</th></tr>'
     + PMS_STEPS.map(([n, ar, t, c]) => '<tr><td>' + n + '</td><td>' + E(PMS_AREAS[ar]) + '</td><td>' + E(t) + '</td><td>' + E(c) + '</td><td>' + (issueCount[n] || 0) + '</td></tr>').join('') + '</table>'
   h += '<div class="sig"><div>Prepared by (name &amp; signature)</div><div>Reviewed by (name &amp; signature)</div><div>Noted by (name &amp; signature)</div></div>'
   h += '<div class="ft">Generated from TDMH Core Inventory. Each PMS is recorded per asset with the full checklist; see the asset\'s Service Record for details.</div>'
