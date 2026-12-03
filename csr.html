@@ -313,6 +313,7 @@ tr:hover td{background:var(--surf2);}
 .ac-input:focus{outline:none;border-color:var(--accent);}
 .ac-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surf1);border:1px solid var(--bdr2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:5000;max-height:260px;overflow-y:auto;display:none;}
 .ac-menu.open{display:block;}
+.ac-item.active{background:var(--accent-a);color:var(--accent);font-weight:700;}
 .ac-item{padding:9px 13px;font-size:13px;color:var(--txt);cursor:pointer;border-bottom:1px solid var(--bdr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ac-item:last-child{border-bottom:none;}
 .ac-item:hover,.ac-item.active{background:var(--accent-a,rgba(18,166,47,.12));color:var(--accent,#12A62F);}
@@ -2321,6 +2322,57 @@ function pickUnit(rowId, unit) {
   if (menu) menu.classList.remove('open')
 }
 
+// ── Same unit list everywhere ──────────────────────────────────
+// Any text field with class "unit-pick" (Blank Issuance, Add Item Manually, issuance rows, item
+// editor, PO items, stock items, kits) gets the same styled list as the request form. Free text
+// is still allowed for units that are not in the list.
+function unitPickMenu() {
+  let m = document.getElementById('unitPickMenu')
+  if (!m) { m = document.createElement('div'); m.id = 'unitPickMenu'; m.className = 'ac-menu'; document.body.appendChild(m) }
+  return m
+}
+function unitPickOpen(input) {
+  if (!input || input.disabled || input.readOnly) return
+  const m = unitPickMenu()
+  const q = (input.value || '').trim().toLowerCase()
+  // A field that already holds a known unit (e.g. "pcs") shows the whole list so it can be changed.
+  const matches = (!q || UNIT_OPTIONS.includes(q)) ? UNIT_OPTIONS : UNIT_OPTIONS.filter(u => u.includes(q))
+  if (!matches.length) { m.classList.remove('open'); return }
+  m._for = input
+  m.innerHTML = matches.map(u => '<div class="ac-item' + (u === q ? ' active' : '') + '" data-unit="' + u + '">' + u + '</div>').join('')
+  const r = input.getBoundingClientRect()
+  m.style.position = 'fixed'
+  m.style.left = Math.min(r.left, window.innerWidth - 150) + 'px'
+  m.style.width = Math.max(r.width, 130) + 'px'
+  m.style.right = 'auto'
+  m.style.zIndex = '99999'
+  const below = window.innerHeight - r.bottom
+  if (below < 220 && r.top > below) { m.style.top = 'auto'; m.style.bottom = (window.innerHeight - r.top + 4) + 'px' }
+  else { m.style.bottom = 'auto'; m.style.top = (r.bottom + 4) + 'px' }
+  m.classList.add('open')
+}
+function unitPickClose() { const m = document.getElementById('unitPickMenu'); if (m) { m.classList.remove('open'); m._for = null } }
+document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('unit-pick')) unitPickOpen(e.target) })
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('unit-pick') && !e.target._unitPicking) unitPickOpen(e.target) })
+document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('unit-pick')) unitPickOpen(e.target) })
+document.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('unit-pick')) setTimeout(() => { const m = document.getElementById('unitPickMenu'); if (m && m._for === e.target && document.activeElement !== e.target) unitPickClose() }, 150) })
+document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') unitPickClose() })
+window.addEventListener('scroll', e => { const m = document.getElementById('unitPickMenu'); if (m && m.classList.contains('open') && !m.contains(e.target)) unitPickClose() }, true)
+document.addEventListener('mousedown', e => {
+  const item = e.target.closest && e.target.closest('#unitPickMenu .ac-item')
+  if (!item) return
+  e.preventDefault()
+  const m = document.getElementById('unitPickMenu'), input = m && m._for
+  if (!input) return
+  input.value = item.dataset.unit
+  input._unitPicking = true
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  input._unitPicking = false
+  input.style.borderColor = ''
+  unitPickClose()
+})
+
 function deptAutocompleteHtml(inputId, onPickFnName, presetName, presetId) {
   return '<span class="ac-wrap">'
     + '<input type="text" id="' + inputId + '" class="ac-input" placeholder="🏢 Lahat ng dept" autocomplete="off"'
@@ -2374,7 +2426,7 @@ function deptAcKey(e, inputId, onPickFnName) {
 }
 // Close any open autocomplete menu when clicking elsewhere.
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.ac-wrap')) document.querySelectorAll('.ac-menu.open').forEach(m => m.classList.remove('open'))
+  if (!e.target.closest('.ac-wrap') && !(e.target.classList && e.target.classList.contains('unit-pick'))) document.querySelectorAll('.ac-menu.open').forEach(m => m.classList.remove('open'))
 })
 // Pick handlers for the three filters:
 let _allReqDeptTimer = null
@@ -2719,7 +2771,7 @@ function renderItemEditor() {
     html += '<tr style="border-top:1px solid var(--bdr);">'
     html += '<td style="padding:5px 8px;"><input type="text" value="' + escStk(r.item_name) + '" oninput="updateEditorRow(' + i + ',\'item_name\',this.value)" style="width:100%;min-width:140px;padding:5px 8px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
     html += '<td style="padding:5px;"><input type="number" min="' + (r.quantity_issued||0) + '" value="' + r.quantity + '" oninput="updateEditorRow(' + i + ',\'quantity\',this.value)" style="width:60px;padding:5px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
-    html += '<td style="padding:5px;"><input type="text" value="' + escStk(r.unit) + '" oninput="updateEditorRow(' + i + ',\'unit\',this.value)" style="width:60px;padding:5px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
+    html += '<td style="padding:5px;"><input type="text" class="unit-pick" autocomplete="off" value="' + escStk(r.unit) + '" oninput="updateEditorRow(' + i + ',\'unit\',this.value)" style="width:60px;padding:5px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
     html += '<td style="padding:5px;text-align:center;color:var(--txt3);font-size:12px;">' + (r.quantity_issued||0) + '</td>'
     // Can only remove if nothing has been issued yet
     if ((r.quantity_issued||0) > 0) {
@@ -5838,7 +5890,7 @@ function buildPOItemRows() {
     rows += '<td><input type="text" placeholder="Item name" value="' + (row.item_name||'') + '" oninput="updatePOItem(' + row.id + ',\'item_name\',this.value)"></td>'
     rows += '<td><input type="text" placeholder="Description" value="' + (row.item_description||'') + '" oninput="updatePOItem(' + row.id + ',\'item_description\',this.value)"></td>'
     rows += '<td><input type="number" min="1" value="' + (row.quantity||1) + '" oninput="updatePOItem(' + row.id + ',\'quantity\',this.value);updatePOTotal()"></td>'
-    rows += '<td><input type="text" placeholder="pcs" value="' + (row.unit||'pcs') + '" oninput="updatePOItem(' + row.id + ',\'unit\',this.value)"></td>'
+    rows += '<td><input type="text" class="unit-pick" autocomplete="off" placeholder="pcs" value="' + (row.unit||'pcs') + '" oninput="updatePOItem(' + row.id + ',\'unit\',this.value)"></td>'
     rows += '<td><input type="text" inputmode="decimal" placeholder="0.00" value="' + (row.unit_price||'') + '" oninput="updatePOItem(' + row.id + ',\'unit_price\',this.value.replace(/[^0-9.]/g,\'\'));updatePOTotal()" style="text-align:right;"></td>'
     rows += '<td style="font-size:12px;font-weight:600;color:var(--txt2);">₱' + total + '</td>'
     rows += '<td style="text-align:center;"><input type="checkbox" ' + (row.is_fee?'checked':'') + ' onchange="updatePOItem(' + row.id + ',\'is_fee\',this.checked)" title="Charge/Fee — hindi i-issue sa department" style="width:16px;height:16px;accent-color:var(--amber,#b8860b);cursor:pointer;"></td>'
@@ -6839,7 +6891,7 @@ function buildCanvassItemRows() {
     rows += '<tr id="cvs_row_' + row.id + '">'
     rows += '<td><input type="text" placeholder="Item name" value="' + (row.item_name||'') + '" oninput="updateItemRow(' + row.id + ',\'item_name\',this.value)" style="min-width:100px;"></td>'
     rows += '<td><input type="number" value="' + (row.quantity||1) + '" min="1" style="width:50px;" oninput="updateItemRow(' + row.id + ',\'quantity\',this.value)"></td>'
-    rows += '<td><input type="text" placeholder="pcs" value="' + (row.unit||'pcs') + '" style="width:50px;" oninput="updateItemRow(' + row.id + ',\'unit\',this.value)"></td>'
+    rows += '<td><input type="text" class="unit-pick" autocomplete="off" placeholder="pcs" value="' + (row.unit||'pcs') + '" style="width:50px;" oninput="updateItemRow(' + row.id + ',\'unit\',this.value)"></td>'
     for (let s = 1; s <= 3; s++) {
       rows += '<td><select style="min-width:90px;" id="cvs_s' + s + '_' + row.id + '"><option value="">—</option>'
       poState.suppliers.forEach(sup => {
@@ -7784,7 +7836,7 @@ async function loadCSRForIssuance(requestId) {
     html += '<td>' + item.quantity + '</td>'
     html += '<td style="color:var(--txt2);">' + alreadyIssued + '</td>'
     html += '<td style="font-weight:600;color:' + (remaining>0?'var(--amber,#b8860b)':'var(--green)') + ';">' + remaining + '</td>'
-    html += '<td><input type="text" class="iss_unit_input" data-item-id="' + item.id + '" value="' + escStk(item.unit||'pcs') + '"' + (isDone ? ' disabled' : '') + ' oninput="syncIssUnit(\'' + item.id + '\')" style="width:60px;padding:4px 6px;background:var(--surf3);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);text-align:center;"></td>'
+    html += '<td><input type="text" class="iss_unit_input unit-pick" autocomplete="off" data-item-id="' + item.id + '" value="' + escStk(item.unit||'pcs') + '"' + (isDone ? ' disabled' : '') + ' oninput="syncIssUnit(\'' + item.id + '\')" style="width:60px;padding:4px 6px;background:var(--surf3);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);text-align:center;"></td>'
     // No max cap — supply officer may over-issue if needed
     html += '<td><input type="number" class="iss_qty_input" data-item-id="' + item.id + '" data-stock-id="' + (stockItem?stockItem.id:'') + '" data-item-name="' + escStk(item.item_name||item.name||'Item') + '" data-unit="' + escStk(item.unit||'pcs') + '" min="0" value="' + defaultIssue + '"' + (isDone ? ' disabled' : '') + ' style="width:70px;padding:4px 8px;background:var(--surf3);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
     // Per-item action: Issue Now (from stock) or For PO (forward to Purchasing).
@@ -7824,7 +7876,7 @@ function addManualIssItem() {
     '<td><input type="text" placeholder="Item name" class="iss_man_name" data-for="' + mid + '" oninput="syncManualIssName(\'' + mid + '\')" onchange="lookupManualIssStock(\'' + mid + '\')" style="width:100%;min-width:130px;' + inp + 'font-weight:600;">' +
       ' <span style="font-size:10px;color:var(--accent);font-weight:600;">＋ MANUAL</span></td>' +
     '<td style="color:var(--txt3);">—</td><td style="color:var(--txt3);">—</td><td style="color:var(--txt3);">—</td>' +
-    '<td><input type="text" placeholder="pcs" class="iss_man_unit iss_unit_input" data-item-id="' + mid + '" data-for="' + mid + '" oninput="syncManualIssName(\'' + mid + '\')" style="width:60px;' + inp + 'text-align:center;"></td>' +
+    '<td><input type="text" placeholder="pcs" autocomplete="off" class="iss_man_unit iss_unit_input unit-pick" data-item-id="' + mid + '" data-for="' + mid + '" oninput="syncManualIssName(\'' + mid + '\')" style="width:60px;' + inp + 'text-align:center;"></td>' +
     '<td><input type="number" class="iss_qty_input" data-item-id="' + mid + '" data-stock-id="" data-item-name="" data-unit="pcs" value="1" min="1" style="width:70px;' + inp + '"></td>' +
     // Manual items can only be issued now — walang request item na mapagkakabitan ng PO.
     '<td style="font-size:12px;color:var(--txt2);white-space:nowrap;">📦 Issue Now</td>' +
@@ -8022,7 +8074,7 @@ function renderBlankIssRows() {
     // Free-text item name (used when not from stock)
     html += '<input type="text" placeholder="o item name" value="' + escStk(row.item_name||'') + '" oninput="updateBlankField(' + row.id + ',\'item_name\',this.value)" style="flex:2;padding:8px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;color:var(--txt);font-size:13px;"' + (row.stock_item_id ? ' disabled' : '') + '>'
     html += '<input type="number" min="1" value="' + (row.quantity||1) + '" oninput="updateBlankField(' + row.id + ',\'quantity\',this.value)" style="width:70px;padding:8px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;color:var(--txt);font-size:13px;">'
-    html += '<input type="text" value="' + escStk(row.unit||'pcs') + '" oninput="updateBlankField(' + row.id + ',\'unit\',this.value)" style="width:64px;padding:8px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;color:var(--txt);font-size:13px;"' + (row.stock_item_id ? ' disabled' : '') + '>'
+    html += '<input type="text" class="unit-pick" autocomplete="off" value="' + escStk(row.unit||'pcs') + '" oninput="updateBlankField(' + row.id + ',\'unit\',this.value)" style="width:64px;padding:8px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;color:var(--txt);font-size:13px;"' + (row.stock_item_id ? ' disabled' : '') + '>'
     html += '<button class="btn btn-ghost btn-sm" onclick="removeBlankIssRow(' + row.id + ')" style="color:var(--red);">✕</button>'
     html += '</div>'
   })
@@ -9775,7 +9827,7 @@ function openAddItemModal(itemId) {
 
   html += '<div class="field-row">'
   html += '<div class="field"><label>Unit</label>'
-  html += '<input type="text" id="si_unit" placeholder="pcs / box / ream / liters" value="' + (item ? (item.unit || '') : '') + '"></div>'
+  html += '<input type="text" id="si_unit" class="unit-pick" autocomplete="off" placeholder="pcs / box / ream / liters" value="' + (item ? (item.unit || '') : '') + '"></div>'
   html += '<div class="field"><label>Brand / Supplier</label>'
   html += '<input type="text" id="si_brand" placeholder="e.g. 3M / Generic" value="' + (item ? (item.brand || '') : '') + '"></div>'
   html += '</div>'
@@ -12097,7 +12149,7 @@ async function renderKitsSettings(el) {
         html += '<tr style="border-top:1px solid var(--bdr);">'
         html += '<td style="padding:4px 8px;"><input type="text" value="' + escStk(it.item_name) + '" onchange="updateKitItem(\'' + it.id + '\',\'item_name\',this.value)" style="width:100%;padding:4px 6px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
         html += '<td style="padding:4px;"><input type="number" min="1" value="' + it.per_kit_qty + '" onchange="updateKitItem(\'' + it.id + '\',\'per_kit_qty\',this.value)" style="width:60px;padding:4px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
-        html += '<td style="padding:4px;"><input type="text" value="' + escStk(it.unit||'pcs') + '" onchange="updateKitItem(\'' + it.id + '\',\'unit\',this.value)" style="width:56px;padding:4px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
+        html += '<td style="padding:4px;"><input type="text" class="unit-pick" autocomplete="off" value="' + escStk(it.unit||'pcs') + '" onchange="updateKitItem(\'' + it.id + '\',\'unit\',this.value)" style="width:56px;padding:4px;text-align:center;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;color:var(--txt);"></td>'
         html += '<td style="text-align:center;"><button class="btn btn-ghost btn-sm" onclick="deleteKitItem(\'' + it.id + '\')" style="color:var(--red);padding:2px 6px;">✕</button></td></tr>'
       })
       html += '</tbody></table>'
