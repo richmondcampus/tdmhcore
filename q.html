@@ -3,13 +3,17 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta name="color-scheme" content="light"/>
-<meta name="supported-color-schemes" content="light"/>
+<meta name="color-scheme" content="light dark"/>
 <title>TDMH Queuing</title>
 <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'&gt;&lt;text y='.9em' font-size='90'&gt;🏥&lt;/text&gt;&lt;/svg&gt;"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Archivo:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script>
+/* the staff pages share the Core hub's display choice (light / dark / accent); the TV and kiosk do not */
+if (!/[?&](tv|kiosk)=/.test(location.search)) document.write('<script src="core-theme.js?v=6"><\/script>')
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
@@ -631,6 +635,179 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
   .ws-l{width:232px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CORE SKIN — the staff pages wear the tdmhcore.io look (same tokens,
+   fonts and light/dark/accent choice as the Core hub), laid out like
+   the Kyoo business portal. TV and kiosk are not touched (no body.core).
+   ═══════════════════════════════════════════════════════════════════ */
+html[data-theme="light"] body.core{
+  --c-bg:#F3F4F8; --c-s1:#FFFFFF; --c-s2:#F7F8FB; --c-s3:#ECEEF5; --c-s4:#DCE0EA;
+  --c-bdr:#DDE1EA; --c-bdr2:#C9CFDF; --c-txt:#14163A; --c-txt2:#454B6B; --c-txt3:#62688A;
+  --c-red:#B42318; --c-red-a:rgba(180,35,24,.08); --c-amber:#8A5A00; --c-amber-a:rgba(176,116,0,.12);
+  --c-green:#12773A; --c-green-a:rgba(18,119,58,.09);
+  --c-acc:#2B22AE; --c-acc-a:rgba(43,34,174,.08); --c-acc-b:rgba(43,34,174,.24); --c-on-acc:#FFFFFF;
+  --c-veil:rgba(20,22,58,.42); --c-lift:6px 6px 0 rgba(20,22,58,.14);
+}
+html[data-theme="light"][data-accent="green"] body.core{ --c-acc:#12773A; --c-acc-a:rgba(18,119,58,.09); --c-acc-b:rgba(18,119,58,.26) }
+html[data-theme="light"][data-accent="teal"]  body.core{ --c-acc:#0F6E6E; --c-acc-a:rgba(15,110,110,.09); --c-acc-b:rgba(15,110,110,.26) }
+html[data-theme="light"][data-accent="ink"]   body.core{ --c-acc:#14163A; --c-acc-a:rgba(20,22,58,.07); --c-acc-b:rgba(20,22,58,.22) }
+html[data-theme="dark"] body.core{
+  --c-bg:#0D0F1E; --c-s1:#161A2E; --c-s2:#1B1F37; --c-s3:#22273F; --c-s4:#2E3452;
+  --c-bdr:#2A2F4A; --c-bdr2:#3A4064; --c-txt:#E8EAF6; --c-txt2:#B4B9D4; --c-txt3:#9AA0BF;
+  --c-red:#F87171; --c-red-a:rgba(248,113,113,.14); --c-amber:#FBBF24; --c-amber-a:rgba(251,191,36,.14);
+  --c-green:#4ADE80; --c-green-a:rgba(74,222,128,.13);
+  --c-acc:#9D97FF; --c-acc-a:rgba(157,151,255,.14); --c-acc-b:rgba(157,151,255,.32); --c-on-acc:#0D0F1E;
+  --c-veil:rgba(0,0,0,.55); --c-lift:6px 6px 0 rgba(0,0,0,.45);
+}
+html[data-theme="dark"][data-accent="green"] body.core{ --c-acc:#4ADE80; --c-acc-a:rgba(74,222,128,.13); --c-acc-b:rgba(74,222,128,.3) }
+html[data-theme="dark"][data-accent="teal"]  body.core{ --c-acc:#2DD4BF; --c-acc-a:rgba(45,212,191,.13); --c-acc-b:rgba(45,212,191,.3) }
+html[data-theme="dark"][data-accent="ink"]   body.core{ --c-acc:#E8EAF6; --c-acc-a:rgba(232,234,246,.1); --c-acc-b:rgba(232,234,246,.26) }
+
+/* the page's own names, pointed at the Core tokens */
+body.core{
+  --paper:var(--c-bg); --card:var(--c-s1); --line:var(--c-bdr); --line-2:var(--c-s3);
+  --text:var(--c-txt); --muted:var(--c-txt2); --faint:var(--c-txt3);
+  --indigo:var(--c-acc); --indigo-2:var(--c-acc); --indigo-wash:var(--c-acc-a);
+  --green:var(--c-green); --green-2:var(--c-green); --green-wash:var(--c-green-a);
+  --gold:var(--c-amber); --gold-wash:var(--c-amber-a);
+  --red:var(--c-red); --red-wash:var(--c-red-a);
+  --ink:var(--c-txt); --r:3px; --r-lg:4px; --sh:none; --sh-lg:var(--c-lift);
+  color-scheme:light dark;
+  font-family:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-size:14.5px; background:var(--paper); color:var(--text);
+}
+html[data-theme="dark"] body.core{color-scheme:dark}
+body.core .h1, body.core h1, body.core h2, body.core .md-t, body.core .card-t, body.core .rail-name,
+body.core .kx-title{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.01em}
+body.core .num, body.core .kpi-v{font-family:'Source Serif 4',Georgia,serif;font-weight:600;
+  font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
+body.core ::-webkit-scrollbar-thumb{background:var(--c-bdr2)}
+
+/* surfaces: square, ruled, no blur */
+body.core .card, body.core .md, body.core .tk, body.core .qc, body.core .occ, body.core .who,
+body.core .btn, body.core .inp, body.core .nav, body.core .seg, body.core .toast{border-radius:3px}
+body.core .card{box-shadow:none}
+body.core .md{box-shadow:var(--c-lift);border:1px solid var(--c-bdr2);background:var(--card)}
+body.core .md-h{background:var(--card)}
+body.core .ov{background:var(--c-veil);backdrop-filter:none}
+body.core .b-pri{background:var(--c-acc);color:var(--c-on-acc)}
+body.core .b-pri:hover:not(:disabled){filter:brightness(1.08);background:var(--c-acc)}
+body.core .b-go{background:var(--c-green);color:var(--c-on-acc)}
+body.core .b-out{background:var(--card);color:var(--text);border:1.5px solid var(--c-bdr2)}
+body.core .b-out:hover:not(:disabled){background:var(--c-s3);border-color:var(--c-bdr2)}
+body.core .b-ghost:hover{background:var(--c-s3)}
+body.core .inp{background:var(--card);border:1.5px solid var(--c-bdr2);color:var(--text)}
+body.core .inp:focus{border-color:var(--c-acc);box-shadow:0 0 0 3px var(--c-acc-a)}
+body.core .lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+body.core .sw{background:var(--c-s4)}
+body.core .sw.on{background:var(--c-acc)}
+body.core .sw i{background:#fff}
+body.core .tb th{background:var(--c-s2);color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--c-bdr2)}
+body.core .tb tbody tr:hover td{background:var(--c-s2)}
+body.core .t-wait{color:var(--c-amber)} body.core .t-serv{color:var(--c-green)}
+body.core .t-held{color:var(--c-acc)}   body.core .t-skip{color:var(--c-red)}
+body.core .ws-l, body.core .now-acts, body.core .seg.on, body.core .tk{background:var(--card)}
+body.core .tk:hover, body.core .qc:hover{border-color:var(--c-bdr2)}
+body.core .cnt{background:var(--c-s3)}
+body.core .seg.on .cnt, body.core .utab.on .ucnt{background:var(--c-acc);color:var(--c-on-acc)}
+body.core .proc-side{background:var(--c-s2)}
+body.core .chip-dark, body.core .from-k{background:var(--c-txt);color:var(--c-bg)}
+body.core .spin.d{border-color:var(--c-acc-a);border-top-color:var(--c-acc)}
+body.core .toast{background:var(--c-txt);color:var(--c-bg)}
+body.core .ticket-c{background:var(--card)}
+body.core .sgroup{font-size:11px;letter-spacing:.06em;color:var(--faint)}
+body.core .ws, body.core .mid{height:100%}
+body.core .kpi-k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+
+/* ── Kyoo-style frame: sidebar on the left, top bar, page below ── */
+body.core .app{display:flex;height:100vh;overflow:hidden}
+.kx-side{width:190px;flex-shrink:0;background:var(--card);border-right:1px solid var(--c-bdr2);
+  display:flex;flex-direction:column;transition:width .2s}
+.kx-side.mini{width:64px}
+.kx-logo{height:60px;display:flex;align-items:center;justify-content:center;padding:10px 14px;
+  border-bottom:1px solid var(--line)}
+.kx-logo img{max-width:100%;max-height:38px;display:block}
+html[data-theme="dark"] .kx-logo img{background:#fff;padding:4px 7px;border-radius:3px}
+.kx-side.mini .kx-logo img{display:none}
+.kx-mark{display:none;width:34px;height:34px;background:var(--c-txt);color:var(--c-bg);
+  font-family:'Source Serif 4',serif;font-weight:700;font-size:16px;place-items:center}
+.kx-side.mini .kx-mark{display:grid}
+.kx-nav{display:flex;flex-direction:column;gap:2px;padding:10px 8px}
+.kx-nav.bottom{margin-top:auto;border-top:1px solid var(--line);padding-bottom:12px}
+.kx-item{display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:0 12px;
+  border-radius:3px;color:var(--muted);font-size:13.5px;font-weight:600;text-align:left;
+  position:relative;overflow:hidden;isolation:isolate;white-space:nowrap}
+.kx-item::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--c-s3);
+  transform:scaleX(0);transform-origin:left;transition:transform .26s cubic-bezier(.4,0,.2,1)}
+.kx-item:hover{color:var(--text)} .kx-item:hover::before{transform:scaleX(1)}
+.kx-item.on{background:var(--c-acc);color:var(--c-on-acc)} .kx-item.on::before{display:none}
+.kx-item svg{width:17px;height:17px;flex-shrink:0}
+.kx-side.mini .kx-item{justify-content:center;padding:0} .kx-side.mini .kx-item span{display:none}
+.kx-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.kx-top{height:60px;flex-shrink:0;background:var(--card);border-bottom:1px solid var(--c-bdr2);
+  display:flex;align-items:center;gap:12px;padding:0 18px}
+.kx-branch{display:flex;align-items:center;gap:10px;min-width:0}
+.kx-branch-av{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;
+  display:grid;place-items:center;overflow:hidden;flex-shrink:0}
+.kx-branch-av img{width:30px;height:30px;object-fit:contain}
+.kx-branch-n{font-weight:700;font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx-branch-s{font-size:12px;color:var(--faint);line-height:1.2}
+.kx-tools{margin-left:auto;display:flex;align-items:center;gap:4px}
+.kx-ico{width:38px;height:38px;display:grid;place-items:center;border-radius:3px;color:var(--muted)}
+.kx-ico:hover{background:var(--c-s3);color:var(--text)}
+.kx-av{width:34px;height:34px;border-radius:50%;background:var(--c-txt);color:var(--c-bg);
+  font-size:11.5px;font-weight:700;display:grid;place-items:center;margin-left:6px}
+.kx-menu{position:absolute;right:0;top:46px;z-index:60;width:250px;background:var(--card);
+  border:1px solid var(--c-bdr2);box-shadow:var(--c-lift);border-radius:3px;overflow:hidden}
+.kx-menu-h{padding:13px 15px;border-bottom:1px solid var(--line)}
+.kx-menu-l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);
+  padding:11px 15px 6px}
+.kx-menu button.kx-mi{display:flex;align-items:center;gap:10px;width:100%;padding:10px 15px;font-size:13.5px;text-align:left}
+.kx-menu button.kx-mi:hover{background:var(--c-s3)}
+.kx-seg{display:grid;grid-template-columns:repeat(3,1fr);margin:0 15px 6px;border:1.5px solid var(--c-bdr2)}
+.kx-seg button{height:32px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--faint)}
+.kx-seg button.on{background:var(--c-txt);color:var(--c-bg)}
+.kx-sw{display:flex;gap:8px;padding:2px 15px 12px}
+.kx-sw button{width:26px;height:26px;border-radius:50%;border:2px solid var(--c-bdr2)}
+.kx-sw button.on{outline:2px solid var(--c-txt);outline-offset:2px}
+.kx-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+
+/* page heading with breadcrumb, as on Kyoo */
+.kx-crumb{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--faint);margin-bottom:6px;flex-wrap:wrap}
+.kx-crumb a{color:var(--c-acc);font-weight:600;cursor:pointer;text-decoration:none}
+.kx-crumb a:hover{text-decoration:underline}
+.kx-page{display:flex;flex-direction:column;height:100%;min-height:0}
+.kx-split{flex:1;min-height:0;display:flex;gap:16px;padding:16px 30px 24px}
+.kx-split > div:first-child{border:1px solid var(--line);background:var(--card)!important;border-radius:4px;overflow:hidden}
+.kx-split > div:last-child{border:1px solid var(--line);background:var(--card);border-radius:4px}
+.kx-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.kx-tile{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 18px;text-align:left;
+  display:block;width:100%;color:var(--text)}
+button.kx-tile:hover{border-color:var(--c-bdr2);box-shadow:0 10px 24px -16px rgba(20,22,58,.4)}
+.kx-tile-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.kx-kv{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0}
+.kx-kv b{font-family:'Source Serif 4',serif;font-size:15px}
+.kx-sec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:20px 0 9px}
+.kx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:14px}
+.kx-tab{padding:11px 16px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);
+  border-bottom:2.5px solid transparent;margin-bottom:-1px}
+.kx-tab.on{color:var(--c-acc);border-bottom-color:var(--c-acc)}
+.set-wrap{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}
+.set-nav{padding:8px 0}
+.set-nav-h{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);padding:12px 18px 6px}
+.set-nav button{display:block;width:100%;text-align:left;padding:11px 18px;font-size:14px;border-left:3px solid transparent}
+.set-nav button:hover{background:var(--c-s2)}
+.set-nav button.on{background:var(--c-acc-a);color:var(--c-acc);border-left-color:var(--c-acc);font-weight:700}
+.set-panel-h{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px 20px;
+  border-bottom:1px solid var(--line)}
+.set-panel-b{padding:20px;display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto}
+.set-panel-b .card{margin-bottom:0!important}
+@media(max-width:1100px){ .kx-grid3{grid-template-columns:1fr} .set-wrap{grid-template-columns:1fr} }
+@media(max-width:820px){ .kx-side{position:fixed;z-index:80;height:100vh} .kx-side.mini{width:0;overflow:hidden;border:0}
+  .kx-split{flex-direction:column} .kx-split > div:first-child{width:100%!important;max-height:240px} }
+.kx-body > .ws, .kx-body > .kx-page{flex:1;height:auto;min-height:0}
+.kx-body > .mid{flex:1;height:auto}
 </style>
 </head>
 <body><div id="root"></div>
@@ -674,6 +851,58 @@ const dateLong = d => d.toLocaleDateString('en-PH',{weekday:'long',month:'long',
 const stamp = s => s ? new Date(s).toLocaleString('en-PH',
   {month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})
   .replace(',',' -') : '—'
+/* dates in Philippine time — toISOString() is the UTC date, which is still "yesterday" before 8 AM */
+const isoPH = (d = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',
+  year:'numeric',month:'2-digit',day:'2-digit'}).format(d)
+/* ── TV voice: Google Cloud clips, made once when a counter/service is saved, stored in Supabase ── */
+const VDIG = ['zero','one','two','three','four','five','six','seven','eight','nine']
+const vslug = t => String(t||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')
+const spellCode = c => String(c||'').toUpperCase().split('')
+  .map(ch => /[0-9]/.test(ch) ? VDIG[ch] : ch).join(', ')
+const serviceClip = sv => ({ key:'n_'+String(sv.code||'').toUpperCase(),
+  text:`Number ${(sv.spoken_code||'').trim() || spellCode(sv.code)}.` })
+const windowClip = w => ({ key:'p_'+vslug(w.short_name||w.name),
+  text:`Please proceed to ${(w.spoken_name||'').trim() || w.short_name || w.name}.` })
+const baseClips = () => {
+  const out = [{key:'x_number',text:'Number'},{key:'x_proceed',text:'Please proceed to'}]
+  VDIG.forEach((w,i)=>out.push({key:'d_'+i,text:w}))
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(L=>out.push({key:'l_'+L,text:L+'.'}))
+  for (let n=0;n<1000;n++) { const t = String(n).padStart(3,'0')
+    out.push({key:'q_'+t, text:t.split('').map(d=>VDIG[d]).join(' ')}) }
+  return out
+}
+const VOICE_URL = k => `${SUPABASE_URL}/storage/v1/object/public/voice/${k}.mp3`
+const fnErr = async error => {
+  try { const j = await error.context.json(); if (j?.error) return j.error } catch {}
+  return error.message
+}
+async function makeClips(items, {voice, rate, onProgress}={}) {
+  const done = [], failed = []
+  for (let i=0;i<items.length;i+=25) {
+    const {data,error} = await sb.functions.invoke('q-voice',{body:{action:'save', items:items.slice(i,i+25), voice, rate}})
+    if (error) throw new Error(await fnErr(error))
+    done.push(...(data.done||[])); failed.push(...(data.failed||[]))
+    if ((data.failed||[]).some(f=>/API key|PERMISSION|billing|quota|disabled/i.test(f.error))) break
+    onProgress && onProgress(Math.min(items.length, i+25))
+  }
+  return {done, failed}
+}
+async function previewVoice(text, voice, rate) {
+  const {data,error} = await sb.functions.invoke('q-voice',{body:{action:'preview', text, voice, rate}})
+  if (error) throw new Error(await fnErr(error))
+  const a = new Audio('data:audio/mpeg;base64,'+data.audio); await a.play()
+}
+/* after a counter or service is saved: make its clip if a Google voice is chosen */
+async function autoVoice(items, toast) {
+  const {data:cfg} = await sb.from('settings').select('tts_voice').eq('id',1).maybeSingle()
+  if (!cfg?.tts_voice) return
+  try {
+    const r = await makeClips(items)
+    if (r.failed.length) toast('Saved, but the TV voice was not made: '+r.failed[0].error,'err')
+    else toast('TV voice ready — the TVs pick it up within 3 minutes','ok')
+  } catch(e) { toast('Saved, but the TV voice was not made: '+e.message,'err') }
+}
+const overMin = (since, lim) => !!(lim && since && (Date.now() - new Date(since)) > lim*60000)
 const hhmm = s => s ? new Date(s).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true}) : '—'
 const ago = s => {
   if (!s) return '—'
@@ -696,6 +925,13 @@ const Ico = ({n,s=16}) => {
     tv:<><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2l-5 5-5-5"/></>,
     kiosk:<><rect x="5" y="2" width="14" height="16" rx="2"/><path d="M9 22h6M12 18v4"/></>,
     chart:<><path d="M18 20V10M12 20V4M6 20v-6"/></>,
+    home:<><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></>,
+    pin:<><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></>,
+    menu:<><path d="M4 6h16M4 12h16M4 18h16"/></>,
+    expand:<><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></>,
+    help:<><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .9c0 1.7-2.5 2.2-2.5 3.9M12 17.2v.01"/></>,
+    key:<><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L20 3M16 7l3 3M14 9l2 2"/></>,
+    copy:<><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></>,
     cog:<><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></>,
     users:<><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/></>,
     bell:<><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></>,
@@ -769,13 +1005,13 @@ function useSpeech() {
      it would hold well over a hundred megabytes of audio on a TV. Only the
      phrases that every announcement needs are loaded up front; the one
      number clip is fetched when it is called and then kept. */
-  const baseRef = useRef(null)
+  const urls = useRef({})          // key -> file; a Google clip replaces the bundled one
   const fetchClip = useCallback(async k => {
-    const store = clips.current, c = ctx(), base = baseRef.current
-    if (!store || !c || !base || !keys.current?.has(k)) return null
+    const store = clips.current, c = ctx(), u = urls.current[k]
+    if (!store || !c || !u) return null
     if (store[k]) return store[k]
     try {
-      const res = await fetch(`${base}${k}.mp3`, {cache:'force-cache'})
+      const res = await fetch(u, {cache:'force-cache'})
       if (!res.ok) return null
       const buf = await c.decodeAudioData(await res.arrayBuffer())
       store[k] = buf
@@ -784,35 +1020,52 @@ function useSpeech() {
   },[])
 
   useEffect(()=>{
-    let dead = false
+    let dead = false, timer = null
+    // newer Google clips listed in the database; the ?v= makes a re-made clip load fresh
+    const cloud = async () => {
+      const {data} = await sb.from('voice_clips').select('key,version')
+      if (dead || !data) return []
+      const changed = []
+      for (const r of data) {
+        const u = `${VOICE_URL(r.key)}?v=${r.version}`
+        if (urls.current[r.key] !== u) {
+          urls.current[r.key] = u; changed.push(r.key)
+          if (clips.current) delete clips.current[r.key]
+        }
+      }
+      keys.current = new Set(Object.keys(urls.current))
+      return changed
+    }
+    // the thousand number clips are fetched when called; everything else is loaded now
+    const preload = async ks => {
+      for (const k of ks) {
+        if (dead) return
+        if (!k.startsWith('q_')) await fetchClip(k)
+      }
+    }
     ;(async ()=>{
-      // the page may be served as /q, /q/ or /q.html, so try the places the
-      // voice folder could sit rather than guessing one
-      let base = null, idx = null
+      // the bundled pack: the page may be served as /q, /q/ or /q.html, so try each place
       for (const b of ['voice/', '/voice/', './voice/', '../voice/']) {
         try {
           const r = await fetch(b + 'index.json', {cache:'force-cache'})
           if (!r.ok) continue
           const j = await r.json()
-          if (j && Array.isArray(j.keys) && j.keys.length) { base = b; idx = j; break }
+          if (j && Array.isArray(j.keys) && j.keys.length) {
+            j.keys.forEach(k => { urls.current[k] = `${b}${k}.mp3` }); break
+          }
         } catch {}
       }
-      if (dead || !idx) return
-      keys.current = new Set(idx.keys)
-      baseRef.current = base
+      if (dead) return
       clips.current = {}
-      const c = ctx(); if (!c) return
-      // everything except the thousand number clips — about forty files
-      const upfront = idx.keys.filter(k => !k.startsWith('q_'))
-      for (const k of upfront) {
-        if (dead) return
-        try {
-          const res = await fetch(`${base}${k}.mp3`, {cache:'force-cache'})
-          if (res.ok) clips.current[k] = await c.decodeAudioData(await res.arrayBuffer())
-        } catch {}
-      }
+      try { await cloud() } catch {}
+      keys.current = new Set(Object.keys(urls.current))
+      if (!ctx()) return
+      await preload(Object.keys(urls.current))
+      timer = setInterval(async ()=>{
+        try { await preload(await cloud()) } catch {}
+      }, 3*60*1000)
     })()
-    return ()=>{ dead = true }
+    return ()=>{ dead = true; clearInterval(timer) }
   },[])
 
   const slug = t => 'w_' + String(t).toLowerCase().trim()
@@ -846,7 +1099,8 @@ function useSpeech() {
     const tailKey = 'p_' + w.slice(2)          // p_lab_1
     if (store[tailKey]) seq.push(tailKey)
     else if (store['x_proceed'] && store[w]) seq.push('x_proceed', w)
-    else return null                           // never say half a sentence
+    // a counter with no recording yet: still call the number (the counter lights up on screen)
+    // rather than staying silent — TCL TVs have no speech engine to fall back on
     return seq
   }
 
@@ -979,9 +1233,69 @@ function useAuth() {
   return {
     user, me, loading,
     isManager: ['admin','manager'].includes(me?.role),
+    reload: ()=>user && load(user),
     signIn: (email,password)=>sb.auth.signInWithPassword({email,password}),
     signOut: async ()=>{ try{ await sb.rpc('go_offline') }catch{}; await sb.auth.signOut() },
   }
+}
+
+/* ════════════════════════════════════════════════════════════
+   CHANGE PASSWORD — required after a temporary password
+   ════════════════════════════════════════════════════════════ */
+function ChangePassword({forced, me, onDone, onCancel, onSignOut}) {
+  const [a,setA] = useState(''), [b,setB] = useState('')
+  const [busy,setBusy] = useState(false), [err,setErr] = useState('')
+  const go = async e => {
+    e.preventDefault(); setErr('')
+    if (a.length < 8) return setErr('Use at least 8 characters.')
+    if (/^tdmh-[a-z0-9]{4}-[a-z0-9]{4}$/i.test(a)) return setErr('Choose your own password, not the temporary one.')
+    if (a !== b) return setErr('The two passwords do not match.')
+    setBusy(true)
+    const {error} = await sb.auth.updateUser({password:a})
+    if (error) { setBusy(false); return setErr(/different from the old/i.test(error.message)
+      ? 'Choose a password different from the temporary one.' : error.message) }
+    await sb.rpc('password_changed')
+    setBusy(false); onDone && onDone()
+  }
+  const form = (
+    <form onSubmit={go} style={{display:'flex',flexDirection:'column',gap:13}}>
+      <div><label className="lbl">New password</label>
+        <input className="inp" type="password" autoFocus required value={a} onChange={e=>setA(e.target.value)}
+               autoComplete="new-password" placeholder="At least 8 characters"/></div>
+      <div><label className="lbl">Type it again</label>
+        <input className="inp" type="password" required value={b} onChange={e=>setB(e.target.value)}
+               autoComplete="new-password"/></div>
+      {err && <div style={{background:'var(--red-wash)',border:'1px solid var(--red)',color:'var(--red)',
+        padding:'9px 12px',borderRadius:9,fontSize:13}}>{err}</div>}
+      <button className="btn b-pri b-lg b-full" disabled={busy}>{busy?<div className="spin"/>:'Save password'}</button>
+    </form>
+  )
+  if (!forced) return (
+    <div className="ov" onClick={onCancel}>
+      <div className="md" style={{maxWidth:400}} onClick={e=>e.stopPropagation()}>
+        <div className="md-h"><div><div className="md-t">Change password</div>
+          <div className="md-s">For {me?.full_name}</div></div>
+          <button className="btn b-ghost b-ico" onClick={onCancel}><Ico n="x" s={17}/></button></div>
+        <div className="md-b">{form}</div>
+      </div>
+    </div>
+  )
+  return (
+    <div style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:18,
+      background:'radial-gradient(900px 460px at 50% -8%,#e4e7f7 0%,#f0f1f8 46%,var(--paper) 100%)'}}>
+      <div style={{width:'100%',maxWidth:380}}>
+        <div style={{textAlign:'center',marginBottom:20}}>
+          <img src={LOGO} alt="Taytay Doctors Multispecialty Hospital" style={{width:'100%',maxWidth:260,margin:'0 auto 14px',display:'block'}}/>
+          <h1 className="h1" style={{fontSize:20}}>Welcome, {(me?.full_name||'').split(' ')[0]}</h1>
+          <p className="sub">You signed in with a temporary password. Set your own before you continue.</p>
+        </div>
+        <div style={{background:'var(--card)',border:'1px solid var(--line)',boxShadow:'var(--sh-lg)',
+          borderRadius:17,padding:23}}>{form}</div>
+        <p style={{textAlign:'center',marginTop:14}}>
+          <button className="btn b-ghost b-sm" onClick={onSignOut}>Sign out</button></p>
+      </div>
+    </div>
+  )
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -1347,6 +1661,7 @@ function Kiosk() {
   const [tk,setTk]       = useState(null)
   const [busy,setBusy]   = useState(false)
   const [note,setNote]   = useState('')
+  const [msg,setMsg]     = useState('')
   const [now,setNow]     = useState(new Date())
 
   useEffect(()=>{
@@ -1364,7 +1679,13 @@ function Kiosk() {
     setBusy(true)
     const {data,error} = await sb.rpc('issue_ticket',{ p_service_id: svc.id })
     setBusy(false)
-    if (error) { alert('Could not get a number. Please ask a staff member.'); return }
+    if (error) {
+      const full = /limit/i.test(error.message||'')
+      setMsg(full ? `${svc.name_fil || svc.name} is no longer taking numbers today. Please ask a staff member.`
+                  : 'Could not get a number. Please ask a staff member.')
+      setTimeout(()=>setMsg(''), 9000)
+      return
+    }
     setTk({...data, service:svc})
     setTimeout(()=>setTk(null), 14000)
   }
@@ -1393,6 +1714,15 @@ function Kiosk() {
           )}
         </div>
       </div>
+
+      {msg && (
+        <div className="ticket" onClick={()=>setMsg('')}>
+          <div className="ticket-c" onClick={e=>e.stopPropagation()}>
+            <div style={{fontSize:19,fontWeight:700,lineHeight:1.35,margin:'8px 0 4px'}}>{msg}</div>
+            <button className="btn b-pri b-lg b-full" style={{marginTop:17}} onClick={()=>setMsg('')}>OK</button>
+          </div>
+        </div>
+      )}
 
       {tk && (
         <div className="ticket" onClick={()=>setTk(null)}>
@@ -1463,7 +1793,10 @@ function Counter({me}) {
       const {data:w} = await qy
       setWins(w||[])
       const pick = (w||[]).find(x=>x.id===localStorage.getItem('tdmhq-window'))
-      if (pick) setWin(pick)
+      if (pick) {
+        const {error} = await sb.rpc('claim_window',{p_window_id:pick.id})
+        if (!error) setWin(pick)
+      }
     })()
   },[me.id])
 
@@ -1474,8 +1807,8 @@ function Counter({me}) {
     const list = (ws||[]).map(r=>r.services).filter(Boolean)
     setSvcs(list)
     const ids = list.map(s=>s.id)
-    if (!ids.length) { setWaiting([]); setServing(null); setDone([]); return }
-    const today = new Date().toISOString().slice(0,10)
+    if (!ids.length) { setWaiting([]); setHeld([]); setDone([]); return }
+    const today = isoPH()
     const cols = '*,services!tickets_service_id_fkey(code,name,color,allow_multi_serve)'
     const [w,s,dn] = await Promise.all([
       sb.from('tickets').select(cols).eq('ticket_date',today).in('service_id',ids)
@@ -1502,6 +1835,13 @@ function Counter({me}) {
     chRef.current = ch
     return ()=>{ clearInterval(beat); clearInterval(timer); ch.unsubscribe() }
   },[win?.id, load])
+
+  /* taking a counter: refused when someone else is already on a single-user counter */
+  const pickWin = async w => {
+    const {error} = await sb.rpc('claim_window',{p_window_id:w.id})
+    if (error) return toast(error.message.replace(/^.*?:\s*/,''),'err')
+    setWin(w)
+  }
 
   /* the list currently on screen */
   const pool = tab==='serving' ? held : waiting
@@ -1615,7 +1955,7 @@ function Counter({me}) {
             {wins.length===0 && <div className="empty"><div className="empty-t">No counter assigned to you</div>
               <div>Ask an admin to assign you to one.</div></div>}
             {wins.map(w=>(
-              <button key={w.id} className="b-out" onClick={()=>setWin(w)}
+              <button key={w.id} className="b-out" onClick={()=>pickWin(w)}
                 style={{display:'flex',width:'100%',alignItems:'center',justifyContent:'space-between',
                         padding:'13px 15px',borderRadius:11,margin:4,border:'1.5px solid var(--line)'}}>
                 <span style={{fontWeight:600}}>{w.name}</span><Ico n="right" s={16}/>
@@ -1683,7 +2023,8 @@ function Counter({me}) {
               </div>
               <div className="qc-mid">
                 <span className="qc-lbl">Waiting Time</span>
-                <span className="qc-ago">{ago(t.sort_at)}</span>
+                <span className="qc-ago" style={overMin(t.sort_at,cfg.warn_wait_min)?{color:'var(--red)',fontWeight:700}:null}>
+                  {overMin(t.sort_at,cfg.warn_wait_min) && '⚠ '}{ago(t.sort_at)}</span>
               </div>
               {(t.tags||[]).length>0 && (
                 <div className="chips">{t.tags.map(g=><span key={g} className="chip">{g}</span>)}</div>
@@ -1767,7 +2108,8 @@ function Counter({me}) {
                 {isServing && (
                   <div className="card sidecard side-row">
                     <span className="side-k" style={{color:'var(--green)'}}>SERVING TIME</span>
-                    <span className="num" style={{fontSize:17,color:'var(--green)'}}>{mmss(sel.called_at)}</span>
+                    <span className="num" style={{fontSize:17,color:overMin(sel.called_at,cfg.warn_serve_min)?'var(--red)':'var(--green)'}}>
+                      {mmss(sel.called_at)}</span>
                   </div>
                 )}
 
@@ -2158,7 +2500,7 @@ function AddQueue({windowId, onClose, onDone}) {
                 <button type="button" className="btn b-out" onClick={addTag}>Add</button>
               </div>
             </div>
-            {err && <div style={{background:'var(--red-wash)',border:'1px solid #f0c9c7',color:'#8f2e2a',
+            {err && <div style={{background:'var(--red-wash)',border:'1px solid var(--red)',color:'var(--red)',
               padding:'9px 12px',borderRadius:9,fontSize:13}}>{err}</div>}
           </div>
           <div className="md-f">
@@ -2241,7 +2583,7 @@ function MoveModal({ticket, kind, windowId, onClose, onDone}) {
             <input className="inp" value={note} onChange={e=>setNote(e.target.value)}
                    placeholder="e.g. for CBC and urinalysis"/>
           </div>
-          {err && <div style={{background:'var(--red-wash)',border:'1px solid #f0c9c7',color:'#8f2e2a',
+          {err && <div style={{background:'var(--red-wash)',border:'1px solid var(--red)',color:'var(--red)',
             padding:'9px 12px',borderRadius:9,fontSize:13,marginTop:12}}>{err}</div>}
           <div className="md-f">
             <button className="btn b-out" style={{flex:1}} onClick={onClose}>Back</button>
@@ -2260,6 +2602,9 @@ function MoveModal({ticket, kind, windowId, onClose, onDone}) {
    ════════════════════════════════════════════════════════════ */
 function Board({me}) {
   const [d,setD]     = useState(null)
+  const [cfg,setCfg] = useState({})
+  useEffect(()=>{ sb.from('settings').select('warn_wait_min,warn_serve_min').eq('id',1).maybeSingle()
+    .then(({data})=>setCfg(data||{})) },[])
   const [now,setNow] = useState(new Date())
 
   const load = useCallback(async ()=>{
@@ -2374,7 +2719,8 @@ function Board({me}) {
                     </div>
                     <div style={{textAlign:'right',flexShrink:0}}>
                       <div className="occ-lbl">Serving time</div>
-                      <div className="num occ-t" style={{color:o.called_at?'var(--green)':'var(--faint)'}}>
+                      <div className="num occ-t" style={{color:!o.called_at?'var(--faint)'
+                        :overMin(o.called_at,cfg.warn_serve_min)?'var(--red)':'var(--green)'}}>
                         {o.called_at ? mmss(o.called_at) : '—'}
                       </div>
                     </div>
@@ -2473,9 +2819,14 @@ function Services() {
       code:v('code'), name:v('name'), name_fil:v('name_fil'), color:v('color'),
       is_active:v('is_active'), show_on_kiosk:v('show_on_kiosk'),
       allow_multi_serve:v('allow_multi_serve'), sort_order:Number(v('sort_order'))||0,
+      daily_limit: v('daily_limit')===''||v('daily_limit')==null ? null : Math.max(1,Number(v('daily_limit'))||1),
+      serve_limit: v('serve_limit')===''||v('serve_limit')==null ? null : Math.max(1,Number(v('serve_limit'))||1),
+      spoken_code: (v('spoken_code')||'').trim() || null,
     }).eq('id',sel.id)
     if (error) return toast(error.message,'err')
+    const voiceChanged = ['code','spoken_code'].some(k => draft[k] !== undefined)
     setDraft({}); await load(sel.id); toast('Saved','ok')
+    if (voiceChanged) autoVoice([serviceClip({code:v('code'), spoken_code:v('spoken_code')})], toast)
   }
   const add = async e => {
     e.preventDefault()
@@ -2485,6 +2836,7 @@ function Services() {
       .insert({code, name:nw.name.trim(), sort_order:(list.length+1)*10}).select().single()
     if (error) return toast(error.message,'err')
     setNw({code:'',name:''}); setAdding(false); await load(data.id); toast('Added','ok')
+    autoVoice([serviceClip(data)], toast)
   }
   const remove = async () => {
     if (!confirm(`Delete "${sel.name}"? This fails if it already has tickets today.`)) return
@@ -2494,11 +2846,13 @@ function Services() {
   }
 
   return (
-    <div style={{display:'flex',height:'100vh',overflow:'hidden'}}>
+    <div className="kx-page">
+      <KxHead crumbs={[['Branches','branches'],['Taytay, Rizal','branch'],['Services']]} title="Services" sub="Categorize and manage the services the branch provides"/>
+      <div className="kx-split">
       <div style={{width:278,flexShrink:0,background:'var(--card)',borderRight:'1px solid var(--line)',
                    display:'flex',flexDirection:'column'}}>
         <div style={{padding:'15px 16px',borderBottom:'1px solid var(--line-2)'}}>
-          <div style={{fontWeight:800,fontSize:14.5}}>Services</div>
+          <div style={{fontWeight:700,fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--faint)'}}>Services</div>
           <div style={{fontSize:12,color:'var(--muted)'}}>{list.length} total</div>
         </div>
         <div style={{flex:1,overflowY:'auto',padding:5}}>
@@ -2527,7 +2881,7 @@ function Services() {
               </div>
             </form>
           ) : (
-            <button className="btn b-pri b-full b-sm" onClick={()=>setAdding(true)}><Ico n="plus" s={14}/>New service</button>
+            <button className="btn b-pri b-full b-sm" onClick={()=>setAdding(true)}><Ico n="plus" s={14}/>Add Services</button>
           )}
         </div>
       </div>
@@ -2537,7 +2891,7 @@ function Services() {
           <div style={{maxWidth:620,display:'flex',flexDirection:'column',gap:13}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}>
               <div>
-                <h2 className="h1" style={{fontSize:18}}>{sel.name}</h2>
+                <h2 className="h1" style={{fontSize:18}}>Service Details — {sel.name}</h2>
                 <p className="sub">Numbers run from <b className="num">{v('code')}001</b> upward</p>
               </div>
               <button className="btn b-out b-sm" style={{color:'var(--red)'}} onClick={remove}>
@@ -2567,6 +2921,20 @@ function Services() {
                     placeholder="Shown on the kiosk"/>
                 </div>
               </div>
+              <div style={{marginTop:12}}>
+                <label className="lbl">How the TV says the number (optional)</label>
+                <div style={{display:'flex',gap:7}}>
+                  <input className="inp" value={v('spoken_code')||''} onChange={e=>set('spoken_code',e.target.value)}
+                    placeholder={`Leave empty to spell it: "Number ${spellCode(v('code'))}"`}/>
+                  <button className="btn b-out" style={{flexShrink:0}} title="Listen with the Google voice"
+                    onClick={async()=>{
+                      const {data:c} = await sb.from('settings').select('tts_voice,tts_rate').eq('id',1).maybeSingle()
+                      if (!c?.tts_voice) return toast('Choose a Google voice in Settings first.','err')
+                      try { await previewVoice(serviceClip({code:v('code'), spoken_code:v('spoken_code')}).text+' Zero zero one.', c.tts_voice, c.tts_rate) }
+                      catch(e) { toast(e.message,'err') }
+                    }}>▶ Listen</button>
+                </div>
+              </div>
               <div style={{marginTop:13}}>
                 <label className="lbl">Colour</label>
                 <div style={{display:'flex',flexWrap:'wrap',gap:7}}>
@@ -2581,7 +2949,7 @@ function Services() {
 
             <div className="card">
               {[['is_active','Active','When off, no new numbers can be taken for it.'],
-                ['show_on_kiosk','Show on kiosk','Patients can pick it on the touchscreen.'],
+                ['show_on_kiosk','Show on kiosk','Patients can pick it on the touchscreen. Turn off to hide it from the kiosk — staff can still add queues to it.'],
                 ['allow_multi_serve','Allow multiple serving',
                  'A counter can hold several of these at once — for departments where one patient is being prepared while another is attended to. When off, calling a new queue sends the held one back to the line.']].map(([k,t,d],i)=>(
                 <div key={k} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:14,
@@ -2591,6 +2959,28 @@ function Services() {
                   <button className={'sw '+(v(k)?'on':'')} onClick={()=>set(k,!v(k))}><i/></button>
                 </div>
               ))}
+            </div>
+
+            <div className="card">
+              <div className="card-h"><span className="card-t">Limits</span>
+                <span style={{fontSize:12,color:'var(--muted)'}}>Leave empty for no limit</span></div>
+              {[['daily_limit','Limit queues per day',
+                 'Most numbers that can be taken for this service in one day. The kiosk and Add Queue refuse once it is reached.',false],
+                ['serve_limit','Limit served queues',
+                 'Most of these one counter can be serving at the same time.',true]].map(([k,t,d,needsMulti],i)=>{
+                const off = needsMulti && !v('allow_multi_serve')
+                return (
+                  <div key={k} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:14,
+                    padding:'13px 17px',borderTop:i?'1px solid var(--line-2)':'none',opacity:off?.5:1}}>
+                    <div><div style={{fontWeight:600,fontSize:13.5}}>{t}</div>
+                      <div style={{fontSize:12.5,color:'var(--muted)',marginTop:1}}>
+                        {off ? 'Turn on "Allow multiple serving" to use this.' : d}</div></div>
+                    <input className="inp" type="number" min="1" disabled={off} placeholder="No limit"
+                      style={{width:110,flexShrink:0}} value={v(k) ?? ''}
+                      onChange={e=>set(k, e.target.value==='' ? '' : e.target.value)}/>
+                  </div>
+                )
+              })}
             </div>
 
             {dirty && (
@@ -2603,7 +2993,7 @@ function Services() {
           </div>
         )}
       </div>
-    </div>
+    </div></div>
   )
 }
 
@@ -2668,20 +3058,26 @@ function Windows() {
       .insert({name:nw.trim(), sort_order:(wins.length+1)*10}).select().single()
     if (error) return toast(error.message,'err')
     setNw(''); setAdding(false); await load(data.id); toast('Added','ok')
+    autoVoice([windowClip(data)], toast)
   }
+  const nm = n => ({name:n?.name ?? sel.name, short_name:n?.short_name ?? sel.short_name ?? '',
+                    spoken_name:n?.spoken_name ?? sel.spoken_name ?? ''})
   const saveName = async () => {
-    const {error} = await sb.from('windows')
-      .update({name:name.name, short_name:name.short_name}).eq('id',sel.id)
+    const row = {name:name.name, short_name:name.short_name, spoken_name:(name.spoken_name||'').trim()||null}
+    const {error} = await sb.from('windows').update(row).eq('id',sel.id)
     if (error) return toast(error.message,'err')
     await load(sel.id); toast('Saved','ok')
+    autoVoice([windowClip(row)], toast)
   }
 
   return (
-    <div style={{display:'flex',height:'100vh',overflow:'hidden'}}>
+    <div className="kx-page">
+      <KxHead crumbs={[['Branches','branches'],['Taytay, Rizal','branch'],['Windows']]} title="Windows" sub="Manage the windows (counters) in the branch"/>
+      <div className="kx-split">
       <div style={{width:278,flexShrink:0,background:'var(--card)',borderRight:'1px solid var(--line)',
                    display:'flex',flexDirection:'column'}}>
         <div style={{padding:'15px 16px',borderBottom:'1px solid var(--line-2)'}}>
-          <div style={{fontWeight:800,fontSize:14.5}}>Counters</div>
+          <div style={{fontWeight:700,fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--faint)'}}>Windows</div>
           <div style={{fontSize:12,color:'var(--muted)'}}>{wins.length} total</div>
         </div>
         <div style={{flex:1,overflowY:'auto',padding:5}}>
@@ -2706,7 +3102,7 @@ function Windows() {
               </div>
             </form>
           ) : (
-            <button className="btn b-pri b-full b-sm" onClick={()=>setAdding(true)}><Ico n="plus" s={14}/>New counter</button>
+            <button className="btn b-pri b-full b-sm" onClick={()=>setAdding(true)}><Ico n="plus" s={14}/>Add Windows</button>
           )}
         </div>
       </div>
@@ -2716,7 +3112,7 @@ function Windows() {
           <div style={{maxWidth:620,display:'flex',flexDirection:'column',gap:13}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}>
               <div>
-                <h2 className="h1" style={{fontSize:18}}>{sel.name}</h2>
+                <h2 className="h1" style={{fontSize:18}}>Window Details — {sel.name}</h2>
                 <p className="sub">Shown on the TV as <b>{sel.short_name || sel.name}</b></p>
               </div>
               <div style={{display:'flex',gap:7}}>
@@ -2737,17 +3133,46 @@ function Windows() {
                 <div>
                   <label className="lbl">Full name</label>
                   <input className="inp" value={name?.name ?? sel.name}
-                    onChange={e=>setName(n=>({name:e.target.value, short_name:n?.short_name ?? sel.short_name ?? ''}))}/>
+                    onChange={e=>setName(n=>({...nm(n), name:e.target.value}))}/>
                 </div>
                 <div>
                   <label className="lbl">Short name (TV)</label>
                   <input className="inp" value={name?.short_name ?? sel.short_name ?? ''}
-                    onChange={e=>setName(n=>({name:n?.name ?? sel.name, short_name:e.target.value}))}
+                    onChange={e=>setName(n=>({...nm(n), short_name:e.target.value}))}
                     placeholder="e.g. Lab 1"/>
+                </div>
+              </div>
+              <div style={{marginTop:12}}>
+                <label className="lbl">How the TV says it (optional)</label>
+                <div style={{display:'flex',gap:7}}>
+                  <input className="inp" value={name?.spoken_name ?? sel.spoken_name ?? ''}
+                    onChange={e=>setName(n=>({...nm(n), spoken_name:e.target.value}))}
+                    placeholder={`Leave empty to say "${(name?.short_name ?? sel.short_name) || sel.name}"`}/>
+                  <button className="btn b-out" style={{flexShrink:0}} title="Listen with the Google voice"
+                    onClick={async()=>{
+                      const {data:c} = await sb.from('settings').select('tts_voice,tts_rate').eq('id',1).maybeSingle()
+                      if (!c?.tts_voice) return toast('Choose a Google voice in Settings first.','err')
+                      try { await previewVoice(windowClip({...sel, ...(name||{})}).text, c.tts_voice, c.tts_rate) }
+                      catch(e) { toast(e.message,'err') }
+                    }}>▶ Listen</button>
                 </div>
               </div>
               {name && <button className="btn b-pri b-sm" style={{marginTop:12}} onClick={saveName}>
                 <Ico n="check" s={14}/>Save name</button>}
+            </div>
+
+            <div className="card">
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:14,padding:'13px 17px'}}>
+                <div><div style={{fontWeight:600,fontSize:13.5}}>Multi-User Entry</div>
+                  <div style={{fontSize:12.5,color:'var(--muted)',marginTop:1}}>
+                    Allow more than one staff to be signed in at this counter at the same time.
+                    When off, the second person is told who is already using it.</div></div>
+                <button className={'sw '+(sel.multi_user?'on':'')} onClick={async()=>{
+                  const {error} = await sb.from('windows').update({multi_user:!sel.multi_user}).eq('id',sel.id)
+                  if (error) return toast(error.message,'err')
+                  load(sel.id)
+                }}><i/></button>
+              </div>
             </div>
 
             <div className="card">
@@ -2790,7 +3215,7 @@ function Windows() {
           </div>
         )}
       </div>
-    </div>
+    </div></div>
   )
 }
 
@@ -2842,11 +3267,13 @@ function Displays() {
   const url = s => `${location.origin}${location.pathname}?tv=${s}`
 
   return (
-    <div style={{display:'flex',height:'100vh',overflow:'hidden'}}>
+    <div className="kx-page">
+      <KxHead crumbs={[['Branches','branches'],['Taytay, Rizal','branch'],['TV Displays']]} title="TV Displays" sub="What each TV shows and which windows it calls"/>
+      <div className="kx-split">
       <div style={{width:278,flexShrink:0,background:'var(--card)',borderRight:'1px solid var(--line)',
                    display:'flex',flexDirection:'column'}}>
         <div style={{padding:'15px 16px',borderBottom:'1px solid var(--line-2)'}}>
-          <div style={{fontWeight:800,fontSize:14.5}}>TV displays</div>
+          <div style={{fontWeight:700,fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--faint)'}}>TV displays</div>
           <div style={{fontSize:12,color:'var(--muted)'}}>One link per department</div>
         </div>
         <div style={{flex:1,overflowY:'auto',padding:5}}>
@@ -2971,7 +3398,7 @@ function Displays() {
           </div>
         )}
       </div>
-    </div>
+    </div></div>
   )
 }
 
@@ -2982,21 +3409,40 @@ function Team({me}) {
   const toast = useToast()
   const [list,setList] = useState([])
   const [online,setOnline] = useState({})
+  const [wins,setWins] = useState({})
   const [q,setQ] = useState('')
+  const [adding,setAdding] = useState(false)
+  const [cred,setCred] = useState(null)      // {full_name, email, password} — shown once
+  const isAdmin = me.role === 'admin'
 
   const load = async () => {
-    const [{data:p},{data:s}] = await Promise.all([
+    const [{data:p},{data:s},{data:ws}] = await Promise.all([
       sb.from('profiles').select('*').order('full_name'),
-      sb.from('sessions').select('user_id,is_online,window_id,windows(name)'),
+      sb.from('sessions').select('user_id,is_online,beat_at,window_id,windows(name)'),
+      sb.from('window_staff').select('user_id,windows(name,sort_order)'),
     ])
     setList(p||[])
-    const m = {}; (s||[]).forEach(x=>{ m[x.user_id] = x })
-    setOnline(m)
+    const m = {}; (s||[]).forEach(x=>{ m[x.user_id] = x }); setOnline(m)
+    const w = {}; (ws||[]).forEach(x=>{ (w[x.user_id] = w[x.user_id] || []).push(x.windows) })
+    Object.values(w).forEach(a=>a.sort((x,y)=>(x?.sort_order||0)-(y?.sort_order||0)))
+    setWins(w)
   }
   useEffect(()=>{ load() },[])
 
-  const setRole = async (id,role) => {
-    const {error} = await sb.from('profiles').update({role}).eq('id',id)
+  const call = async body => {
+    const {data,error} = await sb.functions.invoke('q-admin',{body})
+    if (error) {
+      let msg = error.message
+      try { msg = (await error.context.json()).error || msg } catch {}
+      throw new Error(msg)
+    }
+    return data
+  }
+  const mayManage = p => isAdmin || p.role === 'staff'
+
+  const setRole = async (p,role) => {
+    if (!isAdmin && role !== 'staff') return toast('Only an Admin can give the Manager or Admin role.','err')
+    const {error} = await sb.from('profiles').update({role}).eq('id',p.id)
     if (error) return toast(error.message,'err')
     load(); toast('Role updated','ok')
   }
@@ -3005,53 +3451,80 @@ function Team({me}) {
     if (error) return toast(error.message,'err')
     load()
   }
+  const reset = async p => {
+    if (!confirm(`Give ${p.full_name} a new temporary password? Their current password will stop working.`)) return
+    try {
+      const r = await call({action:'reset', user_id:p.id})
+      setCred({full_name:p.full_name, email:p.email, password:r.password, reset:true}); load()
+    } catch(e) { toast(e.message,'err') }
+  }
 
-  const shown = list.filter(p=>!q.trim() || (p.full_name||'').toLowerCase().includes(q.toLowerCase()))
+  const shown = list.filter(p=>{
+    const v = q.trim().toLowerCase()
+    return !v || (p.full_name||'').toLowerCase().includes(v) || (p.email||'').toLowerCase().includes(v)
+  })
+  const isOn = s => s?.is_online && s.beat_at && (Date.now()-new Date(s.beat_at)) < 5*60000
 
   return (
     <>
-      <div className="head"><h1 className="h1">Team</h1>
-        <p className="sub">{list.length} accounts · create accounts in Supabase Auth, then set the role here</p></div>
+      <div className="head">
+        <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:16}}>
+          <div><h1 className="h1">Team</h1>
+            <p className="sub">{list.length} accounts · {list.filter(p=>p.is_active).length} active ·
+              assign people to counters under Setup → Counters</p></div>
+          <button className="btn b-pri" onClick={()=>setAdding(true)}><Ico n="plus" s={15}/>Add account</button>
+        </div>
+      </div>
       <div className="wrap">
-        <div style={{position:'relative',maxWidth:300,marginBottom:13}}>
+        <div style={{position:'relative',maxWidth:320,marginBottom:13}}>
           <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--faint)'}}>
             <Ico n="search" s={14}/></span>
           <input className="inp" style={{paddingLeft:31}} value={q} onChange={e=>setQ(e.target.value)}
-                 placeholder="Search staff…"/>
+                 placeholder="Search name or email…"/>
         </div>
-        <div className="card" style={{overflow:'hidden'}}>
+        <div className="card" style={{overflow:'auto'}}>
           <table className="tb">
-            <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>At a counter</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Counters</th><th>Status</th><th>Now</th><th></th></tr></thead>
             <tbody>
               {shown.map(p=>{
-                const s = online[p.id]
+                const s = online[p.id], w = wins[p.id]||[]
+                const self = p.id===me.id
                 return (
-                  <tr key={p.id}>
+                  <tr key={p.id} style={{opacity:p.is_active?1:.55}}>
                     <td><span style={{display:'inline-flex',alignItems:'center',gap:9}}>
                       <span className="pip" style={{width:29,height:29,fontSize:10.5}}>{initials(p.full_name)}</span>
-                      <b>{p.full_name||'—'}</b>{p.id===me.id && <span style={{color:'var(--faint)',fontSize:12}}>(you)</span>}
+                      <b>{p.full_name||'—'}</b>{self && <span style={{color:'var(--faint)',fontSize:12}}>(you)</span>}
                     </span></td>
+                    <td style={{color:'var(--muted)',fontSize:13}}>{p.email||'—'}
+                      {p.must_change_password && <div style={{fontSize:11.5,color:'var(--gold)',fontWeight:600}}>
+                        Has not set own password yet</div>}</td>
                     <td>
                       <select className="inp" style={{padding:'4px 9px',fontSize:12.5,width:'auto'}}
-                        value={p.role} disabled={p.id===me.id}
-                        onChange={e=>setRole(p.id,e.target.value)}>
+                        value={p.role} disabled={self || !mayManage(p)}
+                        onChange={e=>setRole(p,e.target.value)}>
                         <option value="staff">Staff</option>
-                        <option value="manager">Manager</option>
-                        <option value="admin">Admin</option>
+                        <option value="manager" disabled={!isAdmin}>Manager</option>
+                        <option value="admin" disabled={!isAdmin}>Admin</option>
                       </select>
                     </td>
-                    <td>{p.is_active ? <span className="tag t-serv">Active</span> : <span className="tag t-skip">Inactive</span>}</td>
-                    <td style={{color:'var(--muted)',fontSize:13}}>
-                      {s?.is_online
+                    <td style={{fontSize:12.5,color:'var(--muted)',maxWidth:230}}>
+                      {p.role!=='staff' ? <span>All counters</span>
+                        : w.length ? w.map(x=>x?.name).join(', ')
+                        : <span style={{color:'var(--red)'}}>None — cannot serve</span>}</td>
+                    <td>{p.is_active ? <span className="tag t-serv">Active</span> : <span className="tag t-skip">Off</span>}</td>
+                    <td style={{color:'var(--muted)',fontSize:13,whiteSpace:'nowrap'}}>
+                      {isOn(s)
                         ? <span style={{display:'inline-flex',alignItems:'center',gap:6}}>
                             <span className="dot" style={{width:6,height:6}}/>{s.windows?.name||'signed in'}</span>
                         : <span style={{color:'var(--faint)'}}>offline</span>}
                     </td>
-                    <td style={{textAlign:'right'}}>
-                      {p.id!==me.id && (
+                    <td style={{textAlign:'right',whiteSpace:'nowrap'}}>
+                      {!self && mayManage(p) && <>
+                        <button className="btn b-out b-sm" onClick={()=>reset(p)} title="New temporary password">
+                          <Ico n="key" s={13}/>Reset</button>{' '}
                         <button className="btn b-out b-sm" onClick={()=>toggleActive(p)}>
                           {p.is_active?'Turn off':'Turn on'}</button>
-                      )}
+                      </>}
                     </td>
                   </tr>
                 )
@@ -3060,7 +3533,73 @@ function Team({me}) {
           </table>
         </div>
       </div>
+      {adding && <AddAccount isAdmin={isAdmin} call={call} onClose={()=>setAdding(false)}
+                   onDone={r=>{ setAdding(false); setCred(r); load() }}/>}
+      {cred && <Credentials c={cred} onClose={()=>setCred(null)}/>}
     </>
+  )
+}
+
+function AddAccount({isAdmin, call, onClose, onDone}) {
+  const [f,setF] = useState({full_name:'',email:'',role:'staff'})
+  const [busy,setBusy] = useState(false), [err,setErr] = useState('')
+  const go = async e => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try {
+      const r = await call({action:'create', ...f})
+      onDone({full_name:f.full_name.trim(), email:r.email, password:r.password})
+    } catch(e) { setErr(e.message); setBusy(false) }
+  }
+  return (
+    <div className="ov" onClick={onClose}>
+      <div className="md" style={{maxWidth:430}} onClick={e=>e.stopPropagation()}>
+        <div className="md-h"><div><div className="md-t">Add account</div>
+          <div className="md-s">A temporary password is made for them. They set their own on first sign-in.</div></div>
+          <button className="btn b-ghost b-ico" onClick={onClose}><Ico n="x" s={17}/></button></div>
+        <form className="md-b" onSubmit={go} style={{display:'flex',flexDirection:'column',gap:13}}>
+          <div><label className="lbl">Full name</label>
+            <input className="inp" required autoFocus value={f.full_name}
+                   onChange={e=>setF(x=>({...x,full_name:e.target.value}))}/></div>
+          <div><label className="lbl">Email (used to sign in)</label>
+            <input className="inp" type="email" required value={f.email}
+                   onChange={e=>setF(x=>({...x,email:e.target.value}))} placeholder="name.tdmh@gmail.com"/></div>
+          <div><label className="lbl">Role</label>
+            <select className="inp" value={f.role} onChange={e=>setF(x=>({...x,role:e.target.value}))}>
+              <option value="staff">Staff — serves at the counters assigned to them</option>
+              {isAdmin && <option value="manager">Manager — every counter, setup and reports</option>}
+              {isAdmin && <option value="admin">Admin — everything, including giving roles</option>}
+            </select></div>
+          {err && <div style={{background:'var(--red-wash)',border:'1px solid var(--red)',color:'var(--red)',
+            padding:'9px 12px',borderRadius:9,fontSize:13}}>{err}</div>}
+          <button className="btn b-pri b-lg b-full" disabled={busy}>{busy?<div className="spin"/>:'Create account'}</button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function Credentials({c, onClose}) {
+  const [copied,setCopied] = useState(false)
+  const text = `TDMH Queuing — ${location.origin}${location.pathname}\nEmail: ${c.email}\nTemporary password: ${c.password}\nYou will be asked to set your own password after signing in.`
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true) } catch {} }
+  return (
+    <div className="ov">
+      <div className="md" style={{maxWidth:430}}>
+        <div className="md-h"><div><div className="md-t">{c.reset ? 'Password reset' : 'Account created'}</div>
+          <div className="md-s">Give these to {c.full_name}. The password is shown only now.</div></div></div>
+        <div className="md-b">
+          <div style={{background:'var(--paper)',border:'1px solid var(--line)',borderRadius:11,padding:'13px 15px',
+            display:'grid',gridTemplateColumns:'auto 1fr',gap:'7px 14px',fontSize:14}}>
+            <span style={{color:'var(--muted)'}}>Email</span><b style={{wordBreak:'break-all'}}>{c.email}</b>
+            <span style={{color:'var(--muted)'}}>Password</span><b className="num" style={{fontSize:16}}>{c.password}</b>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:15}}>
+            <button className="btn b-out" style={{flex:1}} onClick={copy}><Ico n="copy" s={14}/>{copied?'Copied':'Copy'}</button>
+            <button className="btn b-pri" style={{flex:1}} onClick={onClose}>Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -3105,6 +3644,7 @@ function Procedures() {
       <div className="head">
         <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:16}}>
           <div>
+            <div className="kx-crumb"><a onClick={()=>go('apps')}>Apps</a><span>›</span><span>Service Procedures</span></div>
             <h1 className="h1">Service Procedures</h1>
             <p className="sub">List of all available procedures</p>
           </div>
@@ -3383,8 +3923,8 @@ function ProcedureModal({row, svcs, onClose, onSaved}) {
                       onClick={()=>setAssign(a=>!a)}><i/></button>
             </div>
 
-            {err && <div style={{background:'var(--red-wash)',border:'1px solid #f0c9c7',
-              color:'#8f2e2a',padding:'10px 13px',borderRadius:9,fontSize:13}}>{err}</div>}
+            {err && <div style={{background:'var(--red-wash)',border:'1px solid var(--red)',
+              color:'var(--red)',padding:'10px 13px',borderRadius:9,fontSize:13}}>{err}</div>}
           </div>
 
           <div className="md-f">
@@ -3451,11 +3991,13 @@ function Categories() {
   }
 
   return (
-    <div style={{display:'flex',height:'100vh',overflow:'hidden'}}>
+    <div className="kx-page">
+      <KxHead crumbs={[['Apps','apps'],['Service Categories']]} title="Service Categories" sub="How services are grouped on the kiosk"/>
+      <div className="kx-split">
       <div style={{width:278,flexShrink:0,background:'var(--card)',borderRight:'1px solid var(--line)',
                    display:'flex',flexDirection:'column'}}>
         <div style={{padding:'15px 16px',borderBottom:'1px solid var(--line-2)'}}>
-          <div style={{fontWeight:800,fontSize:14.5}}>Service Categories</div>
+          <div style={{fontWeight:700,fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--faint)'}}>Service Categories</div>
           <div style={{fontSize:12,color:'var(--muted)'}}>{cats.length} total</div>
         </div>
         <div style={{flex:1,overflowY:'auto',padding:5}}>
@@ -3578,7 +4120,7 @@ function Categories() {
           </div>
         )}
       </div>
-    </div>
+    </div></div>
   )
 }
 /* ════════════════════════════════════════════════════════════
@@ -3592,6 +4134,13 @@ function Settings() {
   const v = k => d[k]!==undefined ? d[k] : s?.[k]
   const set = (k,val) => setD(x=>({...x,[k]:val}))
   const dirty = Object.keys(d).length>0
+  const [sec,setSec] = useState('queue')
+  // the Google voices the key can use, best first, for the voice picker
+  const [voices,setVoices] = useState([])
+  useEffect(()=>{ Promise.resolve().then(()=>sb.functions.invoke('q-voice-list')).then(({data}={})=>{
+    const rank = n => /Chirp3-HD/.test(n)?0 : /Neural2|Studio/.test(n)?1 : /Wavenet/.test(n)?2 : 3
+    setVoices((data?.voices||[]).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)))
+  }).catch(()=>{}) },[])
 
   const save = async () => {
     const payload = {
@@ -3605,6 +4154,10 @@ function Settings() {
       remarks_on_skip:v('remarks_on_skip'), remarks_on_movement:v('remarks_on_movement'),
       remarks_on_hold:v('remarks_on_hold'), remarks_on_return:v('remarks_on_return'),
       auto_reset:v('auto_reset'), auto_complete_at:v('auto_complete_at') || null,
+      warn_wait_min:  v('warn_wait_min')===''||v('warn_wait_min')==null  ? null : Math.max(1,Number(v('warn_wait_min'))||1),
+      warn_serve_min: v('warn_serve_min')===''||v('warn_serve_min')==null ? null : Math.max(1,Number(v('warn_serve_min'))||1),
+      tts_voice: (v('tts_voice')||'').trim() || null,
+      tts_rate: Math.min(1.5, Math.max(0.6, Number(v('tts_rate'))||1)),
     }
     const {error} = await sb.from('settings').update(payload).eq('id',1)
     if (error) return toast(error.message,'err')
@@ -3623,7 +4176,7 @@ function Settings() {
               onClick={()=>!disabled && set(k,!v(k))}><i/></button>
     </div>
   )
-  const Group = ({title, children}) => (
+  const Group = ({title, sec:g, children}) => g && g !== sec ? null : (
     <div className="card" style={{marginBottom:14}}>
       <div className="sgroup">{title}</div>
       {children}
@@ -3632,23 +4185,32 @@ function Settings() {
 
   return (
     <>
-      <div className="head">
-        <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:16}}>
-          <div>
-            <h1 className="h1">Queue Settings</h1>
-            <p className="sub">These apply to every kiosk, TV and counter.</p>
-          </div>
-          {dirty && (
-            <div style={{display:'flex',gap:8}}>
-              <button className="btn b-out" onClick={()=>setD({})}>Revert changes</button>
-              <button className="btn b-pri" onClick={save}><Ico n="check" s={15}/>Save changes</button>
-            </div>
-          )}
+      <KxHead title="System Settings" sub="Set up the queue the way the hospital works. These apply to every kiosk, TV and window."/>
+      <div className="wrap set-wrap">
+        <div className="card set-nav">
+          <div className="set-nav-h">Business</div>
+          <button className={sec==='business'?'on':''} onClick={()=>setSec('business')}>Business Settings</button>
+          <div className="set-nav-h">Branch — Taytay, Rizal</div>
+          <button className={sec==='queue'?'on':''} onClick={()=>setSec('queue')}>Queue Settings</button>
+          <button className={sec==='tv'?'on':''} onClick={()=>setSec('tv')}>TV Announcements</button>
         </div>
-      </div>
-
-      <div className="wrap" style={{maxWidth:820}}>
-        <Group title="BRANCH">
+        <div className="card">
+          <div className="set-panel-h">
+            <div>
+              <div className="card-t" style={{fontSize:17}}>
+                {{business:'Business Settings', queue:'Queue Settings', tv:'TV Announcements'}[sec]}</div>
+              <div className="sub" style={{fontSize:13}}>
+                {{business:'The hospital name and the note printed on kiosk tickets.',
+                  queue:'Customize your queueing preferences to suit how the hospital works.',
+                  tv:'The voice and timing of the calls on the TVs.'}[sec]}</div>
+            </div>
+            <div style={{display:'flex',gap:8,flexShrink:0}}>
+              <button className="btn b-out b-sm" disabled={!dirty} onClick={()=>setD({})}>Revert changes</button>
+              <button className="btn b-pri b-sm" disabled={!dirty} onClick={save}><Ico n="check" s={14}/>Save changes</button>
+            </div>
+          </div>
+          <div className="set-panel-b">
+        <Group sec="business" title="BRANCH">
           <div style={{padding:'16px 18px'}}>
             <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:13}}>
               <div><label className="lbl">Hospital name</label>
@@ -3663,7 +4225,7 @@ function Settings() {
           </div>
         </Group>
 
-        <Group title="QUEUE SERVING">
+        <Group sec="queue" title="QUEUE SERVING">
           <Row k="enable_hold" t="Enable HOLD queue feature"
                note="Staff can pause a queue. Serving time stops while it is held."/>
           <Row k="enable_return" t="Enable RETURN queue feature"
@@ -3672,14 +4234,14 @@ function Settings() {
                note="Staff can skip a queue. It goes to the back of the line."/>
         </Group>
 
-        <Group title="QUEUE MOVEMENT">
+        <Group sec="queue" title="QUEUE MOVEMENT">
           <Row k="random_numbers" t="Generate random queue numbers"
                note="Numbers use random characters instead of the X001 counting format."/>
           <Row k="queue_movement" t="Enable Queue Movement feature"
                note="After Complete, ask staff whether the patient moves to another department or is finished."/>
         </Group>
 
-        <Group title="REMARKS">
+        <Group sec="queue" title="REMARKS">
           <Row k="remarks_required" t="Require all remarks fields"
                note="Remarks change from optional to required wherever they are asked for."/>
           <Row k="remarks_on_remove" t="Remarks on Cancel Queue"
@@ -3700,7 +4262,7 @@ function Settings() {
                disabled={!v('enable_return')} why="Return queue is required for this function."/>
         </Group>
 
-        <Group title="AUTOMATE QUEUE">
+        <Group sec="queue" title="AUTOMATE QUEUE">
           <Row k="auto_reset" t="Auto-reset queue numbers"
                note="At 12 midnight, anything still pending from the previous day is closed and numbering starts again."/>
           <div className="srow">
@@ -3714,7 +4276,23 @@ function Settings() {
           </div>
         </Group>
 
-        <Group title="TV ANNOUNCEMENTS">
+        <Group sec="queue" title="WAITING & SERVING TIME WARNING">
+          {[['warn_wait_min','Warn when waiting longer than',
+             'The waiting time turns red on the counter screen. Leave empty to turn off.'],
+            ['warn_serve_min','Warn when serving longer than',
+             'The serving time turns red on the counter and the Live board. Leave empty to turn off.']].map(([k,t,n])=>(
+            <div key={k} className="srow">
+              <div><div className="srow-t">{t}</div><div className="srow-s">{n}</div></div>
+              <div style={{display:'flex',alignItems:'center',gap:7,flexShrink:0}}>
+                <input className="inp" type="number" min="1" style={{width:90}} placeholder="Off"
+                       value={v(k) ?? ''} onChange={e=>set(k, e.target.value==='' ? '' : e.target.value)}/>
+                <span style={{fontSize:13,color:'var(--muted)'}}>min</span>
+              </div>
+            </div>
+          ))}
+        </Group>
+
+        <Group sec="tv" title="TV ANNOUNCEMENTS">
           <Row k="voice_enabled" t="Voice on the TV"
                note="Reads out the number and the counter when a queue is called."/>
           <div className="srow">
@@ -3729,18 +4307,87 @@ function Settings() {
             <input className="inp" type="number" min="5" max="300" style={{width:90,flexShrink:0}}
                    value={v('keep_on_tv_secs')} onChange={e=>set('keep_on_tv_secs',e.target.value)}/>
           </div>
-        </Group>
-
-        {dirty && (
-          <div style={{display:'flex',gap:8,position:'sticky',bottom:0,padding:'14px 0',
-            background:'linear-gradient(transparent,var(--paper) 30%)'}}>
-            <button className="btn b-out" style={{flex:1}} onClick={()=>setD({})}>Revert changes</button>
-            <button className="btn b-pri" style={{flex:1}} onClick={save}>
-              <Ico n="check" s={15}/>Save changes</button>
+          <div className="srow" style={{alignItems:'flex-start'}}>
+            <div style={{minWidth:0}}><div className="srow-t">Google voice</div>
+              <div className="srow-s">The voice name from Google Cloud Text-to-Speech, e.g. <b>en-US-Chirp3-HD-Aoede</b> or <b>en-US-Neural2-F</b>.
+                Leave empty to keep the bundled voice.</div></div>
+            <div style={{display:'flex',gap:7,flexShrink:0}}>
+              <input className="inp" style={{width:250}} value={v('tts_voice')||''} placeholder="Pick or type a voice…"
+                     list="tts-voices" onChange={e=>set('tts_voice',e.target.value)}/>
+              <datalist id="tts-voices">{voices.map(n=><option key={n} value={n}/>)}</datalist>
+              <select className="inp" style={{width:92}} value={String(v('tts_rate')??1)}
+                      onChange={e=>set('tts_rate',e.target.value)} title="Speed">
+                {['0.85','0.9','0.95','1','1.05','1.1'].map(r=><option key={r} value={r}>{r}×</option>)}
+              </select>
+            </div>
           </div>
-        )}
+          <VoicePanel voice={(v('tts_voice')||'').trim()} rate={Number(v('tts_rate'))||1}
+                      saved={s.tts_voice||''} savedRate={Number(s.tts_rate)||1}/>
+        </Group>
+          </div>
+        </div>
       </div>
     </>
+  )
+}
+
+function VoicePanel({voice, rate, saved, savedRate}) {
+  const toast = useToast()
+  const [st,setSt] = useState(null)        // {list, missing}
+  const [busy,setBusy] = useState(null)    // {done,total}
+  const plan = async () => {
+    const [{data:sv},{data:w},{data:c}] = await Promise.all([
+      sb.from('services').select('code,spoken_code'),
+      sb.from('windows').select('name,short_name,spoken_name'),
+      sb.from('voice_clips').select('key,spoken,voice'),
+    ])
+    const seen = new Set()
+    const list = [...baseClips(), ...(sv||[]).filter(x=>x.code).map(serviceClip), ...(w||[]).map(windowClip)]
+      .filter(i => !seen.has(i.key) && seen.add(i.key))
+    const have = Object.fromEntries((c||[]).map(r=>[r.key,r]))
+    const missing = list.filter(i => !have[i.key] || have[i.key].voice !== saved || have[i.key].spoken !== i.text)
+    return {list, missing}
+  }
+  useEffect(()=>{ plan().then(setSt) },[saved])
+  const changed = voice !== saved || Math.abs(rate - savedRate) > 0.001
+  const run = async all => {
+    if (!saved) return toast('Type a Google voice name and save first.','err')
+    if (changed) return toast('Save changes first, then make the clips.','err')
+    const p = await plan(), todo = all ? p.list : p.missing
+    if (!todo.length) return toast('Every clip is already made with this voice.','ok')
+    if (!confirm(`Make ${todo.length} clips with ${saved}? Keep this page open until it finishes (a few minutes).`)) return
+    setBusy({done:0,total:todo.length})
+    try {
+      const r = await makeClips(todo, {onProgress:n=>setBusy({done:n,total:todo.length})})
+      if (r.failed.length) toast(`${r.failed.length} clips failed — ${r.failed[0].error}`,'err')
+      else toast('Done. The TVs switch to the new voice within 3 minutes.','ok')
+    } catch(e) { toast(e.message,'err') }
+    setBusy(null); setSt(await plan())
+  }
+  const listen = async () => {
+    if (!voice) return toast('Type a Google voice name first.','err')
+    try { await previewVoice('Number B, I, L. Zero zero two. Please proceed to Billing 2.', voice, rate) }
+    catch(e) { toast(e.message,'err') }
+  }
+  const made = st ? st.list.length - st.missing.length : 0
+  return (
+    <div className="srow" style={{alignItems:'center',gap:12,flexWrap:'wrap'}}>
+      <div style={{minWidth:0,flex:'1 1 260px'}}>
+        <div className="srow-t">Voice clips {st && <span style={{fontWeight:500,color:'var(--muted)'}}>
+          · {made} of {st.list.length} made with this voice</span>}</div>
+        <div className="srow-s">
+          {busy ? `Making clips… ${busy.done} of ${busy.total}. Keep this page open.`
+            : 'New counters and services get their clip automatically when you save them. Use these after changing the voice.'}</div>
+        {busy && <div style={{height:6,background:'var(--line-2)',borderRadius:9,marginTop:7,overflow:'hidden'}}>
+          <div style={{height:'100%',width:`${Math.round(100*busy.done/busy.total)}%`,background:'var(--green)',transition:'width .3s'}}/></div>}
+      </div>
+      <div style={{display:'flex',gap:7,flexShrink:0}}>
+        <button className="btn b-out b-sm" onClick={listen} disabled={!!busy}>▶ Listen</button>
+        <button className="btn b-out b-sm" onClick={()=>run(false)} disabled={!!busy || !st?.missing.length}>
+          Make missing{st?.missing.length ? ` (${st.missing.length})` : ''}</button>
+        <button className="btn b-out b-sm" onClick={()=>run(true)} disabled={!!busy}>Remake all</button>
+      </div>
+    </div>
   )
 }
 
@@ -3755,7 +4402,7 @@ const RANGES = [
   ['month',     'This month'],
 ]
 const rangeDates = key => {
-  const d = new Date(), iso = x => x.toISOString().slice(0,10)
+  const d = new Date(), iso = x => isoPH(x)
   const back = n => { const y = new Date(d); y.setDate(y.getDate()-n); return y }
   if (key==='today')     return [iso(d), iso(d)]
   if (key==='yesterday') return [iso(back(1)), iso(back(1))]
@@ -3772,6 +4419,7 @@ const hourLabel = h => {
 
 function Monitoring() {
   const [range,setRange] = useState('today')
+  const [tab,setTab] = useState('branch')
   const [svcId,setSvcId] = useState('')
   const [svcs,setSvcs]   = useState([])
   const [d,setD]         = useState(null)
@@ -3820,7 +4468,8 @@ function Monitoring() {
       <div className="head">
         <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:16,flexWrap:'wrap'}}>
           <div>
-            <h1 className="h1">Monitoring</h1>
+            <div className="kx-crumb"><span>Monitoring</span><span>›</span><span>Branches</span></div>
+            <h1 className="h1">Taytay, Rizal</h1>
             <p className="sub">{d.from === d.to ? d.from : `${d.from} to ${d.to}`}
               {' · '}compared with {d.prev_from === d.prev_to ? d.prev_from : `${d.prev_from} to ${d.prev_to}`}</p>
           </div>
@@ -3839,7 +4488,16 @@ function Monitoring() {
         </div>
       </div>
 
+      <div style={{padding:'0 30px'}}>
+        <div className="kx-tabs">
+          {[['branch','Branch performance'],['volume','Visitor volumes'],['team','Team performance']].map(([k,l])=>(
+            <button key={k} className={'kx-tab '+(tab===k?'on':'')} onClick={()=>setTab(k)}>{l}</button>))}
+        </div>
+      </div>
       <div className="wrap" style={{opacity:busy?.55:1,transition:'opacity .15s'}}>
+        {tab==='volume' && <VolumeTab d={d} hours={hours}/>}
+        {tab==='team' && <TeamTab d={d}/>}
+        {tab==='branch' && <>
         <div className="kpis">
           <div className="card kpi">
             <div style={{flex:1}}>
@@ -3954,8 +4612,61 @@ function Monitoring() {
             </div>
           </div>
         )}
+        </>}
       </div>
     </>
+  )
+}
+function VolumeTab({d, hours}) {
+  const svc = d.services || []
+  const total = svc.reduce((a,s)=>a+(s.total||0),0)
+  return (
+    <>
+      <div className="card">
+        <div className="card-h"><span className="card-t">Visitors by hour</span>
+          <span style={{fontSize:12,color:'var(--muted)'}}>numbers taken in each hour</span></div>
+        <div style={{padding:'18px 18px 8px'}}><BarChart rows={hours}/></div>
+      </div>
+      <div className="card" style={{marginTop:13,overflow:'hidden'}}>
+        <div className="card-h"><span className="card-t">Visitors by service</span>
+          <span style={{fontSize:12,color:'var(--muted)'}}>{total} counter visits</span></div>
+        {svc.length===0 ? <Empty label="No visitors in this period"/> :
+        <table className="tb"><thead><tr><th>Service</th><th style={{width:'45%'}}>Share</th>
+          <th style={{textAlign:'right'}}>Visits</th><th style={{textAlign:'right'}}>Completed</th></tr></thead>
+          <tbody>{svc.map(s=>(
+            <tr key={s.name}>
+              <td><span style={{display:'inline-flex',alignItems:'center',gap:8}}>
+                <span style={{width:8,height:8,borderRadius:'50%',background:s.color}}/><b>{s.name}</b></span></td>
+              <td><div style={{height:8,background:'var(--line-2)',borderRadius:4,overflow:'hidden'}}>
+                <div style={{height:'100%',width:`${total?Math.round(100*s.total/total):0}%`,background:'var(--indigo)'}}/></div></td>
+              <td style={{textAlign:'right',fontWeight:700}}>{s.total}</td>
+              <td style={{textAlign:'right',color:'var(--muted)'}}>{s.completed}</td>
+            </tr>))}</tbody></table>}
+      </div>
+    </>
+  )
+}
+function TeamTab({d}) {
+  const st = d.staff || []
+  const best = st[0]?.completed || 1
+  return (
+    <div className="card" style={{overflow:'hidden'}}>
+      <div className="card-h"><span className="card-t">Team performance</span>
+        <span style={{fontSize:12,color:'var(--muted)'}}>queues each person completed</span></div>
+      {st.length===0 ? <Empty label="No completed queues in this period"/> :
+      <table className="tb"><thead><tr><th style={{width:40}}>#</th><th>Staff</th><th style={{width:'40%'}}></th>
+        <th style={{textAlign:'right'}}>Completed</th><th style={{textAlign:'right'}}>Avg. serving time</th></tr></thead>
+        <tbody>{st.map((p,i)=>(
+          <tr key={p.name+i}>
+            <td style={{color:'var(--faint)'}}>{i+1}</td>
+            <td><span style={{display:'inline-flex',alignItems:'center',gap:9}}>
+              <span className="pip" style={{width:28,height:28,fontSize:10}}>{initials(p.name)}</span><b>{p.name}</b></span></td>
+            <td><div style={{height:8,background:'var(--line-2)',borderRadius:4,overflow:'hidden'}}>
+              <div style={{height:'100%',width:`${Math.round(100*p.completed/best)}%`,background:'var(--green)'}}/></div></td>
+            <td style={{textAlign:'right',fontWeight:700}}>{p.completed}</td>
+            <td style={{textAlign:'right',color:'var(--muted)'}}>{avgMins(p.serve_secs)}</td>
+          </tr>))}</tbody></table>}
+    </div>
   )
 }
 
@@ -4031,87 +4742,136 @@ const Empty = ({label}) => (
 /* ════════════════════════════════════════════════════════════
    REPORTS
    ════════════════════════════════════════════════════════════ */
+const REPORTS = [
+  {k:'history', t:'Queue History',        d:'Every counter visit: who called it, when, how long they waited and were served.'},
+  {k:'count',   t:'Queue Count Report',   d:'Per day: numbers issued, served, no-shows and cancelled.'},
+  {k:'arrival', t:'Customer Arrival Trend', d:'When patients arrive, by hour and day of the week — for planning staff.'},
+  {k:'wait',    t:'Average Waiting Time', d:'Waiting time per service, per counter or per staff.', by:true},
+  {k:'serve',   t:'Average Serving Time', d:'Serving time per service, per counter or per staff.', by:true},
+]
 function Reports() {
-  const iso = d => d.toISOString().slice(0,10)
-  const [from,setFrom] = useState(iso(new Date(Date.now()-6*864e5)))
-  const [to,setTo]     = useState(iso(new Date()))
-  const [kind,setKind] = useState('summary')
-  const [rows,setRows] = useState(null)
+  const toast = useToast()
+  const back = n => { const d = new Date(); d.setDate(d.getDate()-n); return isoPH(d) }
+  const [kind,setKind] = useState(null)
+  const [from,setFrom] = useState(back(6))
+  const [to,setTo]     = useState(isoPH())
+  const [by,setBy]     = useState('service')
+  const [svc,setSvc]   = useState('')
+  const [svcs,setSvcs] = useState([])
+  const [res,setRes]   = useState(null)
   const [busy,setBusy] = useState(false)
+  const [q,setQ]       = useState('')
 
+  useEffect(()=>{ sb.from('services').select('id,name').order('sort_order').then(({data})=>setSvcs(data||[])) },[])
+  useEffect(()=>{ setRes(null); setQ('') },[kind])
+
+  const meta = REPORTS.find(r=>r.k===kind)
   const run = async () => {
-    setBusy(true); setRows(null)
-    const {data} = await sb.from('tickets')
-      .select('number,status,journey_step,sort_at,called_at,completed_at,patient_name,services(name),windows(name)')
-      .gte('ticket_date',from).lte('ticket_date',to).order('sort_at',{ascending:false}).limit(3000)
-    const t = data||[]
-    if (kind==='log') {
-      setRows(t.map(x=>({
-        Number:x.number, Service:x.services?.name||'—', Counter:x.windows?.name||'—',
-        Status:STATUS[x.status]?.[0]||x.status,
-        Step:x.journey_step, Queued:hhmm(x.sort_at), Called:hhmm(x.called_at), Completed:hhmm(x.completed_at),
-      })))
-    } else {
-      const m = {}
-      t.forEach(x=>{
-        const n = x.services?.name||'—'
-        m[n] = m[n] || {Service:n, Total:0, Completed:0, Skipped:0, _w:[], _s:[]}
-        m[n].Total++
-        if (x.status==='done') m[n].Completed++
-        if (x.status==='skipped') m[n].Skipped++
-        if (x.called_at) m[n]._w.push(new Date(x.called_at)-new Date(x.sort_at))
-        if (x.completed_at&&x.called_at) m[n]._s.push(new Date(x.completed_at)-new Date(x.called_at))
-      })
-      const avg = a => a.length ? Math.round(a.reduce((s,v)=>s+v,0)/a.length/60000)+' min' : '—'
-      setRows(Object.values(m).map(r=>({
-        Service:r.Service, Total:r.Total, Completed:r.Completed, Skipped:r.Skipped,
-        'Avg. wait':avg(r._w), 'Avg. serve':avg(r._s),
-      })).sort((a,b)=>b.Lahat-a.Lahat))
-    }
+    setBusy(true); setRes(null)
+    const {data,error} = await sb.rpc('report',{p_kind:kind, p_from:from, p_to:to, p_by:by, p_service_id:svc||null})
     setBusy(false)
+    if (error) return toast(error.message,'err')
+    setRes(data)
+  }
+  const preset = n => { setFrom(n==='m' ? isoPH().slice(0,8)+'01' : back(n)); setTo(isoPH()) }
+
+  const shown = !res ? [] : res.rows.filter(r=>{
+    const v = q.trim().toLowerCase()
+    return !v || r.some(c=>String(c??'').toLowerCase().includes(v))
+  })
+  const fileBase = () => `TDMH queue ${meta.t.toLowerCase()}${meta.by?' by '+by:''} ${from} to ${to}`
+  const csv = () => {
+    const esc = v => `"${String(v??'').replace(/"/g,'""')}"`
+    const body = [res.cols.map(esc).join(','), ...shown.map(r=>r.map(esc).join(','))].join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['﻿'+body],{type:'text/csv;charset=utf-8'}))
+    a.download = fileBase()+'.csv'; a.click()
+  }
+  const print = () => {
+    const w = window.open('','_blank'); if (!w) return
+    const esc = v => String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
+    w.document.write(`<!doctype html><title>${esc(fileBase())}</title><style>
+      body{font:12px system-ui,sans-serif;margin:24px;color:#15183a}h1{font-size:17px;margin:0 0 3px;color:#3b3fa3}
+      p{margin:0 0 14px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d8d9e6;padding:5px 7px;text-align:left}
+      th{background:#eef0fa}tr:nth-child(even) td{background:#fafafe}</style>
+      <h1>Taytay Doctors Multispecialty Hospital — ${esc(meta.t)}</h1>
+      <p>${esc(from)} to ${esc(to)}${svc?' · '+esc(svcs.find(x=>x.id===svc)?.name):''}${meta.by?' · by '+by:''} · ${shown.length} rows</p>
+      <table><tr>${res.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>
+      ${shown.map(r=>`<tr>${r.map(c=>`<td>${esc(c==null?'—':c)}</td>`).join('')}</tr>`).join('')}</table>`)
+    w.document.close(); w.focus(); w.print()
   }
 
-  const csv = () => {
-    if (!rows?.length) return
-    const h = Object.keys(rows[0])
-    const body = [h.join(','), ...rows.map(r=>h.map(k=>`"${String(r[k]??'').replace(/"/g,'""')}"`).join(','))].join('\n')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([body],{type:'text/csv;charset=utf-8'}))
-    a.download = `tdmh-queue-${kind}-${from}-${to}.csv`; a.click()
-  }
+  if (!kind) return (
+    <>
+      <KxHead title="Reports" sub="General reports to manage the queue. Each counts every department a patient passed through."/>
+      <div className="wrap">
+        <div className="kx-sec" style={{marginTop:0}}>General reports</div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:12}}>
+          {REPORTS.map(r=>(
+            <button key={r.k} className="card" onClick={()=>setKind(r.k)}
+              style={{padding:'16px 17px',textAlign:'left',display:'flex',flexDirection:'column',gap:5,cursor:'pointer'}}>
+              <span style={{fontWeight:700,fontSize:14.5,color:'var(--indigo)'}}>{r.t}</span>
+              <span style={{fontSize:13,color:'var(--muted)',lineHeight:1.45}}>{r.d}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
 
   return (
     <>
-      <div className="head"><h1 className="h1">Reports</h1>
-        <p className="sub">Pick a date range, then export if you need to.</p></div>
+      <div className="head">
+        <div className="kx-crumb"><a onClick={()=>setKind(null)}>Reports</a><span>›</span><span>{meta.t}</span></div>
+        <h1 className="h1">{meta.t}</h1><p className="sub">{meta.d}</p>
+      </div>
       <div className="wrap">
         <div className="card" style={{padding:15,display:'flex',gap:11,flexWrap:'wrap',alignItems:'flex-end'}}>
-          <div><label className="lbl">Report</label>
-            <select className="inp" style={{width:190}} value={kind} onChange={e=>setKind(e.target.value)}>
-              <option value="summary">Summary by service</option>
-              <option value="log">Ticket list</option>
-            </select></div>
           <div><label className="lbl">From</label>
-            <input className="inp" type="date" style={{width:160}} value={from} onChange={e=>setFrom(e.target.value)}/></div>
+            <input className="inp" type="date" style={{width:155}} value={from} max={to} onChange={e=>setFrom(e.target.value)}/></div>
           <div><label className="lbl">To</label>
-            <input className="inp" type="date" style={{width:160}} value={to} onChange={e=>setTo(e.target.value)}/></div>
+            <input className="inp" type="date" style={{width:155}} value={to} min={from} onChange={e=>setTo(e.target.value)}/></div>
+          <div className="pillset" style={{alignSelf:'flex-end',marginBottom:2}}>
+            {[[0,'Today'],[6,'7 days'],[29,'30 days'],['m','This month']].map(([n,l])=>(
+              <button key={l} className="pillb" onClick={()=>preset(n)}>{l}</button>))}
+          </div>
+          <div><label className="lbl">Service</label>
+            <select className="inp" style={{width:200}} value={svc} onChange={e=>setSvc(e.target.value)}>
+              <option value="">All services</option>
+              {svcs.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></div>
+          {meta.by && <div><label className="lbl">Group by</label>
+            <select className="inp" style={{width:140}} value={by} onChange={e=>setBy(e.target.value)}>
+              <option value="service">Service</option><option value="window">Counter</option><option value="staff">Staff</option>
+            </select></div>}
           <button className="btn b-pri" onClick={run} disabled={busy}>
             {busy?<div className="spin"/>:<><Ico n="chart" s={15}/>Generate</>}</button>
-          {rows?.length>0 && <button className="btn b-out" onClick={csv}><Ico n="dl" s={15}/>CSV</button>}
         </div>
 
-        {rows && (
+        {res && (
           <div className="card" style={{marginTop:13,overflow:'hidden'}}>
-            <div className="card-h"><span className="card-t">{rows.length} rows</span></div>
-            <div style={{overflowX:'auto',maxHeight:470,overflowY:'auto'}}>
-              {rows.length===0
-                ? <div className="empty" style={{padding:36}}><div className="empty-t">Nothing found</div>
-                    <div>Try a different date range.</div></div>
+            <div className="card-h" style={{gap:10,flexWrap:'wrap'}}>
+              <span className="card-t">{shown.length}{shown.length!==res.rows.length?` of ${res.rows.length}`:''} rows</span>
+              <div style={{display:'flex',gap:7,alignItems:'center'}}>
+                {res.rows.length>15 && <input className="inp" style={{width:190,padding:'5px 10px',fontSize:13}}
+                  value={q} onChange={e=>setQ(e.target.value)} placeholder="Filter rows…"/>}
+                {res.rows.length>0 && <>
+                  <button className="btn b-out b-sm" onClick={csv}><Ico n="dl" s={14}/>Excel (CSV)</button>
+                  <button className="btn b-out b-sm" onClick={print}>Print / PDF</button></>}
+              </div>
+            </div>
+            <div style={{overflow:'auto',maxHeight:'62vh'}}>
+              {res.rows.length===0
+                ? <div className="empty" style={{padding:36}}><div className="empty-t">Nothing in this range</div>
+                    <div>Try a wider date range or another service.</div></div>
                 : <table className="tb">
-                    <thead><tr>{Object.keys(rows[0]).map(h=><th key={h}>{h}</th>)}</tr></thead>
-                    <tbody>{rows.map((r,i)=>(
-                      <tr key={i}>{Object.entries(r).map(([k,val])=>
-                        <td key={k} className={k==='Number'?'num':''}>{String(val??'—')}</td>)}</tr>
+                    <thead><tr>{res.cols.map((h,i)=><th key={i} style={{position:'sticky',top:0,
+                      textAlign:i&&typeof res.rows[0][i]==='number'?'right':'left'}}>{h}</th>)}</tr></thead>
+                    <tbody>{shown.map((r,i)=>(
+                      <tr key={i}>{r.map((c,j)=>
+                        <td key={j} className={kind==='history'&&j===1?'num':''}
+                            style={typeof c==='number'?{textAlign:'right',fontVariantNumeric:'tabular-nums'}:null}>
+                          {c==null||c===''?'—':String(c)}</td>)}</tr>
                     ))}</tbody>
                   </table>}
             </div>
@@ -4123,90 +4883,338 @@ function Reports() {
 }
 
 /* ════════════════════════════════════════════════════════════
-   APP SHELL
+   FRAME — laid out like the Kyoo business portal, dressed in the Core look
    ════════════════════════════════════════════════════════════ */
+const go = p => { location.hash = '#/' + p }
+function KxHead({crumbs, title, sub, right}) {
+  return (
+    <div className="head">
+      {crumbs && <div className="kx-crumb">
+        {crumbs.map(([label,to],i)=>(
+          <React.Fragment key={i}>
+            {i>0 && <span>›</span>}
+            {to ? <a onClick={()=>go(to)}>{label}</a> : <span>{label}</span>}
+          </React.Fragment>))}
+      </div>}
+      <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:16,flexWrap:'wrap'}}>
+        <div><h1 className="h1">{title}</h1>{sub && <p className="sub">{sub}</p>}</div>
+        {right}
+      </div>
+    </div>
+  )
+}
+
+const ACCENTS = [['indigo','#2B22AE','Indigo (TDMH)'],['green','#12773A','Green (TDMH)'],['teal','#0F6E6E','Teal'],['ink','#14163A','Ink']]
+function UserMenu({me, onPw, onOut}) {
+  const [open,setOpen] = useState(false)
+  const T = window.TDMHTheme
+  const [th,setTh] = useState(()=>T ? T.get() : {mode:'light',accent:'indigo'})
+  const ref = useRef(null)
+  useEffect(()=>{
+    if (!open) return
+    const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', off); return ()=>document.removeEventListener('mousedown', off)
+  },[open])
+  const set = (part, e) => { if (!T) return; T.set(part, e); setTimeout(()=>setTh(T.get()), 30) }
+  return (
+    <div ref={ref} style={{position:'relative'}}>
+      <button className="kx-av" onClick={()=>setOpen(o=>!o)} title={me.full_name}>{initials(me.full_name)}</button>
+      {open && (
+        <div className="kx-menu">
+          <div className="kx-menu-h">
+            <div style={{fontWeight:700}}>{me.full_name}</div>
+            <div style={{fontSize:12.5,color:'var(--faint)'}}>{me.email} · <span style={{textTransform:'capitalize'}}>{me.role}</span></div>
+          </div>
+          {T && <>
+            <div className="kx-menu-l">Display</div>
+            <div className="kx-seg">
+              {['light','dark','auto'].map(m=>(
+                <button key={m} className={th.mode===m?'on':''} onClick={e=>set({mode:m},e)}>{m.toUpperCase()}</button>))}
+            </div>
+            <div className="kx-sw">
+              {ACCENTS.map(([k,c,l])=>(
+                <button key={k} title={l} className={th.accent===k?'on':''} style={{background:c}}
+                        onClick={e=>set({accent:k},e)}/>))}
+            </div>
+          </>}
+          <div style={{borderTop:'1px solid var(--line)'}}>
+            <button className="kx-mi" onClick={()=>{ setOpen(false); onPw() }}><Ico n="key" s={15}/>Change password</button>
+            <button className="kx-mi" onClick={onOut} style={{color:'var(--red)'}}><Ico n="out" s={15}/>Sign out</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Shell() {
   const auth = useAuth()
-  const [page,setPage] = useState('counter')
-  const [open,setOpen] = useState(true)
+  const [route,setRoute] = useState(()=>location.hash.replace(/^#\/?/,''))
+  const [pw,setPw] = useState(false)
+  const [mini,setMini] = useState(()=>{ try { return localStorage.getItem('q_mini')==='1' } catch { return false } })
+  useEffect(()=>{
+    const on = () => setRoute(location.hash.replace(/^#\/?/,''))
+    window.addEventListener('hashchange', on); return ()=>window.removeEventListener('hashchange', on)
+  },[])
 
   if (auth.loading) return <div className="mid"><div className="spin d" style={{width:30,height:30,borderWidth:3}}/></div>
   if (!auth.user)   return <SignIn onSignIn={auth.signIn}/>
   if (!auth.me)     return <div className="mid"><div className="spin d" style={{width:30,height:30,borderWidth:3}}/></div>
 
   const me = auth.me
-  const nav = (id,label,icon) => (
-    <button className={'nav '+(page===id?'on':'')} onClick={()=>setPage(id)}>
-      <Ico n={icon}/><span>{label}</span></button>
+  if (me.must_change_password)
+    return <ChangePassword forced me={me} onDone={auth.reload} onSignOut={auth.signOut}/>
+  if (!me.is_active) return (
+    <div className="mid" style={{flexDirection:'column',gap:12,textAlign:'center',padding:20}}>
+      <div className="h1" style={{fontSize:18}}>This account is turned off</div>
+      <p className="sub">Ask an admin of the queuing system to turn it back on.</p>
+      <button className="btn b-out" onClick={auth.signOut}>Sign out</button>
+    </div>
   )
 
-  const body = {
-    counter:  <Counter me={me}/>,
-    board:    <Board me={me}/>,
-    services: <Services/>,
-    windows:  <Windows/>,
-    categories: <Categories/>,
-    procedures: <Procedures/>,
-    displays: <Displays/>,
-    team:     <Team me={me}/>,
-    settings: <Settings/>,
-    monitor:  <Monitoring/>,
-    reports:  <Reports/>,
-  }[page] || <Counter me={me}/>
+  const M = auth.isManager
+  const PAGES = M ? {
+    dashboard:  <Board me={me}/>,               workspace:  <Counter me={me}/>,
+    monitoring: <Monitoring/>,                  reports:    <Reports/>,
+    branches:   <Branches/>,                    branch:     <BranchDetail/>,
+    teams:      <Team me={me}/>,                apps:       <Apps/>,
+    procedures: <Procedures/>,                  categories: <Categories/>,
+    services:   <Services/>,                    windows:    <Windows/>,
+    displays:   <Displays/>,                    settings:   <Settings/>,
+  } : { workspace: <Counter me={me}/> }
+  const page = PAGES[route] ? route : (M ? 'dashboard' : 'workspace')
+  // which sidebar item lights up for pages reached from inside another
+  const owner = {branch:'branches', services:'branches', windows:'branches', displays:'branches',
+                 procedures:'apps', categories:'apps'}[page] || page
+  const item = (id,label,icon) => (
+    <button key={id} className={'kx-item '+(owner===id?'on':'')} onClick={()=>go(id)} title={label}>
+      <Ico n={icon}/><span>{label}</span></button>
+  )
+  const toggle = () => setMini(m=>{ try { localStorage.setItem('q_mini', m?'0':'1') } catch {} ; return !m })
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()
 
   return (
     <div className="app">
-      <div className="rail">
-        <div className="rail-top">
-          <div className="mark">T</div>
-          <div style={{minWidth:0}}>
-            <div className="rail-name">TDMH Queuing</div>
-            <div className="rail-sub">Taytay, Rizal</div>
+      <aside className={'kx-side '+(mini?'mini':'')}>
+        <div className="kx-logo"><img src={LOGO} alt="Taytay Doctors Multispecialty Hospital"/><div className="kx-mark">T</div></div>
+        <nav className="kx-nav">
+          {M && item('dashboard','Dashboard','home')}
+          {item('workspace','Queue Workspace','desk')}
+          {M && item('monitoring','Monitoring','chart')}
+          {M && item('reports','Reports','board')}
+        </nav>
+        {M && <nav className="kx-nav bottom">
+          {item('branches','Branches','pin')}
+          {item('teams','Teams','users')}
+          {item('apps','Apps','grid')}
+          <button className="kx-item" onClick={()=>window.open('/helpdesk','_blank')} title="Support (IT Helpdesk)">
+            <Ico n="help"/><span>Support</span></button>
+          {item('settings','Settings','cog')}
+        </nav>}
+      </aside>
+      <div className="kx-main">
+        <header className="kx-top">
+          <button className="kx-ico" onClick={toggle} title="Show or hide the menu"><Ico n="menu" s={18}/></button>
+          <div className="kx-branch">
+            <div className="kx-branch-av"><img src={LOGO} alt=""/></div>
+            <div style={{minWidth:0}}>
+              <div className="kx-branch-n">Taytay Doctors Multispecialty Hospital</div>
+              <div className="kx-branch-s">Taytay, Rizal</div>
+            </div>
+          </div>
+          <div className="kx-tools">
+            <button className="kx-ico" onClick={full} title="Full screen"><Ico n="expand" s={17}/></button>
+            <UserMenu me={me} onPw={()=>setPw(true)} onOut={auth.signOut}/>
+          </div>
+        </header>
+        <main className="kx-body" key={page}>{PAGES[page]}</main>
+      </div>
+      {pw && <ChangePassword me={me} onCancel={()=>setPw(false)}
+                onDone={()=>{ setPw(false); auth.reload() }}/>}
+    </div>
+  )
+}
+
+/* ─── Branches (one branch, shown the way Kyoo lists it) ─── */
+function useBranchCounts() {
+  const [c,setC] = useState(null)
+  useEffect(()=>{ (async ()=>{
+    const [{data:p},{data:s},{data:w},{data:d},{data:cfg}] = await Promise.all([
+      sb.from('profiles').select('role,is_active'), sb.from('services').select('is_active'),
+      sb.from('windows').select('is_active'), sb.from('displays').select('id'),
+      sb.from('settings').select('*').eq('id',1).maybeSingle(),
+    ])
+    const act = x => (x||[]).filter(r=>r.is_active).length
+    setC({
+      staff:(p||[]).filter(r=>r.is_active && r.role==='staff').length,
+      mgr:(p||[]).filter(r=>r.is_active && r.role!=='staff').length,
+      team:act(p), svcOn:act(s), svcOff:(s||[]).length-act(s), winOn:act(w), winOff:(w||[]).length-act(w),
+      tvs:(d||[]).length, cfg:cfg||{},
+    })
+  })() },[])
+  return [c,setC]
+}
+function Branches() {
+  const [c] = useBranchCounts()
+  return (
+    <>
+      <KxHead title="Branches" sub="Manage your branch"/>
+      <div className="wrap" style={{display:'grid',gridTemplateColumns:'minmax(260px,330px) 1fr',gap:16,alignItems:'start'}}>
+        <div className="card" style={{padding:'22px 20px',textAlign:'center'}}>
+          <img src={LOGO} alt="" style={{width:'100%',maxWidth:220,margin:'0 auto 12px',display:'block',
+            background:'#fff',padding:8,borderRadius:3}}/>
+          <div className="kx-title" style={{fontSize:17}}>{c?.cfg.hospital_name || 'Taytay Doctors Multispecialty Hospital'}</div>
+          <div style={{marginTop:14,textAlign:'left'}}>
+            <div className="kx-kv"><span style={{color:'var(--muted)'}}>Nature of business</span><span>Health and Wellness</span></div>
+            <div className="kx-kv"><span style={{color:'var(--muted)'}}>Country</span><span>Philippines</span></div>
           </div>
         </div>
-        <nav className="rail-nav">
-          {nav('counter','Counter','desk')}
-          {auth.isManager && nav('board','Live board','board')}
-          {auth.isManager && nav('monitor','Monitoring','chart')}
-          {auth.isManager && nav('reports','Reports','board')}
-
-          {auth.isManager && <>
-            <button className="nav" onClick={()=>setOpen(o=>!o)}
-              style={{justifyContent:'space-between',color:'var(--faint)',fontSize:11,fontWeight:700,
-                      padding:'13px 11px 5px'}}>
-              <span>SETUP</span><Ico n={open?'down':'right'} s={12}/>
-            </button>
-            {open && <>
-              {nav('services','Services','board')}
-              {nav('windows','Counters','desk')}
-              {nav('categories','Categories','grid')}
-              {nav('procedures','Procedures','route')}
-              {nav('displays','TV displays','tv')}
-              {nav('team','Team','users')}
-              {nav('settings','Settings','cog')}
-            </>}
-          </>}
-
-          <div className="nav-head">OPEN</div>
-          <button className="nav" onClick={()=>window.open('?tv=main','_blank')}>
-            <Ico n="tv"/><span>TV display</span></button>
-          <button className="nav" onClick={()=>window.open('?kiosk=1','_blank')}>
-            <Ico n="kiosk"/><span>Kiosk</span></button>
-        </nav>
-        <div className="rail-foot">
-          <div className="who">
-            <div className="pip">{initials(me.full_name)}</div>
-            <div style={{flex:1,minWidth:0}}>
-              <div className="who-n">{me.full_name}</div>
-              <div className="who-r">{me.role}</div>
+        <button className="kx-tile" onClick={()=>go('branch')}
+          style={{display:'flex',alignItems:'center',gap:18,flexWrap:'wrap',padding:'18px 20px'}}>
+          <div style={{flex:'1 1 240px',minWidth:0}}>
+            <div className="kx-title" style={{fontSize:18}}>Taytay, Rizal</div>
+            <div style={{fontSize:13,color:'var(--muted)',marginTop:3,display:'flex',alignItems:'center',gap:6}}>
+              <Ico n="pin" s={13}/>{c?.cfg.address || '—'}</div>
+          </div>
+          {[['TEAM',c?.team,'users'],['SERVICES',c?.svcOn,'board'],['WINDOWS',c?.winOn,'desk']].map(([k,v,ic])=>(
+            <div key={k} style={{display:'flex',alignItems:'center',gap:10,paddingLeft:16,borderLeft:'1px solid var(--line)'}}>
+              <span className="kpi-ic" style={{width:36,height:36,background:'var(--indigo-wash)',color:'var(--indigo)'}}><Ico n={ic} s={16}/></span>
+              <div><div className="kx-tile-k">{k}</div><div className="num" style={{fontSize:20}}>{v ?? '…'}</div></div>
+            </div>))}
+        </button>
+      </div>
+    </>
+  )
+}
+function BranchDetail() {
+  const toast = useToast()
+  const [c,setC] = useBranchCounts()
+  const [ed,setEd] = useState(null)        // 'details' | 'address' | 'hours'
+  const [f,setF] = useState({})
+  if (!c) return <div className="mid"><div className="spin d"/></div>
+  const cfg = c.cfg
+  const edit = k => { setF({address:cfg.address||'', branch_email:cfg.branch_email||'', branch_phone:cfg.branch_phone||'',
+                            open_time:(cfg.open_time||'08:00').slice(0,5), close_time:(cfg.close_time||'23:59').slice(0,5)}); setEd(k) }
+  const save = async keys => {
+    const row = {}; keys.forEach(k=>{ row[k] = (f[k]||'').trim() || null })
+    const {error} = await sb.from('settings').update(row).eq('id',1)
+    if (error) return toast(error.message,'err')
+    setC(x=>({...x, cfg:{...x.cfg, ...row}})); setEd(null); toast('Saved','ok')
+  }
+  const t12 = t => { if (!t) return '—'; const [h,m] = t.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}` }
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+  const today = new Date().toLocaleDateString('en-US',{weekday:'long',timeZone:'Asia/Manila'})
+  const Edit = ({k}) => <button className="btn b-ghost b-sm" style={{color:'var(--indigo)',fontWeight:700,fontSize:12}}
+                          onClick={()=>edit(k)}>EDIT</button>
+  const Save = ({keys}) => <div style={{display:'flex',gap:6,marginTop:10}}>
+      <button className="btn b-pri b-sm" onClick={()=>save(keys)}>Save</button>
+      <button className="btn b-out b-sm" onClick={()=>setEd(null)}>Cancel</button></div>
+  const tile = (to,k,sub,rows,ic) => (
+    <button className="kx-tile" onClick={()=>go(to)}>
+      <div style={{display:'flex',alignItems:'center',gap:12}}>
+        <span className="kpi-ic" style={{width:38,height:38,background:'var(--indigo-wash)',color:'var(--indigo)'}}><Ico n={ic} s={17}/></span>
+        <div style={{flex:1}}><div className="kx-tile-k">{k}</div><div style={{fontSize:12.5,color:'var(--muted)'}}>{sub}</div></div>
+        <Ico n="right" s={15}/>
+      </div>
+      <div style={{marginTop:12,borderTop:'1px solid var(--line)',paddingTop:8}}>
+        {rows.map(([l,v])=><div key={l} className="kx-kv"><span style={{color:'var(--muted)'}}>{l}</span><b>{v}</b></div>)}
+      </div>
+    </button>
+  )
+  return (
+    <>
+      <KxHead crumbs={[['Branches','branches'],['Taytay, Rizal']]} title="Taytay, Rizal"
+        sub={cfg.hospital_name || 'Taytay Doctors Multispecialty Hospital'}
+        right={<button className="btn b-out" onClick={()=>go('settings')}><Ico n="cog" s={15}/>Branch Settings</button>}/>
+      <div className="wrap">
+        <div className="kx-grid3">
+          {tile('teams','Team','Manage your branch employees’ accounts',[['Staff',c.staff],['Managers',c.mgr]],'users')}
+          {tile('services','Services','Manage the services your branch offers',[['Active services',c.svcOn],['Disabled services',c.svcOff]],'board')}
+          {tile('windows','Windows','Set up windows for your services',[['Active windows',c.winOn],['Disabled windows',c.winOff]],'desk')}
+        </div>
+        <div className="kx-grid3" style={{marginTop:14,alignItems:'start'}}>
+          <div style={{display:'flex',flexDirection:'column',gap:14}}>
+            <div className="kx-tile">
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <span className="kx-tile-k">Branch details</span>{ed!=='details' && <Edit k="details"/>}</div>
+              {ed==='details' ? <div style={{display:'flex',flexDirection:'column',gap:8,marginTop:8}}>
+                  <input className="inp" placeholder="Branch email" value={f.branch_email} onChange={e=>setF(x=>({...x,branch_email:e.target.value}))}/>
+                  <input className="inp" placeholder="Contact number" value={f.branch_phone} onChange={e=>setF(x=>({...x,branch_phone:e.target.value}))}/>
+                  <Save keys={['branch_email','branch_phone']}/></div>
+                : <div style={{marginTop:8}}>
+                  <div className="kx-kv"><span style={{color:'var(--muted)'}}>Branch email</span><span>{cfg.branch_email || '—'}</span></div>
+                  <div className="kx-kv"><span style={{color:'var(--muted)'}}>Contact number</span><span>{cfg.branch_phone || '—'}</span></div></div>}
             </div>
-            <button className="btn b-ghost b-ico" onClick={auth.signOut} title="Sign out">
-              <Ico n="out" s={15}/></button>
+            <div className="kx-tile">
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <span className="kx-tile-k">Location / address</span>{ed!=='address' && <Edit k="address"/>}</div>
+              {ed==='address' ? <div style={{marginTop:8}}>
+                  <input className="inp" value={f.address} onChange={e=>setF(x=>({...x,address:e.target.value}))}/>
+                  <Save keys={['address']}/></div>
+                : <div style={{marginTop:8,fontSize:13.5,display:'flex',gap:7}}><Ico n="pin" s={14}/>{cfg.address || '—'}</div>}
+            </div>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',gap:14}}>
+            <div className="kx-tile">
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <span className="kx-tile-k">Operation hours</span>{ed!=='hours' && <Edit k="hours"/>}</div>
+              {ed==='hours' ? <div style={{marginTop:8}}>
+                  <div style={{display:'flex',gap:8}}>
+                    <input className="inp" type="time" value={f.open_time} onChange={e=>setF(x=>({...x,open_time:e.target.value}))}/>
+                    <input className="inp" type="time" value={f.close_time} onChange={e=>setF(x=>({...x,close_time:e.target.value}))}/>
+                  </div><Save keys={['open_time','close_time']}/></div>
+                : <div style={{marginTop:8}}>
+                  <div style={{fontWeight:700,fontSize:15,color:'var(--green)'}}>Open today</div>
+                  {days.map(d=><div key={d} className="kx-kv" style={{fontWeight:d===today?700:400}}>
+                    <span>{d}</span><span>{t12(cfg.open_time)} – {t12(cfg.close_time)}</span></div>)}
+                </div>}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
+              <button className="kx-tile" onClick={()=>go('displays')}>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}><Ico n="tv" s={16}/><span className="kx-tile-k">Setup TV display</span></div>
+                <div style={{fontSize:12,color:'var(--muted)',margin:'5px 0 8px'}}>Tell patients when it is their turn</div>
+                <div className="kx-kv"><span>Active TV displays</span><b>{c.tvs}</b></div>
+              </button>
+              <button className="kx-tile" onClick={()=>window.open('?kiosk=1','_blank')}>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}><Ico n="kiosk" s={16}/><span className="kx-tile-k">Kiosk</span></div>
+                <div style={{fontSize:12,color:'var(--muted)',margin:'5px 0 8px'}}>Self-service numbers for patients</div>
+                <div className="kx-kv"><span>Open the kiosk</span><Ico n="right" s={14}/></div>
+              </button>
+            </div>
+          </div>
+          <div className="kx-tile">
+            <span className="kx-tile-k">Links for the devices</span>
+            <div style={{fontSize:12.5,color:'var(--muted)',margin:'5px 0 10px'}}>Open these on each TV and kiosk (Fully Kiosk Browser).</div>
+            {[['Kiosk','?kiosk=1'],['TV — main lobby','?tv=main'],['TV — dark (Xiaomi)','?tv=main&theme=dark']].map(([l,u])=>(
+              <div key={u} className="kx-kv" style={{alignItems:'center'}}>
+                <span>{l}<div style={{fontSize:11.5,color:'var(--faint)'}}>{location.origin}{location.pathname}{u}</div></span>
+                <button className="btn b-out b-sm" onClick={()=>window.open(u,'_blank')}>Open</button>
+              </div>))}
           </div>
         </div>
       </div>
-      <div className="main">{body}</div>
+    </>
+  )
+}
+
+function Apps() {
+  const card = (to,t,d,ic) => (
+    <div className="kx-tile" style={{display:'flex',flexDirection:'column',gap:8}}>
+      <div style={{height:110,background:'var(--paper)',border:'1px solid var(--line)',borderRadius:3,display:'grid',placeItems:'center',color:'var(--indigo)'}}>
+        <Ico n={ic} s={34}/></div>
+      <div className="kx-title" style={{fontSize:16,marginTop:4}}>{t}</div>
+      <div style={{fontSize:13,color:'var(--muted)'}}>{d}</div>
+      <a style={{color:'var(--indigo)',fontWeight:700,fontSize:13,cursor:'pointer',marginTop:2}} onClick={()=>go(to)}>Go to {t} ›</a>
     </div>
+  )
+  return (
+    <>
+      <KxHead title="Apps" sub="Tools that make the queue run smoother."/>
+      <div className="wrap" style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(280px,340px))',gap:14}}>
+        {card('procedures','Service Procedures','The step-by-step routes patients follow between departments.','route')}
+        {card('categories','Service Categories','How services are grouped on the kiosk.','grid')}
+      </div>
+    </>
   )
 }
 
@@ -4216,6 +5224,7 @@ function Root() {
   const tv = p.get('tv')
   if (tv !== null) return <TV slug={tv || 'main'}/>
   if (p.get('kiosk') === '1') return <Kiosk/>
+  document.body.classList.add('core')
   return <Shell/>
 }
 
