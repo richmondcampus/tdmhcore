@@ -858,7 +858,7 @@ const isoPH = (d = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asi
 const VDIG = ['zero','one','two','three','four','five','six','seven','eight','nine']
 const vslug = t => String(t||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')
 const spellCode = c => String(c||'').toUpperCase().split('')
-  .map(ch => /[0-9]/.test(ch) ? VDIG[ch] : ch).join(', ')
+  .map(ch => /[0-9]/.test(ch) ? VDIG[ch] : ch).join('-')
 const serviceClip = sv => ({ key:'n_'+String(sv.code||'').toUpperCase(),
   text:`Number ${(sv.spoken_code||'').trim() || spellCode(sv.code)}.` })
 const windowClip = w => ({ key:'p_'+vslug(w.short_name||w.name),
@@ -868,10 +868,10 @@ const baseClips = () => {
   VDIG.forEach((w,i)=>out.push({key:'d_'+i,text:w}))
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(L=>out.push({key:'l_'+L,text:L+'.'}))
   for (let n=0;n<1000;n++) { const t = String(n).padStart(3,'0')
-    out.push({key:'q_'+t, text:t.split('').map(d=>VDIG[d]).join(' ')}) }
+    out.push({key:'q_'+t, text:t.split('').map(d=>VDIG[d]).join('-')}) }
   return out
 }
-const VOICE_URL = k => `${SUPABASE_URL}/storage/v1/object/public/voice/${k}.mp3`
+const VOICE_URL = (k, fmt) => `${SUPABASE_URL}/storage/v1/object/public/voice/${k}.${fmt||'mp3'}`
 const fnErr = async error => {
   try { const j = await error.context.json(); if (j?.error) return j.error } catch {}
   return error.message
@@ -1034,11 +1034,11 @@ function useSpeech() {
     // newer Google clips listed in the database; the ?v= makes a re-made clip load fresh
     const cloud = async () => {
       // all of them: there are more than 1,000 clips, and one request stops at 1,000
-      const data = await allRows(()=>sb.from('voice_clips').select('key,version').order('key'))
+      const data = await allRows(()=>sb.from('voice_clips').select('key,version,format').order('key'))
       if (dead || !data) return []
       const changed = []
       for (const r of data) {
-        const u = `${VOICE_URL(r.key)}?v=${r.version}`
+        const u = `${VOICE_URL(r.key, r.format)}?v=${r.version}`
         if (urls.current[r.key] !== u) {
           urls.current[r.key] = u; changed.push(r.key)
           if (clips.current) delete clips.current[r.key]
@@ -2941,7 +2941,7 @@ function Services() {
                     onClick={async()=>{
                       const {data:c} = await sb.from('settings').select('tts_voice,tts_rate').eq('id',1).maybeSingle()
                       if (!c?.tts_voice) return toast('Choose a Google voice in Settings first.','err')
-                      try { await previewVoice(serviceClip({code:v('code'), spoken_code:v('spoken_code')}).text+' Zero zero one.', c.tts_voice, c.tts_rate) }
+                      try { await previewVoice(serviceClip({code:v('code'), spoken_code:v('spoken_code')}).text+' Zero-zero-one.', c.tts_voice, c.tts_rate) }
                       catch(e) { toast(e.message,'err') }
                     }}>▶ Listen</button>
                 </div>
@@ -4350,13 +4350,15 @@ function VoicePanel({voice, rate, saved, savedRate}) {
     const [{data:sv},{data:w},c] = await Promise.all([
       sb.from('services').select('code,spoken_code'),
       sb.from('windows').select('name,short_name,spoken_name'),
-      allRows(()=>sb.from('voice_clips').select('key,spoken,voice').order('key')),
+      allRows(()=>sb.from('voice_clips').select('key,spoken,voice,format').order('key')),
     ])
     const seen = new Set()
     const list = [...baseClips(), ...(sv||[]).filter(x=>x.code).map(serviceClip), ...(w||[]).map(windowClip)]
       .filter(i => !seen.has(i.key) && seen.add(i.key))
     const have = Object.fromEntries((c||[]).map(r=>[r.key,r]))
-    const missing = list.filter(i => !have[i.key] || have[i.key].voice !== saved || have[i.key].spoken !== i.text)
+    // older clips (MP3, untrimmed) count as missing so they are made again the smoother way
+    const missing = list.filter(i => !have[i.key] || have[i.key].voice !== saved || have[i.key].spoken !== i.text
+                                     || have[i.key].format !== 'wav')
     return {list, missing}
   }
   useEffect(()=>{ plan().then(setSt) },[saved])
@@ -4377,7 +4379,7 @@ function VoicePanel({voice, rate, saved, savedRate}) {
   }
   const listen = async () => {
     if (!voice) return toast('Type a Google voice name first.','err')
-    try { await previewVoice('Number B, I, L. Zero zero two. Please proceed to Billing 2.', voice, rate) }
+    try { await previewVoice('Number B-I-L. Zero-zero-two. Please proceed to Billing 2.', voice, rate) }
     catch(e) { toast(e.message,'err') }
   }
   const made = st ? st.list.length - st.missing.length : 0
