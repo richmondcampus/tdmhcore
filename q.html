@@ -876,6 +876,16 @@ const fnErr = async error => {
   try { const j = await error.context.json(); if (j?.error) return j.error } catch {}
   return error.message
 }
+/* Supabase hands back at most 1,000 rows per request; read a table in pages of 1,000 */
+async function allRows(build) {
+  const out = []
+  for (let i = 0; ; i += 1000) {
+    const {data,error} = await build().range(i, i + 999)
+    if (error) throw error
+    out.push(...(data||[]))
+    if (!data || data.length < 1000) return out
+  }
+}
 async function makeClips(items, {voice, rate, onProgress}={}) {
   const done = [], failed = []
   for (let i=0;i<items.length;i+=25) {
@@ -1023,7 +1033,8 @@ function useSpeech() {
     let dead = false, timer = null
     // newer Google clips listed in the database; the ?v= makes a re-made clip load fresh
     const cloud = async () => {
-      const {data} = await sb.from('voice_clips').select('key,version')
+      // all of them: there are more than 1,000 clips, and one request stops at 1,000
+      const data = await allRows(()=>sb.from('voice_clips').select('key,version').order('key'))
       if (dead || !data) return []
       const changed = []
       for (const r of data) {
@@ -4336,10 +4347,10 @@ function VoicePanel({voice, rate, saved, savedRate}) {
   const [st,setSt] = useState(null)        // {list, missing}
   const [busy,setBusy] = useState(null)    // {done,total}
   const plan = async () => {
-    const [{data:sv},{data:w},{data:c}] = await Promise.all([
+    const [{data:sv},{data:w},c] = await Promise.all([
       sb.from('services').select('code,spoken_code'),
       sb.from('windows').select('name,short_name,spoken_name'),
-      sb.from('voice_clips').select('key,spoken,voice'),
+      allRows(()=>sb.from('voice_clips').select('key,spoken,voice').order('key')),
     ])
     const seen = new Set()
     const list = [...baseClips(), ...(sv||[]).filter(x=>x.code).map(serviceClip), ...(w||[]).map(windowClip)]
