@@ -1034,7 +1034,8 @@ function useSpeech() {
     // newer Google clips listed in the database; the ?v= makes a re-made clip load fresh
     const cloud = async () => {
       // all of them: there are more than 1,000 clips, and one request stops at 1,000
-      const data = await allRows(()=>sb.from('voice_clips').select('key,version,format').order('key'))
+      const data = await allRows(()=>sb.from('voice_clips').select('key,version,format')
+        .not('key','like','t\\_%').order('key'))       // ticket-number clips are looked up when called
       if (dead || !data) return []
       const changed = []
       for (const r of data) {
@@ -1051,7 +1052,7 @@ function useSpeech() {
     const preload = async ks => {
       for (const k of ks) {
         if (dead) return
-        if (!k.startsWith('q_')) await fetchClip(k)
+        if (!k.startsWith('q_') && !k.startsWith('t_')) await fetchClip(k)
       }
     }
     ;(async ()=>{
@@ -1100,7 +1101,7 @@ function useSpeech() {
     }
     // a whole three-digit number is one recording, so the digits do not
     // have to be stitched one at a time
-    if (/^[0-9]{3}$/.test(tail) && store['q_'+tail]) seq.push('q_'+tail)
+    if (/^[0-9]{3}$/.test(tail) && (store['q_'+tail] || keys.current?.has('q_'+tail))) seq.push('q_'+tail)
     else for (const ch of tail) {
       if (/[0-9]/.test(ch)) seq.push('d_'+ch)
       else if (/[A-Z]/.test(ch)) seq.push('l_'+ch)
@@ -1115,11 +1116,36 @@ function useSpeech() {
     return seq
   }
 
+  /* The whole number as one recording ("Number L-A-B-zero-one-zero."), made by the server when
+     the ticket was printed. Looked up when it is called; if it is not there yet the TV asks for
+     it and waits a moment, then falls back to joining the shorter clips. */
+  const numberClip = async number => {
+    const key = 't_' + String(number).toUpperCase().replace(/[^A-Z0-9]/g,'')
+    const use = (fmt, v) => { const u = `${VOICE_URL(key, fmt)}?v=${v}`
+      if (urls.current[key] !== u) { urls.current[key] = u; delete clips.current[key] } }
+    try {
+      const {data} = await sb.from('voice_clips').select('version,format').eq('key', key).maybeSingle()
+      if (data) use(data.format, data.version)
+      else {
+        const made = sb.functions.invoke('q-voice-num', {body:{number}})
+          .then(({data:j}) => { if (j?.key) use(j.format, j.version) }).catch(()=>{})
+        await Promise.race([made, new Promise(r => setTimeout(r, 3500))])
+      }
+    } catch {}
+    return urls.current[key] ? await fetchClip(key) && key : null
+  }
+
   const playPack = async (number, where) => {
     const store = clips.current, c = ctx()
     if (!store || !c) return false
-    const seq = buildSeq(number, where)
+    let seq = buildSeq(number, where)
     if (!seq) return false
+    const whole = await numberClip(number)
+    if (whole) {
+      // keep the counter part of the call; replace everything before it with the one recording
+      const at = seq.findIndex(k => k.startsWith('p_') || k === 'x_proceed')
+      seq = [whole, ...(at < 0 ? [] : seq.slice(at))]
+    }
     // the number clip is usually the only one not in memory yet
     const bufs = []
     for (const k of seq) {
@@ -1128,11 +1154,12 @@ function useSpeech() {
       bufs.push(b)
     }
     let t = c.currentTime + 0.06
-    for (const b of bufs) {
+    bufs.forEach((b, i) => {
       const src = c.createBufferSource()
       src.buffer = b; src.connect(c.destination); src.start(t)
-      t += b.duration + 0.02     // phrases carry their own pacing
-    }
+      // a short breath after the whole number, before "please proceed to …"
+      t += b.duration + (i === 0 && seq[0].startsWith('t_') ? 0.18 : 0.02)
+    })
     return true
   }
 
