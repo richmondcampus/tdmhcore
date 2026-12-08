@@ -1060,6 +1060,70 @@ const PAGE_TITLES = {
   analytics:'Analytics', sla_report:'SLA Report', reports:'Reports', knowledge_base:'Knowledge Base', how_to:'How-To Guide'
 }
 
+// ═══ WHO CAN WORK A TICKET + TAGGING ("kasama") ═══
+// A technician can only work tickets assigned to them or where they are TAGGED by the assignee / an admin.
+// Admin and supervisor can work any ticket. Unassigned tickets can be claimed by any IT staff.
+// The database enforces the same rule (trg_guard_ticket_owner), so this is not only a UI restriction.
+S.myTagged = new Set()
+async function loadMyTagged() {
+  if (!['technician','supervisor','admin'].includes(S.user && S.user.it_role)) return
+  try {
+    const { data } = await SB.from('it_ticket_team').select('ticket_id').eq('user_id', S.user.id)
+    S.myTagged = new Set((data || []).map(r => r.ticket_id))
+  } catch (_) {}
+}
+function itIsManager() { return ['supervisor','admin'].includes(S.user && S.user.it_role) }
+function canWorkOn(t) {
+  if (!t || !['technician','supervisor','admin'].includes(S.user.it_role)) return false
+  if (itIsManager()) return true
+  if (!t.assigned_to) return false
+  return t.assigned_to === S.user.id || S.myTagged.has(t.id)
+}
+const tagEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+async function openTagModal(ticketId) {
+  const { data: t } = await SB.from('it_tickets').select('id,subject,assigned_to,status').eq('id', ticketId).single()
+  if (!t) return
+  if (!(t.assigned_to === S.user.id || itIsManager())) { showToast('error', 'Hindi pwede', 'Ang naka-assign o admin lang ang pwedeng mag-tag.'); return }
+  const { data: team } = await SB.from('it_ticket_team').select('user_id').eq('ticket_id', ticketId)
+  const cur = new Set((team || []).map(x => x.user_id))
+  const staff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.it_role) && u.id !== t.assigned_to)
+  let html = '<div style="font-size:13px;color:var(--txt2);margin-bottom:12px;">Piliin ang IT staff na tutulong sa ticket na ito. Pwede na rin nilang i-update at i-resolve ang ticket, at makakatanggap sila ng abiso.</div>'
+  html += '<div style="display:flex;flex-direction:column;gap:6px;">'
+  if (!staff.length) html += '<div style="color:var(--txt3);font-size:13px;">Walang ibang IT staff.</div>'
+  staff.forEach(u => {
+    html += '<label style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;cursor:pointer;">'
+      + '<input type="checkbox" class="tag-chk" value="' + u.id + '"' + (cur.has(u.id) ? ' checked' : '') + ' style="width:16px;height:16px;">'
+      + '<div><div style="font-size:13px;font-weight:600;">' + tagEsc(u.full_name) + '</div><div style="font-size:11px;color:var(--txt2);">' + tagEsc(u.it_role) + '</div></div></label>'
+  })
+  html += '</div>'
+  document.getElementById('confirmTitle').textContent = '🏷️ I-tag ang kasama — ' + ticketId
+  document.getElementById('confirmMsg').innerHTML = html
+  const ok = document.getElementById('confirmOkBtn')
+  ok.textContent = 'I-save'
+  ok.onclick = async () => {
+    const sel = new Set([...document.querySelectorAll('#confirmModal .tag-chk:checked')].map(c => c.value))
+    const add = [...sel].filter(id => !cur.has(id)), del = [...cur].filter(id => !sel.has(id))
+    try {
+      if (del.length) { const { error } = await SB.from('it_ticket_team').delete().eq('ticket_id', ticketId).in('user_id', del); if (error) throw error }
+      if (add.length) { const { error } = await SB.from('it_ticket_team').insert(add.map(uid => ({ ticket_id: ticketId, user_id: uid, added_by: S.user.id }))); if (error) throw error }
+      const nm = id => (S.users.find(u => u.id === id) || {}).full_name || 'staff'
+      if (add.length || del.length) {
+        await SB.from('it_ticket_replies').insert({ ticket_id: ticketId, author_id: S.user.id, is_internal: true,
+          body: '🏷️ ' + [add.length ? 'Na-tag para tumulong: ' + add.map(nm).join(', ') : '', del.length ? 'Inalis sa tag: ' + del.map(nm).join(', ') : ''].filter(Boolean).join(' · ') })
+      }
+      for (const uid of add) {
+        const u = S.users.find(x => x.id === uid)
+        try { await SB.from('notifications').insert({ user_id: uid, title: '🏷️ Na-tag ka sa ' + ticketId, body: S.user.full_name + ' ay humihingi ng tulong: ' + (t.subject || ''), type: 'info', source_system: 'it', source_ref_type: 'ticket', source_ref_id: ticketId }) } catch (_) {}
+        if (u && u.phone && u.sms_it !== false) { try { sendSMS([u.phone], '[TDMH IT] Na-tag ka ni ' + S.user.full_name + ' sa ticket ' + ticketId + ' para tumulong. Pakitingnan ang Helpdesk.') } catch (_) {} }
+      }
+      closeModal('confirmModal')
+      showToast('success', 'Na-save', add.length ? 'Na-tag at na-abisuhan: ' + add.map(nm).join(', ') : 'Na-update ang tag.')
+      viewTicket(ticketId)
+    } catch (e) { showToast('error', 'Error', e.message || String(e)) }
+  }
+  openModal('confirmModal')
+}
+
 function showPage(page) {
   // Same ticket list again (e.g. a live update): keep it on screen so search, filters and scroll survive
   const refreshingList = page === S.page && !!document.getElementById('ticketListWrap')
@@ -1077,7 +1141,7 @@ function showPage(page) {
     analytics: renderAnalytics, sla_report: renderSLAReport, reports: renderReports,
     knowledge_base: renderKnowledgeBase, how_to: renderHowTo, audit_log: renderAuditLog
   }
-  if (pages[page]) pages[page]()
+  if (pages[page]) loadMyTagged().then(() => pages[page]())
 }
 
 // ═══ DASHBOARD ═══
@@ -1180,7 +1244,7 @@ function ticketRow(t) {
   let quickBtn = ''
   if (isIT && t.status === 'open')
     quickBtn = '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();quickClaimStartIT(\'' + t.id + '\')" style="margin-top:8px;width:100%;">⚡ Claim & Start</button>'
-  else if (isMe && t.status === 'in_progress')
+  else if (canWorkOn(t) && t.status === 'in_progress')
     quickBtn = '<button class="btn btn-success btn-sm" onclick="event.stopPropagation();quickResolveIT(\'' + t.id + '\')" style="margin-top:8px;width:100%;">✅ Mark as Resolved</button>'
 
   return '<div class="ticket-card priority-' + t.priority + '" onclick="viewTicket(\'' + t.id + '\')">' +
@@ -1229,9 +1293,15 @@ async function renderAllTickets() {
   renderTicketList(tickets, 'All Tickets')
 }
 async function renderAssignedMe() {
-  const tickets = await loadTickets({ assigned_to: S.user.id })
+  let tickets = await loadTickets({ assigned_to: S.user.id })
+  // plus tickets where I am tagged to help
+  const tagged = [...S.myTagged].filter(id => !tickets.some(t => t.id === id))
+  if (tagged.length) {
+    const { data: more } = await SB.from('it_tickets').select('*').in('id', tagged)
+    tickets = tickets.concat(more || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+  }
   S.tickets = tickets
-  renderTicketList(tickets, 'Assigned to Me')
+  renderTicketList(tickets, 'Assigned to Me / Naka-tag')
 }
 
 function buildTicketTable(tickets) {
@@ -1269,7 +1339,7 @@ function buildTicketTable(tickets) {
       tableHTML += '<button class="btn btn-primary btn-sm" onclick="quickClaimStartIT(\'' + t.id + '\')" title="Claim and start">⚡ Start</button> '
       tableHTML += '<button class="btn btn-ghost btn-sm" onclick="quickClaimIT(\'' + t.id + '\')" title="Claim only">👤</button>'
       tableHTML += '</td>'
-    } else if (canActRow && ['assigned','in_progress','pending_user'].includes(t.status)) {
+    } else if (canActRow && canWorkOn(t) && ['assigned','in_progress','pending_user'].includes(t.status)) {
       tableHTML += '<td onclick="event.stopPropagation()" style="white-space:nowrap;">'
       tableHTML += '<button class="btn btn-success btn-sm" onclick="quickResolveIT(\'' + t.id + '\')" title="Mark resolved">✅ Resolve</button>'
       tableHTML += '</td>'
@@ -1298,7 +1368,7 @@ function buildTicketTable(tickets) {
       cardsHTML += '<button class="btn btn-primary btn-sm" style="flex:1;" onclick="quickClaimStartIT(\'' + t.id + '\')">⚡ Claim & Start</button>'
       cardsHTML += '<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="quickClaimIT(\'' + t.id + '\')">👤 Claim</button>'
       cardsHTML += '</div>'
-    } else if (canAct && ['assigned','in_progress','pending_user'].includes(t.status)) {
+    } else if (canAct && canWorkOn(t) && ['assigned','in_progress','pending_user'].includes(t.status)) {
       // Active/claimed → resolve (guard handles open parts requests)
       cardsHTML += '<div style="display:flex;gap:6px;margin-top:10px;" onclick="event.stopPropagation()">'
       cardsHTML += '<button class="btn btn-success btn-sm" style="flex:1;" onclick="quickResolveIT(\'' + t.id + '\')">✅ Resolve</button>'
@@ -2179,6 +2249,12 @@ async function viewTicket(ticketId) {
   const dept = S.departments.find(d => d.id === t.dept_id)
   const role = S.user.it_role
   const isIT = ['technician','supervisor','admin'].includes(role)
+  const { data: teamRows } = await SB.from('it_ticket_team').select('user_id').eq('ticket_id', ticketId)
+  const teamIds = (teamRows || []).map(r => r.user_id)
+  if (teamIds.includes(S.user.id)) S.myTagged.add(t.id); else S.myTagged.delete(t.id)
+  const inTeam = teamIds.includes(S.user.id)
+  const canWork = canWorkOn(t)
+  const canTag = isIT && (t.assigned_to === S.user.id || itIsManager()) && !!t.assigned_to && !['closed','cancelled'].includes(t.status)
 
   document.getElementById('ticketDetailTitle').textContent = t.id + ' — ' + t.subject
 
@@ -2257,6 +2333,18 @@ async function viewTicket(ticketId) {
   if (t.resolved_at) body += iF('Resolved At', formatDate(t.resolved_at))
   body += '</div>'
 
+  // Tagged helpers ("kasama")
+  if (teamIds.length || canTag) {
+    body += '<div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    body += '<span style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;">🏷️ Kasama</span>'
+    body += teamIds.length ? teamIds.map(id => '<span class="badge" style="background:var(--accent-a);color:var(--accent);">' + tagEsc((S.users.find(u => u.id === id) || {}).full_name || '—') + '</span>').join(' ') : '<span style="font-size:12px;color:var(--txt3);">Wala pang naka-tag</span>'
+    if (canTag) body += '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="openTagModal(\'' + t.id + '\')">🏷️ I-tag ang kasama</button>'
+    body += '</div>'
+  }
+  if (isIT && t.assigned_to && !canWork && !['closed','cancelled'].includes(t.status)) {
+    body += '<div style="background:var(--surf2);border:1px dashed var(--bdr2);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:var(--txt2);">👀 <b>View only</b> — naka-assign kay ' + tagEsc(asgn ? asgn.full_name : 'ibang staff') + '. Para makatulong, hilingin na i-tag ka niya o ng admin.</div>'
+  }
+
   // Description
   body += '<div style="margin-bottom:16px;">'
   body += '<div style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Description</div>'
@@ -2286,7 +2374,7 @@ async function viewTicket(ticketId) {
 
   // Request Parts / Replacement (assigned technician + supervisor/admin, active tickets)
   const canRequestParts = isIT && ['technician','supervisor','admin'].includes(role) &&
-    (t.assigned_to === S.user.id || ['supervisor','admin'].includes(role)) &&
+    canWork &&
     !['resolved','closed','cancelled'].includes(t.status)
   if (canRequestParts) {
     body += '<div style="background:var(--amber-a);border:1px solid var(--amber);border-radius:10px;padding:14px;margin-bottom:16px;">'
@@ -2339,8 +2427,8 @@ async function viewTicket(ticketId) {
   }
   body += '</div>'
 
-  // Add reply
-  if (!['closed'].includes(t.status)) {
+  // Add reply (IT staff not involved in an assigned ticket: view only)
+  if (!['closed'].includes(t.status) && !(isIT && t.assigned_to && !canWork && t.requester_id !== S.user.id)) {
     body += '<div style="border-top:1px solid var(--bdr);padding-top:14px;">'
     body += '<textarea id="replyBody" placeholder="Type your reply..." rows="3" style="width:100%;padding:9px 13px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:9px;color:var(--txt);font-family:inherit;font-size:13px;outline:none;resize:none;"></textarea>'
     body += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">'
@@ -2364,14 +2452,14 @@ async function viewTicket(ticketId) {
   let footer = '<button class="btn btn-ghost" onclick="closeModal(\'ticketDetailModal\')">Close</button>'
 
   // Link Asset — any time (even after resolve) so the asset's Service Record is complete; not for cancelled
-  if (t.status !== 'cancelled' && isIT) {
+  if (t.status !== 'cancelled' && isIT && (canWork || !t.assigned_to)) {
     footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">' + (t.asset_id ? '🏷️ Palitan ang Asset' : '🏷️ Link Asset') + '</button>'
   }
 
   // Convert to DERP — equipment beyond repair, hand off to CSR
   const derpLink = (S.derpByTicket || {})[t.id]
   const hasDerp = !!derpLink || !!t.source_ref_id || t.retirement_recommended
-  if (isIT && !hasDerp && !['resolved','closed','cancelled'].includes(t.status)) {
+  if (isIT && canWork && !hasDerp && !['resolved','closed','cancelled'].includes(t.status)) {
     footer += '<button class="btn btn-danger" onclick="convertToDerp(\'' + t.id + '\')">🚫 Convert to DERP</button>'
   }
   if (hasDerp) {
@@ -2383,7 +2471,7 @@ async function viewTicket(ticketId) {
 
   // Work actions (Start/Resolve/Hold/etc.) — ONLY the assigned technician, or a
   // supervisor/admin, can act. Prevents another tech from overriding a claimed ticket.
-  const canWorkTicket = isIT && (t.assigned_to === S.user.id || ['supervisor','admin'].includes(role))
+  const canWorkTicket = isIT && canWork
   if (canWorkTicket) {
     if (!['resolved','closed','cancelled'].includes(t.status)) {
       if (t.status === 'open' || t.status === 'assigned') {
@@ -2414,7 +2502,7 @@ async function viewTicket(ticketId) {
   // Cancel ticket — for wrong/duplicate/misfiled tickets. Available to the requester
   // (own ticket) or IT staff, while the ticket is still active.
   const isITstaff = ['technician','supervisor','admin'].includes(S.user.it_role)
-  if (!['resolved','closed','cancelled'].includes(t.status) && (t.requester_id === S.user.id || isITstaff)) {
+  if (!['resolved','closed','cancelled'].includes(t.status) && (t.requester_id === S.user.id || (isITstaff && (canWork || !t.assigned_to)))) {
     footer += '<button class="btn btn-ghost" onclick="openCancelTicket(\'' + t.id + '\')" style="color:var(--red);">❌ Cancel Ticket</button>'
   }
 
@@ -2508,8 +2596,8 @@ async function doUpdateTicketStatus(ticketId, newStatus, labels) {
 
 async function resolveTicket(ticketId) {
   // Ownership guard: only the assigned tech or a supervisor/admin can resolve.
-  const { data: chk } = await SB.from('it_tickets').select('assigned_to').eq('id', ticketId).single()
-  if (chk && chk.assigned_to && chk.assigned_to !== S.user.id && !['supervisor','admin'].includes(S.user.it_role)) {
+  const { data: chk } = await SB.from('it_tickets').select('id,assigned_to').eq('id', ticketId).single()
+  if (chk && chk.assigned_to && !canWorkOn(chk)) {
     const who = S.users.find(u => u.id === chk.assigned_to)?.full_name || 'ibang tech'
     showToast('error','Hindi pwede', 'Ang ticket na ito ay hawak ni ' + who + '. Siya o ang admin lang ang pwedeng mag-resolve.')
     return
