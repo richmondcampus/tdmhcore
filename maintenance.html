@@ -787,6 +787,26 @@ const PAGE_TITLES = {
   open_tickets:'Open Tickets', kanban:'Kanban Board', reports:'Reports & Analytics', team:'Team', how_to:'How-To Guide'
 }
 
+// ═══ WHO CAN WORK A TICKET + TAGGING ("kasama" / team) ═══
+// A technician can only work tickets they claimed or where they are TAGGED (team) by the claimer / an admin.
+// Admin and supervisor can work any ticket. Unclaimed (open) tickets can be claimed by any technician.
+// The database enforces the same rule (trg_guard_ticket_owner).
+S.myTeam = new Set()
+async function loadMyTeam() {
+  if (!['technician','supervisor','admin'].includes(S.user && S.user.maintenance_role)) return
+  try {
+    const { data } = await SB.from('maint_ticket_team').select('ticket_id').eq('user_id', S.user.id)
+    S.myTeam = new Set((data || []).map(r => r.ticket_id))
+  } catch (_) {}
+}
+function mtIsManager() { return ['supervisor','admin'].includes(S.user && S.user.maintenance_role) }
+function canWorkOnM(t) {
+  if (!t || !['technician','supervisor','admin'].includes(S.user.maintenance_role)) return false
+  if (mtIsManager()) return true
+  if (!t.claimed_by) return false
+  return t.claimed_by === S.user.id || S.myTeam.has(t.id)
+}
+
 function showPage(page) {
   S.page = page
   document.getElementById('topbarTitle').textContent = PAGE_TITLES[page] || page
@@ -799,7 +819,7 @@ function showPage(page) {
   const pages = { dashboard:renderDashboard, my_tickets:renderMyTickets,
     all_tickets:renderAllTickets, open_tickets:renderOpenTickets,
     kanban:renderKanban, reports:renderReports, team:renderTeam, how_to:renderHowTo, audit_log:renderAuditLog }
-  if (pages[page]) pages[page]()
+  if (pages[page]) loadMyTeam().then(() => pages[page]())
 }
 
 // ═══════════════════════════════════
@@ -1012,7 +1032,7 @@ function ticketCard(t) {
   let quickBtn = ''
   if (t.status === 'open' && isTech)
     quickBtn = '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();quickClaimStartMaint(\'' + t.id + '\')" style="margin-top:8px;width:100%;">⚡ Claim & Start</button>'
-  else if (t.status === 'in_progress' && isMe)
+  else if (t.status === 'in_progress' && canWorkOnM(t))
     quickBtn = '<button class="btn btn-success btn-sm" onclick="event.stopPropagation();quickResolveMaint(\'' + t.id + '\')" style="margin-top:8px;width:100%;">✅ Mark as Resolved</button>'
 
   return '<div class="ticket-card priority-' + t.priority + '" onclick="viewTicket(\'' + t.id + '\')">' +
@@ -1196,7 +1216,7 @@ function buildOneCard(t) {
   let actionBtn = ''
   if (t.status === 'open' && isTech) {
     actionBtn = '<button class="btn btn-primary" style="width:100%;margin-top:14px;min-height:52px;font-size:16px;font-weight:700;" onclick="event.stopPropagation();quickClaimStartMaint(\'' + t.id + '\')">⚡ Claim &amp; Start Work</button>'
-  } else if (t.status === 'in_progress' && isMe) {
+  } else if (t.status === 'in_progress' && canWorkOnM(t)) {
     actionBtn = '<button class="btn btn-success" style="width:100%;margin-top:14px;min-height:52px;font-size:16px;font-weight:700;" onclick="event.stopPropagation();quickResolveMaint(\'' + t.id + '\')">✅ Mark as Done</button>'
   }
   if (actionBtn) {
@@ -1309,6 +1329,10 @@ async function viewTicket(ticketId) {
   const submittedBy = S.users.find(u => u.id === t.submitted_by)
   const claimedBy = S.users.find(u => u.id === t.claimed_by)
   const teamMembers = team.map(tm => S.users.find(u => u.id === tm.user_id)).filter(Boolean)
+  if (team.some(tm => tm.user_id === S.user.id)) S.myTeam.add(t.id); else S.myTeam.delete(t.id)
+  const isTechRole = ['technician','supervisor','admin'].includes(role)
+  const canWork = canWorkOnM(t)
+  const canTag = isTechRole && !!t.claimed_by && (t.claimed_by === S.user.id || mtIsManager()) && !['closed','cancelled','resolved'].includes(t.status)
 
   document.getElementById('ticketDetailTitle').textContent = t.id + ' — ' + t.title
 
@@ -1382,9 +1406,12 @@ async function viewTicket(ticketId) {
     body += '<a href="' + t.photo_url + '" target="_blank"><img src="' + t.photo_url + '" style="max-width:220px;max-height:220px;border-radius:9px;border:1px solid var(--bdr2);object-fit:cover;cursor:pointer;"></a></div>'
   }
 
-  // Team
+  if (isTechRole && t.claimed_by && !canWork && !['closed','cancelled'].includes(t.status)) {
+    body += '<div style="background:var(--surf2);border:1px dashed var(--bdr2);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:var(--txt2);">👀 <b>View only</b> — hawak ni ' + (claimedBy ? claimedBy.full_name : 'ibang staff') + '. Para makatulong, hilingin na i-tag ka niya o ng admin.</div>'
+  }
+  // Team (tagged helpers)
   if (teamMembers.length > 0) {
-    body += '<div style="margin-bottom:16px;"><div style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Team Assigned</div>'
+    body += '<div style="margin-bottom:16px;"><div style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">🏷️ Kasama (naka-tag)</div>'
     body += '<div class="team-avatars">'
     teamMembers.forEach(m => {
       const initials = m.full_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase()
@@ -1393,8 +1420,8 @@ async function viewTicket(ticketId) {
     body += '</div></div>'
   }
 
-  // Add note field
-  if (!['closed'].includes(t.status)) {
+  // Add note field (technicians not involved in a claimed ticket: view only)
+  if (!['closed'].includes(t.status) && !(isTechRole && t.claimed_by && !canWork && t.submitted_by !== S.user.id)) {
     body += '<div style="margin-bottom:16px;">'
     body += '<div style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Add Note</div>'
     body += '<div style="display:flex;gap:8px;">'
@@ -1439,19 +1466,19 @@ async function viewTicket(ticketId) {
   let footer = '<button class="btn btn-ghost" onclick="closeModal(\'ticketDetailModal\')">Close</button>'
 
   // Link Asset — any time (even after resolve) so the asset's Service Record is complete; not for cancelled
-  if (t.status !== 'cancelled' && ['technician','supervisor','admin'].includes(role)) {
+  if (t.status !== 'cancelled' && isTechRole && (canWork || !t.claimed_by)) {
     footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">' + (t.asset_id ? '🏷️ Palitan ang Asset' : '🏷️ Link Asset') + '</button>'
   }
 
   if (t.status === 'open' && ['technician','supervisor','admin'].includes(role)) {
     footer += '<button class="btn btn-primary" onclick="claimTicket(\'' + t.id + '\')">🙋 Claim Ticket</button>'
   }
-  if ((t.status === 'in_progress' || t.status === 'reopened') && (t.claimed_by === S.user.id || ['supervisor','admin'].includes(role))) {
-    footer += '<button class="btn btn-ghost" onclick="openTeamModal(\'' + t.id + '\')">👥 Add Team</button>'
+  if (canTag) footer += '<button class="btn btn-ghost" onclick="openTeamModal(\'' + t.id + '\')">🏷️ I-tag ang kasama</button>'
+  if ((t.status === 'in_progress' || t.status === 'reopened') && canWork) {
     footer += '<button class="btn btn-ghost" onclick="openPartsRequestModal(\'' + t.id + '\',\'' + t.title.replace(/'/g,"\\'") + '\')">🔩 Request Parts</button>'
     footer += '<button class="btn btn-success" onclick="resolveTicket(\'' + t.id + '\')">✅ Mark Resolved</button>'
   }
-  if (t.status === 'for_parts') {
+  if (t.status === 'for_parts' && canWork) {
     // Check if parts are available from CSR
     const { data: partsReqs } = await SB.from('maint_parts_requests')
       .select('id,status,part_name')
@@ -1485,7 +1512,7 @@ async function viewTicket(ticketId) {
   // Cancel ticket — for wrong/duplicate/misfiled tickets. Requester (own ticket) or
   // maintenance staff, while still active.
   const isMaintStaff = ['technician','supervisor','admin'].includes(role)
-  if (!['resolved','closed','cancelled'].includes(t.status) && (t.submitted_by === S.user.id || isMaintStaff)) {
+  if (!['resolved','closed','cancelled'].includes(t.status) && (t.submitted_by === S.user.id || (isMaintStaff && (canWork || !t.claimed_by)))) {
     footer += '<button class="btn btn-ghost" onclick="openCancelTicket(\'' + t.id + '\')" style="color:var(--red);">❌ Cancel Ticket</button>'
   }
 
@@ -1941,7 +1968,7 @@ async function openTeamModal(ticketId) {
   const teamIds = team.map(t => t.user_id)
   const techStaff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.maintenance_role))
 
-  let html = '<div style="margin-bottom:14px;font-size:13px;color:var(--txt2);">Select team members to work on this ticket:</div>'
+  let html = '<div style="margin-bottom:14px;font-size:13px;color:var(--txt2);">Piliin ang staff na tutulong sa ticket na ito. Pwede na rin nilang i-update at i-resolve ang ticket, at makakatanggap sila ng abiso.</div>'
   html += '<div style="display:flex;flex-direction:column;gap:6px;">'
   techStaff.forEach(u => {
     const isIn = teamIds.includes(u.id)
@@ -1956,7 +1983,7 @@ async function openTeamModal(ticketId) {
   document.getElementById('approvalRemarks') && (document.getElementById('approvalRemarks').style.display = 'none')
 
   // Reuse confirm modal as team selector
-  document.getElementById('confirmTitle').textContent = '👥 Assign Team — ' + ticketId
+  document.getElementById('confirmTitle').textContent = '🏷️ I-tag ang kasama — ' + ticketId
   document.getElementById('confirmMsg').innerHTML = html
   document.getElementById('confirmOkBtn').textContent = 'Update Team'
   document.getElementById('confirmOkBtn').onclick = async () => {
@@ -1975,10 +2002,12 @@ async function openTeamModal(ticketId) {
     const newMembers = selected.filter(uid => !teamIds.includes(uid))
     newMembers.forEach(uid => {
       const u = S.users.find(u => u.id === uid)
-      if (u && u.phone && u.sms_maintenance !== false) sendSMS([u.phone], '[TDMH MNT] You have been added to ticket ' + ticketId + '. Please check the Maintenance Hub.', 'team_added', ticketId)
+      if (u && u.phone && u.sms_maintenance !== false) sendSMS([u.phone], '[TDMH MNT] Na-tag ka ni ' + S.user.full_name + ' sa ticket ' + ticketId + ' para tumulong. Pakitingnan ang Maintenance Hub.', 'team_added', ticketId)
+      try { SB.from('notifications').insert({ user_id: uid, title: '🏷️ Na-tag ka sa ' + ticketId, body: S.user.full_name + ' ay humihingi ng tulong.', type: 'info', source_system: 'maintenance', source_ref_type: 'ticket', source_ref_id: ticketId }).then(() => {}) } catch (_) {}
     })
     closeModal('confirmModal')
-    showToast('success','Team Updated','Team assignment saved.')
+    showToast('success','Na-save','Na-update ang mga naka-tag.')
+    viewTicket(ticketId)
   }
   openModal('confirmModal')
 }
@@ -3060,7 +3089,8 @@ async function renderKanban() {
       const claimed = S.users.find(u => u.id === t.claimed_by)
       const age = Math.floor((((['resolved','closed'].includes(t.status) && t.resolved_at) ? new Date(t.resolved_at) : new Date()) - new Date(t.created_at)) / 3600000)
       const isMe = t.claimed_by === S.user.id
-      html += '<div class="kanban-card priority-' + t.priority + '"' + (canDrag ? ' draggable="true" ondragstart="kanbanDragStart(event,\'' + t.id + '\',\'' + t.status + '\')" ondragend="kanbanDragEnd(event)"' : '') + ' data-tid="' + t.id + '" onclick="viewTicket(\'' + t.id + '\')">'
+      const dragThis = canDrag && (!t.claimed_by || canWorkOnM(t))
+      html += '<div class="kanban-card priority-' + t.priority + '"' + (dragThis ? ' draggable="true" ondragstart="kanbanDragStart(event,\'' + t.id + '\',\'' + t.status + '\')" ondragend="kanbanDragEnd(event)"' : '') + ' data-tid="' + t.id + '" onclick="viewTicket(\'' + t.id + '\')">'
       html += '<div style="display:flex;justify-content:space-between;margin-bottom:6px;">'
       html += '<span style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:var(--accent);">' + t.id + '</span>'
       html += '<span class="badge badge-' + t.priority + '" style="font-size:10px;padding:2px 6px;">' + t.priority.toUpperCase() + '</span>'
@@ -3074,7 +3104,7 @@ async function renderKanban() {
       html += '<div style="display:flex;gap:4px;">'
       if (t.status === 'open' && isTech)
         html += '<button class="btn btn-primary btn-sm" style="padding:3px 9px;font-size:11px;" onclick="event.stopPropagation();quickClaimStartMaint(\'' + t.id + '\')">⚡ Claim & Start</button>'
-      if (t.status === 'in_progress' && isMe)
+      if (t.status === 'in_progress' && canWorkOnM(t))
         html += '<button class="btn btn-success btn-sm" style="padding:3px 9px;font-size:11px;" onclick="event.stopPropagation();quickResolveMaint(\'' + t.id + '\')">Done ✅</button>'
       html += '</div></div></div>'
     })
