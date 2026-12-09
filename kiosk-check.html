@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TDMH Kiosk Check</title>
+<style>
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#eef0fb;color:#141a3d}
+  .wrap{max-width:760px;margin:0 auto;padding:24px}
+  h1{color:#2e3192;font-size:28px;margin:0 0 4px}
+  p.s{color:#5c6080;margin:0 0 18px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+  td{padding:12px 14px;border-bottom:1px solid #e3e5f5;font-size:17px;vertical-align:top}
+  td:first-child{color:#5c6080;width:42%}
+  .ok{color:#14833a;font-weight:bold}.no{color:#c0392b;font-weight:bold}
+  .big{font-size:30px;font-weight:bold;color:#2e3192}
+  button{font-size:20px;padding:14px 22px;border:0;border-radius:8px;background:#2e3192;color:#fff;margin:16px 10px 0 0}
+  .ua{font-size:12px;color:#8a8eb3;word-break:break-all;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TDMH Kiosk Check</h1>
+  <p class="s">Pakikuhanan ng litrato ang buong screen na ito at ipadala.</p>
+  <table id="t"></table>
+  <button onclick="window.print()">Test print</button>
+  <button onclick="location.reload()">Ulitin</button>
+  <div class="ua" id="ua"></div>
+</div>
+<script>
+  // plain old JavaScript on purpose: this page must run on the oldest browser
+  var rows = [];
+  function add(k, v, cls) { rows.push('<tr><td>' + k + '</td><td class="' + (cls || '') + '">' + v + '</td></tr>'); }
+  function can(src) { try { new Function(src); return true; } catch (e) { return false; } }
+  var ua = navigator.userAgent || '';
+  var m = ua.match(/Chrome\/(\d+)/);
+  var chrome = m ? parseInt(m[1], 10) : 0;
+  var android = (ua.match(/Android ([\d.]+)/) || [])[1] || '?';
+  var webview = /; wv\)/.test(ua) || /Version\/\d/.test(ua);
+
+  add('Browser version', '<span class="big">' + (chrome ? 'Chrome ' + chrome : 'hindi Chrome') + '</span>' +
+      (chrome ? (chrome >= 80 ? ' <span class="ok">bago</span>' : ' <span class="no">luma</span>') : ''));
+  add('Uri', webview ? 'WebView (sa loob ng app)' : 'Browser app');
+  add('Android', android);
+  add('Laki ng screen', screen.width + ' × ' + screen.height + ' (page ' + window.innerWidth + ' × ' + window.innerHeight +
+      ', ratio ' + (window.devicePixelRatio || 1) + ')');
+  add('Touch', ('ontouchstart' in window) ? '<span class="ok">oo</span>' : 'wala');
+  add('Bagong JavaScript (?.)', can('var a={};return a?.b') ? '<span class="ok">kaya</span>' : '<span class="no">hindi kaya</span>');
+  add('async / await', can('return (async function(){await 1})') ? '<span class="ok">kaya</span>' : '<span class="no">hindi kaya</span>');
+  add('fetch', window.fetch ? '<span class="ok">kaya</span>' : '<span class="no">wala</span>');
+  add('WebSocket', window.WebSocket ? '<span class="ok">kaya</span>' : '<span class="no">wala</span>');
+  add('CSS grid', (window.CSS && CSS.supports && CSS.supports('display', 'grid')) ? '<span class="ok">kaya</span>' : '<span class="no">hindi kaya</span>');
+  var bridges = [];
+  ['sunmiInnerPrinter', 'SunmiPrinter', 'sunmi', 'fully', 'Android', 'AndroidPrint'].forEach(function (k) {
+    if (typeof window[k] !== 'undefined') bridges.push(k);
+  });
+  add('Printer bridge', bridges.length ? '<span class="ok">' + bridges.join(', ') + '</span>' : 'wala');
+  document.getElementById('t').innerHTML = rows.join('');
+  document.getElementById('ua').textContent = ua;
+</script>
+</body>
+</html>
