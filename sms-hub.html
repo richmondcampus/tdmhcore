@@ -243,7 +243,6 @@ function showSOA(d, isAdmin) {
   const amountLines = vat
     ? line("Amount", peso(net)) + line("VAT (12%)", peso(total - net))
     : line("Monthly fee", peso(i.monthly_fee)) + (Number(i.overage_credits) > 0 ? line("Excess SMS", `${peso(i.overage_amount)} <span class="muted">(${int(i.overage_credits)} × ${peso(i.overage_rate)})</span>`) : "");
-  const sys = (d.bySystem || []).filter((s) => s.credits || s.messages);
   const head = paid
     ? `<span class="a">PAYMENT</span> <mark>RECEIVED</mark>`
     : `<span class="a">STATEMENT OF</span> <mark>ACCOUNT</mark>`;
@@ -280,7 +279,6 @@ function showSOA(d, isAdmin) {
           ${line("SMS used", int(i.credits_used))}
           ${Number(i.overage_credits) > 0 ? line("Excess SMS (billed)", int(i.overage_credits)) : line("Remaining (no charge)", int(unused))}
         </div>
-        ${sys.length ? `<hr class="soa-sep"><div class="soa-sys">${sys.map((s) => `<div>${esc(s.name)}: ${int(s.credits)} SMS</div>`).join("")}</div>` : ""}
         ${i.notes ? `<p class="soa-ps" style="margin-top:14px">${esc(i.notes)}</p>` : ""}
         <p class="soa-foot" style="margin:14px 0 0">1 SMS = up to 160 characters. Longer messages count as 1 SMS per 153 characters. Failed messages are not counted.</p>
         <p class="soa-thanks">Thank you for your business!</p>
