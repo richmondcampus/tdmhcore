@@ -93,33 +93,43 @@ pre.code{background:#111827;color:#e5e7eb;border-radius:8px;padding:14px;overflo
 /* chart */
 .chart svg{width:100%;height:150px;display:block}
 
-/* SOA */
+/* SOA — receipt-style card */
 .soa-wrap{position:fixed;inset:0;background:#e9ebef;z-index:30;overflow:auto;padding:24px}
-.soa-tools{max-width:820px;margin:0 auto 14px;display:flex;justify-content:space-between;gap:8px}
-.soa{max-width:820px;margin:0 auto;background:#fff;padding:48px 52px;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.08);color:#111}
-.soa-head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:18px}
-.soa-head h3{margin:0;font-size:20px}
-.soa-title{text-align:right}
-.soa-title .t{font-size:13px;letter-spacing:.12em;font-weight:700;color:#444}
-.soa-title .n{font-size:18px;font-weight:700;margin-top:4px}
-.soa-meta{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:22px 0}
-.soa-meta .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#666;font-weight:600}
-.soa table th{color:#444;border-bottom:1px solid #111}
-.soa table td{border-bottom:1px solid #ddd}
-.soa .total td{border-top:2px solid #111;border-bottom:0;font-weight:700;font-size:16px}
-.soa-foot{margin-top:28px;font-size:12.5px;color:#444;display:grid;gap:10px}
-.paid-stamp{display:inline-block;border:2px solid var(--ok);color:var(--ok);padding:4px 12px;border-radius:6px;font-weight:700;letter-spacing:.08em}
+.soa-tools{max-width:600px;margin:0 auto 14px;display:flex;justify-content:space-between;gap:8px}
+.soa{max-width:600px;margin:0 auto;background:#f6f6f7;padding:34px 28px 30px;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.08);color:#2b2f36;text-align:center}
+.soa-mark{width:92px;height:92px;margin:0 auto;border-radius:50%;background:#14171f;border:5px solid var(--accent);display:grid;place-items:center;color:#fff;font-weight:700;font-size:24px;letter-spacing:.04em;box-shadow:0 0 0 4px #fff,0 0 0 5px #d5d8df}
+.soa-h1{font-size:30px;font-weight:800;letter-spacing:.01em;margin:22px 0 18px;line-height:1.15}
+.soa-h1 .a{color:var(--accent)}
+.soa-h1 mark{background:#dfe5fc;color:#14171f;padding:0 6px;border-radius:3px}
+.soa-h1.paid .a{color:var(--ok)}
+.soa-h1.paid mark{background:var(--ok-soft)}
+.soa-card{background:#fff;border:1px solid #dedfe3;border-radius:6px;padding:26px 24px}
+.soa-card h2{font-size:26px;font-weight:500;color:#5f6570;margin:0 0 12px}
+.soa-card .lead{font-size:14px;color:#5f6570;margin:0 auto 18px;max-width:430px}
+.soa-lines{display:grid;gap:3px;font-size:15px;color:#4b5059}
+.soa-lines b{color:#2b2f36}
+.soa-lines .big{font-size:17px;margin-top:2px}
+.soa-lines .big b,.soa-lines .big span{color:#14171f;font-weight:700}
+.soa-sep{border:0;border-top:1px solid #e6e7ea;margin:16px auto;width:70%}
+.soa-sys{font-size:13px;color:#5f6570;display:grid;gap:2px}
+.soa-thanks{margin:20px 0 4px;font-size:15px;color:#4b5059}
+.soa-sign{font-size:15px;color:#4b5059}
+.soa-ps{margin-top:18px;font-size:13.5px;color:#4b5059}
+.soa-ps a{color:var(--accent);font-weight:600;text-decoration:none}
+.soa-foot{margin-top:18px;font-size:12px;color:#7a7f88;line-height:1.6}
 @media print{
   body *{visibility:hidden}
   .soa,.soa *{visibility:visible}
-  .soa{position:absolute;left:0;top:0;box-shadow:none;padding:0;max-width:none;width:100%}
+  .soa{position:absolute;left:0;right:0;top:0;margin:0 auto;box-shadow:none}
   .soa-wrap{background:#fff;padding:0}
-  @page{margin:16mm}
+  .soa,.soa-card,.soa-mark,.soa-h1 mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{margin:14mm}
 }
 @media (max-width:640px){
   .top-inner{gap:12px}
-  .soa{padding:26px 20px}
-  .soa-meta{grid-template-columns:1fr}
+  .soa{padding:24px 14px}
+  .soa-h1{font-size:24px}
+  .soa-card{padding:20px 14px}
 }
 </style>
 </head>
@@ -214,70 +224,71 @@ function chart(daily) {
 }
 
 /* ================= SOA (printable) ================= */
+function initials(name) {
+  const w = String(name || "").replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  if (!w.length) return "SOA";
+  if (w[0].length >= 3 && w[0] === w[0].toUpperCase()) return w[0].slice(0, 4);
+  return w.slice(0, 3).map((x) => x[0]).join("").toUpperCase();
+}
+
 function showSOA(d, isAdmin) {
   const i = d.invoice, b = d.business || {}, c = d.client || {};
+  const paid = i.status === "paid", isVoid = i.status === "void";
+  const total = Number(i.total);
+  const vat = b.vat_registered;
+  const net = vat ? Math.round((total / 1.12) * 100) / 100 : null;
+  const period = `${dlong(i.period_start)} – ${dlong(i.period_end)}`;
+  const unused = Math.max(Number(i.included_credits) - Number(i.credits_used), 0);
+  const line = (k, v, cls = "") => `<div class="${cls}"><b>${k}:</b> ${v}</div>`;
+  const amountLines = vat
+    ? line("Amount", peso(net)) + line("VAT (12%)", peso(total - net))
+    : line("Amount", peso(i.monthly_fee)) + (Number(i.overage_credits) > 0 ? line("Excess usage", `${peso(i.overage_amount)} <span class="muted">(${int(i.overage_credits)} × ${peso(i.overage_rate)})</span>`) : "");
+  const sys = (d.bySystem || []).filter((s) => s.credits || s.messages);
+  const head = paid
+    ? `<span class="a">PAYMENT</span> <mark>RECEIVED</mark>`
+    : `<span class="a">STATEMENT OF</span> <mark>ACCOUNT</mark>`;
   const wrap = document.createElement("div");
   wrap.className = "soa-wrap";
-  const overRow = Number(i.overage_credits) > 0
-    ? `<tr><td>Excess usage<div class="muted" style="font-size:12px">${int(i.overage_credits)} credits × ${peso(i.overage_rate)}</div></td><td class="r num">${peso(i.overage_amount)}</td></tr>` : "";
-  const sysRows = (d.bySystem || []).map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${int(s.messages)}</td><td class="r num">${int(s.credits)}</td></tr>`).join("")
-    || `<tr><td colspan="3" class="muted">No messages this period</td></tr>`;
   wrap.innerHTML = `
     <div class="soa-tools">
       <button class="btn" data-close>← Back</button>
       <button class="btn primary" onclick="window.print()">Print / Save as PDF</button>
     </div>
     <div class="soa">
-      <div class="soa-head">
-        <div>
-          <h3>${esc(b.business_name)}</h3>
-          <div style="font-size:13px;margin-top:4px">${esc(b.business_owner || "")}</div>
-          <div class="muted" style="font-size:12.5px">${esc(b.business_address || "")}</div>
-          ${b.business_tin ? `<div class="muted" style="font-size:12.5px">TIN: ${esc(b.business_tin)}</div>` : ""}
-          ${b.business_contact ? `<div class="muted" style="font-size:12.5px">${esc(b.business_contact)}</div>` : ""}
+      <div class="soa-mark">${esc(initials(b.business_name))}</div>
+      <div class="soa-h1 ${paid ? "paid" : ""}">${head}</div>
+      <div class="soa-card">
+        <h2>${isVoid ? "Voided Statement" : paid ? "Payment Received" : "Monthly SMS Service"}</h2>
+        <p class="lead">${isVoid ? "This statement has been cancelled and is not payable."
+          : paid ? `Your payment for ${monthLabel(i.period_start)} SMS service has been received. Thank you!`
+          : `Here is your SMS service statement for ${monthLabel(i.period_start)}. The monthly fee is fixed and covers up to ${int(i.included_credits)} SMS credits.`}</p>
+        <div class="soa-lines">
+          ${line("SOA No.", esc(i.invoice_no))}
+          ${line("Billed to", esc(c.name))}
+          ${line("Service period", period)}
+          ${line("Date issued", dlong(i.issue_date))}
+          ${paid ? line("Date paid", dlong(i.paid_at)) : line("Due date", dlong(i.due_date))}
+          ${paid && i.payment_method ? line("Payment method", esc(i.payment_method)) : ""}
+          ${paid && i.payment_ref ? line("Reference no.", esc(i.payment_ref)) : ""}
+          ${paid && i.or_number ? line("OR no.", esc(i.or_number)) : ""}
+          <hr class="soa-sep">
+          ${amountLines}
+          ${line(paid ? "Total paid" : "Total due", peso(total), "big")}
+          <hr class="soa-sep">
+          ${line("Credits included", int(i.included_credits))}
+          ${line("Credits used", `${int(i.credits_used)} <span class="muted">(${int(i.messages_sent)} messages)</span>`)}
+          ${Number(i.overage_credits) > 0 ? line("Excess credits", int(i.overage_credits)) : line("Unused credits", int(unused))}
         </div>
-        <div class="soa-title">
-          <div class="t">STATEMENT OF ACCOUNT</div>
-          <div class="n">${esc(i.invoice_no)}</div>
-          ${i.status === "paid" ? `<div style="margin-top:10px"><span class="paid-stamp">PAID</span></div>` : ""}
-          ${i.status === "void" ? `<div style="margin-top:10px"><span class="pill neutral">VOID</span></div>` : ""}
-        </div>
+        ${sys.length ? `<hr class="soa-sep"><div class="soa-sys">${sys.map((s) => `<div>${esc(s.name)}: ${int(s.credits)} credits · ${int(s.messages)} msgs</div>`).join("")}</div>` : ""}
+        ${i.notes ? `<p class="soa-ps" style="margin-top:14px">${esc(i.notes)}</p>` : ""}
+        <p class="soa-thanks">Thank you for your business!</p>
+        <div class="soa-sign">${esc(b.business_owner || "")}${b.business_owner ? " · " : ""}${esc(b.business_name)}</div>
+        ${!paid && !isVoid && b.payment_instructions ? `<p class="soa-ps">P.S. ${esc(b.payment_instructions)}</p>` : ""}
       </div>
-      <div class="soa-meta">
-        <div>
-          <div class="k">Billed to</div>
-          <div style="font-weight:600;margin-top:4px">${esc(c.name)}</div>
-          <div class="muted" style="font-size:13px">${esc(c.address || "")}</div>
-          ${c.contact_name ? `<div class="muted" style="font-size:13px">Attn: ${esc(c.contact_name)}</div>` : ""}
-        </div>
-        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px;align-content:start">
-          <div class="k">Service period</div><div>${dlong(i.period_start)} – ${dlong(i.period_end)}</div>
-          <div class="k">Date issued</div><div>${dlong(i.issue_date)}</div>
-          <div class="k">Due date</div><div>${dlong(i.due_date)}</div>
-        </div>
-      </div>
-      <table>
-        <thead><tr><th>Description</th><th class="r">Amount</th></tr></thead>
-        <tbody>
-          <tr><td>SMS Service — monthly fixed fee (${monthLabel(i.period_start)})
-            <div class="muted" style="font-size:12px">Includes up to ${int(i.included_credits)} SMS credits, sending setup, monitoring and maintenance</div></td>
-            <td class="r num">${peso(i.monthly_fee)}</td></tr>
-          ${overRow}
-          <tr class="total"><td>Total amount due</td><td class="r num">${peso(i.total)}</td></tr>
-        </tbody>
-      </table>
-      <h2 style="margin-top:30px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#444">Usage summary</h2>
-      <table>
-        <thead><tr><th>System</th><th class="r">Messages</th><th class="r">Credits</th></tr></thead>
-        <tbody>${sysRows}
-          <tr><td style="font-weight:600">Total</td><td class="r num" style="font-weight:600">${int(i.messages_sent)}</td><td class="r num" style="font-weight:600">${int(i.credits_used)} / ${int(i.included_credits)}</td></tr>
-        </tbody>
-      </table>
       <div class="soa-foot">
-        ${i.status === "paid" ? `<div><b>Payment received</b> ${dlong(i.paid_at)}${i.payment_method ? " · " + esc(i.payment_method) : ""}${i.payment_ref ? " · Ref " + esc(i.payment_ref) : ""}${i.or_number ? " · OR No. " + esc(i.or_number) : ""}</div>` : ""}
-        ${b.payment_instructions ? `<div>${esc(b.payment_instructions)}</div>` : ""}
-        ${i.notes ? `<div>${esc(i.notes)}</div>` : ""}
-        <div class="muted">The monthly fee is fixed and payable whether or not all included credits are used.</div>
+        ${esc(b.business_name)}${b.business_address ? " · " + esc(b.business_address) : ""}
+        ${b.business_tin ? `<br>TIN ${esc(b.business_tin)}` : ""}${b.business_contact ? `${b.business_tin ? " · " : "<br>"}${esc(b.business_contact)}` : ""}
+        ${!vat ? `<br>Non-VAT` : ""}
       </div>
     </div>`;
   wrap.querySelector("[data-close]").onclick = () => wrap.remove();
@@ -386,8 +397,8 @@ async function loadRefs() {
 }
 
 /* ---------- Overview ---------- */
-async function overview(v) {
-  const d = await api("overview");
+async function overview(v, refresh = false) {
+  const d = await api("overview", { refresh_balance: refresh });
   const bal = d.balance, m = d.money;
   const avgCost = m.topup_credits ? m.topup_amount / m.topup_credits : 0.56;
   const estCost = d.money.credits_used_all_time * avgCost;
@@ -398,7 +409,8 @@ async function overview(v) {
     <div class="grid g4">
       <div class="card stat"><div class="label">Semaphore balance</div>
         ${bal.error ? `<div class="value" style="font-size:16px;color:var(--bad)">Not connected</div><div class="sub">${esc(bal.error)}</div>`
-          : `<div class="value num">${int(bal.credit_balance)}</div><div class="sub">credits · ≈ ${peso(bal.credit_balance * avgCost)} at cost</div>`}
+          : `<div class="value num">${int(bal.credit_balance)}</div><div class="sub">credits · ≈ ${peso(bal.credit_balance * avgCost)} at cost</div>
+             <div class="sub">as of ${dt(bal.checked_at)}${bal.warning ? ` · <span style="color:var(--warn)" title="${esc(bal.warning)}">last known</span>` : ""}</div>`}
       </div>
       <div class="card stat"><div class="label">Receivable</div><div class="value num">${peso(m.receivable)}</div><div class="sub">unpaid statements</div></div>
       <div class="card stat"><div class="label">Collected</div><div class="value num">${peso(m.collected)}</div><div class="sub">of ${peso(m.billed)} billed</div></div>
@@ -427,7 +439,10 @@ async function overview(v) {
       <thead><tr><th>Time</th><th>System</th><th>Recipient</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
       ${d.recent.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.system)}</td><td class="mono">${esc(r.recipient)}</td><td class="r num">${r.credits}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No messages yet</td></tr>`}
       </tbody></table></div></div>`;
-  $("#rf").onclick = () => go("overview");
+  $("#rf").onclick = async () => {
+    $("#rf").disabled = true;
+    try { await overview(v, true); } catch (e) { toast(e.message, true); $("#rf").disabled = false; }
+  };
 }
 
 /* ---------- Messages ---------- */
@@ -695,6 +710,8 @@ async function settings(v) {
           <label class="f">TIN<input class="i" name="business_tin" value="${esc(s.business_tin || "")}"></label>
           <label class="f">Contact (phone / email)<input class="i" name="business_contact" value="${esc(s.business_contact || "")}"></label>
           <label class="f">Payment instructions<textarea class="i" name="payment_instructions" rows="3">${esc(s.payment_instructions || "")}</textarea></label>
+          <label class="row" style="gap:8px;font-size:13.5px"><input type="checkbox" name="vat_registered" value="1" ${s.vat_registered ? "checked" : ""}>
+            VAT-registered (show Amount + 12% VAT breakdown on statements)</label>
           <label class="f">SMS sender name<input class="i" name="sender_name" value="${esc(s.sender_name)}" required></label>
           <div class="row"><button class="btn primary">Save</button></div>
         </form></div>
@@ -718,7 +735,9 @@ async function settings(v) {
     </div>`;
   $("#bf").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("settings_save", { settings: Object.fromEntries(new FormData(e.target)) }); toast("Saved"); } catch (err) { toast(err.message, true); }
+    const f = Object.fromEntries(new FormData(e.target));
+    f.vat_registered = !!f.vat_registered;
+    try { await api("settings_save", { settings: f }); toast("Saved"); } catch (err) { toast(err.message, true); }
   };
   $("#tsf").onsubmit = async (e) => {
     e.preventDefault();
