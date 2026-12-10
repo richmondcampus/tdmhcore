@@ -238,7 +238,6 @@ function showSOA(d, isAdmin) {
   const vat = b.vat_registered;
   const net = vat ? Math.round((total / 1.12) * 100) / 100 : null;
   const period = `${dlong(i.period_start)} – ${dlong(i.period_end)}`;
-  const unused = Math.max(Number(i.included_credits) - Number(i.credits_used), 0);
   const line = (k, v, cls = "") => `<div class="${cls}"><b>${k}:</b> ${v}</div>`;
   const amountLines = vat
     ? line("Amount", peso(net)) + line("VAT (12%)", peso(total - net))
@@ -274,13 +273,8 @@ function showSOA(d, isAdmin) {
           <hr class="soa-sep">
           ${amountLines}
           ${line(paid ? "Total paid" : "Total due", peso(total), "big")}
-          <hr class="soa-sep">
-          ${line("SMS included", int(i.included_credits))}
-          ${line("SMS used", int(i.credits_used))}
-          ${Number(i.overage_credits) > 0 ? line("Excess SMS (billed)", int(i.overage_credits)) : line("Remaining (no charge)", int(unused))}
         </div>
         ${i.notes ? `<p class="soa-ps" style="margin-top:14px">${esc(i.notes)}</p>` : ""}
-        <p class="soa-foot" style="margin:14px 0 0">1 SMS = up to 160 characters. Longer messages count as 1 SMS per 153 characters. Failed messages are not counted.</p>
         <p class="soa-thanks">Thank you for your business!</p>
         <div class="soa-sign">${esc(b.business_owner || "")}${b.business_owner ? " · " : ""}${esc(b.business_name)}</div>
         ${!paid && !isVoid && b.payment_instructions ? `<p class="soa-ps">P.S. ${esc(b.payment_instructions)}</p>` : ""}
