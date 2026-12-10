@@ -242,7 +242,7 @@ function showSOA(d, isAdmin) {
   const line = (k, v, cls = "") => `<div class="${cls}"><b>${k}:</b> ${v}</div>`;
   const amountLines = vat
     ? line("Amount", peso(net)) + line("VAT (12%)", peso(total - net))
-    : line("Amount", peso(i.monthly_fee)) + (Number(i.overage_credits) > 0 ? line("Excess usage", `${peso(i.overage_amount)} <span class="muted">(${int(i.overage_credits)} × ${peso(i.overage_rate)})</span>`) : "");
+    : line("Monthly fee", peso(i.monthly_fee)) + (Number(i.overage_credits) > 0 ? line("Excess SMS", `${peso(i.overage_amount)} <span class="muted">(${int(i.overage_credits)} × ${peso(i.overage_rate)})</span>`) : "");
   const sys = (d.bySystem || []).filter((s) => s.credits || s.messages);
   const head = paid
     ? `<span class="a">PAYMENT</span> <mark>RECEIVED</mark>`
@@ -258,13 +258,14 @@ function showSOA(d, isAdmin) {
       <div class="soa-mark">${esc(initials(b.business_name))}</div>
       <div class="soa-h1 ${paid ? "paid" : ""}">${head}</div>
       <div class="soa-card">
-        <h2>${isVoid ? "Voided Statement" : paid ? "Payment Received" : "Monthly SMS Service"}</h2>
+        <h2>${isVoid ? "Voided Statement" : paid ? "Payment Received" : esc(c.plan_name || "Minimum Plan")}</h2>
         <p class="lead">${isVoid ? "This statement has been cancelled and is not payable."
           : paid ? `Your payment for ${monthLabel(i.period_start)} SMS service has been received. Thank you!`
-          : `Here is your SMS service statement for ${monthLabel(i.period_start)}. The monthly fee is fixed and covers up to ${int(i.included_credits)} SMS credits.`}</p>
+          : `Your SMS service for ${monthLabel(i.period_start)}. The ${esc(c.plan_name || "Minimum Plan")} covers up to ${int(i.included_credits)} SMS a month for a fixed ${peso(i.monthly_fee)}. You only pay extra for SMS beyond ${int(i.included_credits)}, at ${peso(i.overage_rate)} each.`}</p>
         <div class="soa-lines">
           ${line("SOA No.", esc(i.invoice_no))}
           ${line("Billed to", esc(c.name))}
+          ${line("Plan", `${esc(c.plan_name || "Minimum Plan")} · up to ${int(i.included_credits)} SMS/month`)}
           ${line("Service period", period)}
           ${line("Date issued", dlong(i.issue_date))}
           ${paid ? line("Date paid", dlong(i.paid_at)) : line("Due date", dlong(i.due_date))}
@@ -275,12 +276,13 @@ function showSOA(d, isAdmin) {
           ${amountLines}
           ${line(paid ? "Total paid" : "Total due", peso(total), "big")}
           <hr class="soa-sep">
-          ${line("Credits included", int(i.included_credits))}
-          ${line("Credits used", `${int(i.credits_used)} <span class="muted">(${int(i.messages_sent)} messages)</span>`)}
-          ${Number(i.overage_credits) > 0 ? line("Excess credits", int(i.overage_credits)) : line("Unused credits", int(unused))}
+          ${line("SMS included", int(i.included_credits))}
+          ${line("SMS used", int(i.credits_used))}
+          ${Number(i.overage_credits) > 0 ? line("Excess SMS (billed)", int(i.overage_credits)) : line("Remaining (no charge)", int(unused))}
         </div>
-        ${sys.length ? `<hr class="soa-sep"><div class="soa-sys">${sys.map((s) => `<div>${esc(s.name)}: ${int(s.credits)} credits · ${int(s.messages)} msgs</div>`).join("")}</div>` : ""}
+        ${sys.length ? `<hr class="soa-sep"><div class="soa-sys">${sys.map((s) => `<div>${esc(s.name)}: ${int(s.credits)} SMS</div>`).join("")}</div>` : ""}
         ${i.notes ? `<p class="soa-ps" style="margin-top:14px">${esc(i.notes)}</p>` : ""}
+        <p class="soa-foot" style="margin:14px 0 0">1 SMS = up to 160 characters. Longer messages count as 1 SMS per 153 characters. Failed messages are not counted.</p>
         <p class="soa-thanks">Thank you for your business!</p>
         <div class="soa-sign">${esc(b.business_owner || "")}${b.business_owner ? " · " : ""}${esc(b.business_name)}</div>
         ${!paid && !isVoid && b.payment_instructions ? `<p class="soa-ps">P.S. ${esc(b.payment_instructions)}</p>` : ""}
@@ -307,18 +309,18 @@ async function clientView() {
   app.innerHTML = `
     <header class="top"><div class="top-inner"><div class="brand"><span class="brand-dot">✉</span>SMS Service · ${esc(c.code)}</div></div></header>
     <main>
-      <div class="page-head"><div><h1>${esc(c.name)}</h1><div class="muted">SMS usage for ${monthLabel(today())}</div></div></div>
+      <div class="page-head"><div><h1>${esc(c.name)}</h1><div class="muted">SMS usage for ${monthLabel(today())} · ${esc(c.plan_name || "Minimum Plan")}: up to ${int(c.included_credits)} SMS/month, pay extra only beyond that</div></div></div>
       <div class="grid g4">
-        <div class="card stat"><div class="label">Credits used</div><div class="value num">${int(u.credits)}</div>
+        <div class="card stat"><div class="label">SMS used</div><div class="value num">${int(u.credits)}</div>
           ${usageBar(u.credits, c.included_credits)}<div class="sub">of ${int(c.included_credits)} included this month</div></div>
         <div class="card stat"><div class="label">Messages sent</div><div class="value num">${int(u.messages)}</div><div class="sub">${int(u.failed)} failed (not counted)</div></div>
-        <div class="card stat"><div class="label">Projected month-end</div><div class="value num">${int(proj)}</div><div class="sub">credits at current pace</div></div>
-        <div class="card stat"><div class="label">Monthly fee</div><div class="value num">${peso(c.monthly_fee)}</div><div class="sub">Excess: ${peso(c.overage_rate)}/credit</div></div>
+        <div class="card stat"><div class="label">Projected month-end</div><div class="value num">${int(proj)}</div><div class="sub">SMS at current pace</div></div>
+        <div class="card stat"><div class="label">${esc(c.plan_name || "Minimum Plan")}</div><div class="value num">${peso(c.monthly_fee)}</div><div class="sub">up to ${int(c.included_credits)} SMS · excess ${peso(c.overage_rate)}/SMS</div></div>
       </div>
       <div class="grid g2" style="margin-top:14px">
-        <div class="card"><h2>Last 30 days (credits per day)</h2><div class="chart">${chart(u.daily)}</div></div>
+        <div class="card"><h2>Last 30 days (SMS per day)</h2><div class="chart">${chart(u.daily)}</div></div>
         <div class="card"><h2>By system this month</h2>
-          <table><thead><tr><th>System</th><th class="r">Messages</th><th class="r">Credits</th></tr></thead><tbody>
+          <table><thead><tr><th>System</th><th class="r">Texts</th><th class="r">SMS used</th></tr></thead><tbody>
           ${u.bySystem.map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${int(s.messages)}</td><td class="r num">${int(s.credits)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No systems yet</td></tr>`}
           </tbody></table></div>
       </div>
@@ -404,7 +406,9 @@ async function overview(v, refresh = false) {
   const estCost = d.money.credits_used_all_time * avgCost;
   const margin = Number(m.billed) - estCost;
   v.innerHTML = `
-    <div class="page-head"><div><h1>Overview</h1><div class="muted">${monthLabel(today())}</div></div>
+    <div class="page-head"><div><h1>Overview</h1><div class="muted">${monthLabel(today())} ·
+      ${d.syncInfo?.core_sync_error ? `<span style="color:var(--bad)" title="${esc(d.syncInfo.core_sync_error)}">tdmh-core sync failed</span>`
+        : d.syncInfo?.core_synced_at ? `synced from tdmh-core ${dt(d.syncInfo.core_synced_at)}` : "not synced yet"}</div></div>
       <button class="btn" id="rf">Refresh</button></div>
     <div class="grid g4">
       <div class="card stat"><div class="label">Semaphore balance</div>
@@ -436,8 +440,8 @@ async function overview(v, refresh = false) {
         </div></div>`;
     }).join("")}
     <div class="card" style="margin-top:14px"><h2>Latest messages</h2><div class="table-wrap"><table>
-      <thead><tr><th>Time</th><th>System</th><th>Recipient</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
-      ${d.recent.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.system)}</td><td class="mono">${esc(r.recipient)}</td><td class="r num">${r.credits}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No messages yet</td></tr>`}
+      <thead><tr><th>Time</th><th>System</th><th>Type</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
+      ${d.recent.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.system)}</td><td>${r.event ? esc(r.event) : `<span class="mono">${esc(r.recipient)}</span>`}</td><td class="r num">${r.credits}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No messages yet</td></tr>`}
       </tbody></table></div></div>`;
   $("#rf").onclick = async () => {
     $("#rf").disabled = true;
@@ -452,7 +456,7 @@ async function messages(v) {
   const d = await api("messages", { ...msgFilter, size: 50 });
   const pages = Math.max(1, Math.ceil(d.total / d.size));
   v.innerHTML = `
-    <div class="page-head"><div><h1>Messages</h1><div class="muted">${int(d.total)} messages · ${int(d.credits)} credits</div></div></div>
+    <div class="page-head"><div><h1>Messages</h1><div class="muted">${int(d.total)} messages · ${int(d.credits)} credits · TDMH message text and numbers stay in tdmh-core (see SMS Ledger)</div></div></div>
     <form class="card row" id="mf" style="margin-bottom:14px;align-items:flex-end">
       <label class="f">System<select class="i" name="system_id"><option value="">All</option>
         ${cache.systems.map((s) => `<option value="${s.id}" ${msgFilter.system_id === s.id ? "selected" : ""}>${esc(s.client_code)} · ${esc(s.name)}</option>`).join("")}</select></label>
@@ -460,13 +464,14 @@ async function messages(v) {
         <option value="">All</option><option value="ok" ${msgFilter.status === "ok" ? "selected" : ""}>Sent</option><option value="failed" ${msgFilter.status === "failed" ? "selected" : ""}>Failed</option></select></label>
       <label class="f">From<input class="i" type="date" name="from" value="${esc(msgFilter.from || "")}"></label>
       <label class="f">To<input class="i" type="date" name="to" value="${esc(msgFilter.to || "")}"></label>
-      <label class="f" style="flex:1;min-width:180px">Search<input class="i" name="q" placeholder="Number or text" value="${esc(msgFilter.q || "")}"></label>
+      <label class="f" style="flex:1;min-width:180px">Search<input class="i" name="q" placeholder="SMS type (e.g. trip), number or text" value="${esc(msgFilter.q || "")}"></label>
       <button class="btn primary">Filter</button>
     </form>
     <div class="card" style="padding:6px"><div class="table-wrap"><table>
-      <thead><tr><th>Time</th><th>System</th><th>Recipient</th><th>Message</th><th class="r">Parts</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
-      ${d.rows.map((r) => `<tr><td style="white-space:nowrap">${dt(r.created_at)}</td><td>${esc(r.system)}</td><td class="mono">${esc(r.recipient)}${r.network ? `<div class="muted" style="font-size:11.5px">${esc(r.network)}</div>` : ""}</td>
-        <td class="msg-cell">${esc(r.message)}${r.error ? `<div style="color:var(--bad);font-size:12px;margin-top:4px">${esc(r.error)}</div>` : ""}</td>
+      <thead><tr><th>Time</th><th>System</th><th>Type / message</th><th>Recipient</th><th class="r">Parts</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
+      ${d.rows.map((r) => `<tr><td style="white-space:nowrap">${dt(r.created_at)}</td><td>${esc(r.system)}</td>
+        <td class="msg-cell">${r.source === "core" ? `<span class="pill neutral">${esc(r.event || "sms")}</span>` : esc(r.message)}${r.error ? `<div style="color:var(--bad);font-size:12px;margin-top:4px">${esc(r.error)}</div>` : ""}</td>
+        <td class="mono">${r.source === "core" ? `<span class="muted">—</span>` : esc(r.recipient)}${r.network ? `<div class="muted" style="font-size:11.5px">${esc(r.network)}</div>` : ""}</td>
         <td class="r num">${r.segments}${r.encoding === "UNICODE" ? `<div class="muted" style="font-size:11px">unicode</div>` : ""}</td>
         <td class="r num">${r.credits}${r.priority ? `<div class="muted" style="font-size:11px">priority</div>` : ""}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">No messages</td></tr>`}
       </tbody></table></div></div>
@@ -499,21 +504,21 @@ function showKey(name, key) {
 async function systems(v) {
   await loadRefs();
   v.innerHTML = `
-    <div class="page-head"><div><h1>Systems</h1><div class="muted">Each system that sends SMS gets its own key, so usage is tracked per system.</div></div>
-      <button class="btn primary" id="add">+ Add system</button></div>
+    <div class="page-head"><div><h1>Systems</h1><div class="muted">TDMH systems are synced automatically from tdmh-core's SMS log. Keys are only for new clients that send through SMS Hub directly.</div></div>
+      <button class="btn primary" id="add">+ Add API system</button></div>
     <div class="card" style="padding:6px"><div class="table-wrap"><table>
       <thead><tr><th>Client</th><th>System</th><th>Key</th><th class="r">This month</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>
-      ${cache.systems.map((s) => `<tr><td>${esc(s.client_code)}</td><td style="font-weight:600">${esc(s.name)}</td><td class="mono muted">${esc(s.key_prefix)}…</td>
+      ${cache.systems.map((s) => `<tr><td>${esc(s.client_code)}</td><td style="font-weight:600">${esc(s.name)}</td><td class="mono muted">${s.source_code ? `<span class="pill neutral">synced · ${esc(s.source_code)}</span>` : esc(s.key_prefix) + "…"}</td>
         <td class="r num">${int(s.month_credits)} cr<div class="muted" style="font-size:12px">${int(s.month_messages)} msgs</div></td>
         <td>${dt(s.last_used_at)}</td><td>${s.active ? `<span class="pill ok">Active</span>` : `<span class="pill neutral">Disabled</span>`}</td>
         <td class="r" style="white-space:nowrap">
           <button class="btn sm" data-ren="${s.id}">Rename</button>
-          <button class="btn sm" data-rot="${s.id}">Rotate key</button>
-          <button class="btn sm ${s.active ? "danger" : ""}" data-tog="${s.id}" data-a="${s.active ? 0 : 1}">${s.active ? "Disable" : "Enable"}</button></td></tr>`).join("")
+          ${s.source_code ? "" : `<button class="btn sm" data-rot="${s.id}">Rotate key</button>
+          <button class="btn sm ${s.active ? "danger" : ""}" data-tog="${s.id}" data-a="${s.active ? 0 : 1}">${s.active ? "Disable" : "Enable"}</button>`}</td></tr>`).join("")
         || `<tr><td colspan="7" class="empty">No systems yet. Add one for each app that sends SMS (VTS, Maintenance Hub, Helpdesk…).</td></tr>`}
       </tbody></table></div></div>
-    <div class="card" style="margin-top:14px"><h2>How a system sends SMS</h2>
-      <p class="muted" style="margin-top:0">Replace the direct Semaphore call in each system with this. Same parameters, but no Semaphore key in the page.</p>
+    <div class="card" style="margin-top:14px"><h2>For other clients: sending through SMS Hub</h2>
+      <p class="muted" style="margin-top:0">TDMH doesn't need this — its systems already send through tdmh-core. A new client's system would call this with its own key.</p>
 <pre class="code">await fetch("${FN}/sms-send", {
   method: "POST",
   headers: { "Content-Type": "application/json", "x-api-key": "smsk_…" },
@@ -660,12 +665,13 @@ async function clients(v) {
       <div class="form-grid">
         <label class="f">Code<input class="i" name="code" value="${esc(c.code || "")}" required></label>
         <label class="f">Name<input class="i" name="name" value="${esc(c.name || "")}" required></label>
+        <label class="f">Plan name<input class="i" name="plan_name" value="${esc(c.plan_name || "Minimum Plan")}"></label>
         <label class="f">Address<input class="i" name="address" value="${esc(c.address || "")}"></label>
         <label class="f">Attention (contact)<input class="i" name="contact_name" value="${esc(c.contact_name || "")}"></label>
         <label class="f">Contact email<input class="i" name="contact_email" value="${esc(c.contact_email || "")}"></label>
         <label class="f">Monthly fee (₱)<input class="i" type="number" step="0.01" name="monthly_fee" value="${c.monthly_fee ?? 5600}"></label>
-        <label class="f">Included credits / month<input class="i" type="number" name="included_credits" value="${c.included_credits ?? 10000}"></label>
-        <label class="f">Excess rate (₱ / credit)<input class="i" type="number" step="0.0001" name="overage_rate" value="${c.overage_rate ?? 0.56}"></label>
+        <label class="f">Included SMS / month<input class="i" type="number" name="included_credits" value="${c.included_credits ?? 10000}"></label>
+        <label class="f">Excess rate (₱ / SMS)<input class="i" type="number" step="0.0001" name="overage_rate" value="${c.overage_rate ?? 0.56}"></label>
         <label class="f">Days until due<input class="i" type="number" name="due_days" value="${c.due_days ?? 15}"></label>
         <label class="f">Status<select class="i" name="active"><option value="1" ${c.active !== false ? "selected" : ""}>Active</option><option value="0" ${c.active === false ? "selected" : ""}>Inactive</option></select></label>
       </div>
