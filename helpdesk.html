@@ -1198,7 +1198,7 @@ async function renderDashboard() {
   // Category quick access — for filing (everyone can file). Requesters see this as a
   // shortcut to raise a ticket; the count badge is hidden for them (no team view).
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:24px;">'
-  S.categories.forEach(cat => {
+  S.categories.filter(catAllowedForMe).forEach(cat => {
     const count = isIT ? tickets.filter(t => t.category_id === cat.id && !['resolved','closed','cancelled'].includes(t.status)).length : 0
     html += '<div onclick="openTicketFormWithCategory(\'' + cat.id + '\')" style="background:var(--surf1);border:1px solid var(--bdr);border-radius:12px;padding:14px;cursor:pointer;text-align:center;" class="card-hover">'
     html += '<div style="font-size:22px;margin-bottom:6px;">' + cat.icon + '</div>'
@@ -1478,6 +1478,50 @@ function openTicketForm(categoryId, ticketType) {
   openModal('ticketFormModal')
 }
 
+// ═══ SPECIAL REQUEST CATEGORIES ═══
+// Agimat Uploads → pick which sheet to upload; WiFi Voucher → Admitting only, how many codes.
+// The choice is saved in it_tickets.request_meta so the request can be processed automatically.
+const AGIMAT_UPLOADS = [['supply','Supply Upload'],['hr','HR Upload'],['service','Service Upload'],['general','General Upload'],['schedule','Schedule Upload']]
+function catAllowedForMe(c) {
+  if (!c.allowed_dept_ids || !c.allowed_dept_ids.length) return true
+  if (['technician','supervisor','admin'].includes(S.user.it_role)) return true
+  return c.allowed_dept_ids.includes(S.user.dept_id)
+}
+function tfCatChanged() {
+  const cat = S.categories.find(c => c.id === document.getElementById('tf_cat')?.value)
+  const box = document.getElementById('tf_extra'); if (!box) return
+  const slug = cat && cat.slug
+  let h = ''
+  if (slug === 'agimat_upload') {
+    h = '<div class="field"><label>Anong upload? <span style="color:var(--red);">*</span></label><select id="tf_agimat" onchange="tfAutoSubject()"><option value="">— Piliin —</option>'
+      + AGIMAT_UPLOADS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select>'
+      + '<div style="font-size:11px;color:var(--txt3);margin-top:3px;">Siguraduhing tapos at tama na ang laman ng sheet bago mag-submit.</div></div>'
+  } else if (slug === 'wifi_voucher') {
+    h = '<div class="field"><label>Ilang voucher?</label><input type="number" id="tf_vcount" value="20" disabled style="background:var(--bg-2,#f1f3f5);cursor:not-allowed;"><div style="font-size:12px;color:var(--text-3,#888);margin-top:4px;">Fixed na 20 codes bawat request.</div></div>'
+  }
+  box.innerHTML = h
+  // these requests do not need an asset
+  const asset = document.getElementById('tf_asset'); if (asset) asset.closest('.field').style.display = (slug === 'agimat_upload' || slug === 'wifi_voucher') ? 'none' : ''
+  tfAutoSubject()
+}
+function tfAutoSubject() {
+  const cat = S.categories.find(c => c.id === document.getElementById('tf_cat')?.value)
+  const subj = document.getElementById('tf_subject'), desc = document.getElementById('tf_desc')
+  if (!cat || !subj) return
+  let auto = ''
+  if (cat.slug === 'agimat_upload') { const v = document.getElementById('tf_agimat')?.value; const l = (AGIMAT_UPLOADS.find(x => x[0] === v) || [])[1]; auto = l ? 'Agimat ' + l : '' }
+  if (cat.slug === 'wifi_voucher') auto = 'WiFi Voucher — 20 codes'
+  if (auto && (!subj.value.trim() || subj.dataset.auto === '1')) { subj.value = auto; subj.dataset.auto = '1' }
+  if (auto && desc && (!desc.value.trim() || desc.dataset.auto === '1')) { desc.value = auto; desc.dataset.auto = '1' }
+}
+function requestMetaHtml(t) {
+  const m = t.request_meta || {}
+  const out = []
+  if (m.agimat_upload) out.push('📤 Agimat: <b>' + ((AGIMAT_UPLOADS.find(x => x[0] === m.agimat_upload) || [])[1] || m.agimat_upload) + '</b>')
+  if (m.voucher_count) out.push('📶 WiFi vouchers: <b>' + Number(m.voucher_count) + '</b>')
+  return out.length ? '<div style="background:var(--accent-a);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;">' + out.join(' · ') + '</div>' : ''
+}
+
 function openTicketFormWithCategory(catId) { openTicketForm(catId) }
 
 function renderTicketForm(categoryId) {
@@ -1489,12 +1533,12 @@ function renderTicketForm(categoryId) {
   html += '</div></div>'
 
   html += '<div class="field"><label>Subject <span style="color:var(--red);">*</span></label>'
-  html += '<input type="text" id="tf_subject" placeholder="Brief description of the issue"></div>'
+  html += '<input type="text" id="tf_subject" placeholder="Brief description of the issue" oninput="this.dataset.auto=\'\'"></div>'
 
   html += '<div class="field-row">'
-  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="tf_cat">'
+  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="tf_cat" onchange="tfCatChanged()">'
   html += '<option value="">— Select Category —</option>'
-  S.categories.forEach(c => {
+  S.categories.filter(catAllowedForMe).forEach(c => {
     const sel = c.id === categoryId ? ' selected' : ''
     html += '<option value="' + c.id + '"' + sel + '>' + c.icon + ' ' + c.name + '</option>'
   })
@@ -1505,6 +1549,7 @@ function renderTicketForm(categoryId) {
   })
   html += '</select></div>'
   html += '</div>'
+  html += '<div id="tf_extra"></div>'
 
   html += '<div class="field-row">'
   html += '<div class="field"><label>Department</label><select id="tf_dept">'
@@ -1519,13 +1564,14 @@ function renderTicketForm(categoryId) {
   html += '</div>'
 
   html += '<div class="field"><label>Description <span style="color:var(--red);">*</span></label>'
-  html += '<textarea id="tf_desc" placeholder="Describe the issue in detail. Include any error messages, steps to reproduce, etc." rows="4"></textarea></div>'
+  html += '<textarea id="tf_desc" placeholder="Describe the issue in detail. Include any error messages, steps to reproduce, etc." rows="4" oninput="this.dataset.auto=\'\'"></textarea></div>'
 
   html += '<div class="field"><label>Attachments (optional)</label>'
   html += '<input type="file" id="tf_files" multiple accept="image/*,.pdf,.doc,.docx" style="color:var(--txt2);font-size:13px;">'
   html += '<div style="font-size:11px;color:var(--txt3);margin-top:3px;">Images, PDFs accepted. Max 5MB each.</div></div>'
 
   document.getElementById('ticketFormBody').innerHTML = html
+  if (categoryId) tfCatChanged()
 }
 
 // ═══════════════════════════════════
@@ -1796,6 +1842,16 @@ async function submitTicket() {
   if (!subject) { showToast('error','Validation','Please enter a subject.'); return }
   if (!catId) { showToast('error','Validation','Please select a category.'); return }
   if (!desc) { showToast('error','Validation','Please describe the issue.'); return }
+  const catSel = S.categories.find(c => c.id === catId)
+  const requestMeta = {}
+  if (catSel && catSel.slug === 'agimat_upload') {
+    const v = document.getElementById('tf_agimat')?.value
+    if (!v) { showToast('error','Validation','Piliin kung anong Agimat upload.'); return }
+    requestMeta.agimat_upload = v
+  }
+  if (catSel && catSel.slug === 'wifi_voucher') {
+    requestMeta.voucher_count = 20
+  }
 
   try {
     const { data: numData } = await SB.rpc('generate_it_ticket_no')
@@ -1824,20 +1880,21 @@ async function submitTicket() {
       asset_no: assetId ? assetNo : null,
       sla_response_due: slaResponse?.toISOString() || null,
       sla_resolution_due: slaResolution?.toISOString() || null,
-      status: 'open', source_system: 'manual'
+      status: 'open', source_system: 'manual', request_meta: requestMeta
     }).select().single()
     if (error) throw error
 
-    // Notify IT technicians
+    // Notify IT technicians (not for requests the system handles by itself: WiFi Voucher / Agimat Upload)
+    const autoHandled = catSel && ['wifi_voucher','agimat_upload'].includes(catSel.slug)
     const itStaff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.it_role) && u.phone && u.sms_it !== false)
-    if (itStaff.length > 0) {
+    if (itStaff.length > 0 && !autoHandled) {
       const smsMsg = '[TDMH IT] ' + (priority === 'critical' ? '🚨 CRITICAL ' : '') +
         'New ticket ' + ticketId + ': "' + subject + '" from ' + S.user.full_name.split(' ')[0]
       sendSMS(itStaff.map(u => u.phone), smsMsg)
     }
 
     closeModal('ticketFormModal')
-    showToast('success','Ticket Submitted 🖥️', ticketId + ' — IT team has been notified.')
+    showToast('success','Ticket Submitted 🖥️', ticketId + (autoHandled ? ' — awtomatiko itong gagawin; makakatanggap ka ng abiso pag tapos na.' : ' — IT team has been notified.'))
     // Upload optional photo (first image from attachments, compressed)
     const files = document.getElementById('tf_files')?.files
     if (files && files.length) {
@@ -2333,6 +2390,7 @@ async function viewTicket(ticketId) {
   if (t.resolved_at) body += iF('Resolved At', formatDate(t.resolved_at))
   body += '</div>'
 
+  body += requestMetaHtml(t)
   // Tagged helpers ("kasama")
   if (teamIds.length || canTag) {
     body += '<div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
