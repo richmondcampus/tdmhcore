@@ -466,6 +466,7 @@ html[data-theme="dark"] { --led-glow:.8;  --console:#0A0C18; --on-console:#E8EAF
 .it-duty{display:flex;align-items:center;gap:10px;margin-top:18px;padding:10px 12px;background:var(--surf2);border:1px solid var(--bdr);font-size:12.5px;color:var(--txt2)}
 .it-duty[hidden]{display:none}
 .it-duty .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-a);flex:none}
+.it-duty .dot.off{background:var(--txt3);box-shadow:0 0 0 3px var(--surf3)}
 .it-duty .w{min-width:0}.it-duty b{display:block;color:var(--txt);font-size:13.5px}
 .it-duty .t{margin-left:auto;text-align:right;line-height:1.5;font-family:var(--it-mono);font-size:11px;color:var(--txt3);white-space:nowrap}
 .it-fix{background:var(--surf1);border:1px solid var(--bdr2);box-shadow:var(--shadow2);padding:18px 20px 8px}
@@ -634,27 +635,29 @@ html[data-theme="dark"] { --led-glow:.8;  --console:#0A0C18; --on-console:#E8EAF
 
 <!-- LINK ASSET MODAL -->
 <div class="modal-overlay" id="linkAssetModal">
-  <div class="modal" style="max-width:480px;">
+  <div class="modal" style="max-width:520px;">
     <div class="modal-header">
-      <h3>🏷️ Link Asset to Ticket</h3>
+      <h3 id="linkAssetTitle">🏷️ Link Asset to Ticket</h3>
       <button class="modal-close" onclick="closeLinkAsset()">✕</button>
     </div>
     <div class="modal-body">
-      <p style="font-size:13px;color:var(--txt2);margin-bottom:14px;">Scan the asset QR code or enter the asset number manually.</p>
+      <p id="linkAssetIntro" style="font-size:13px;color:var(--txt2);margin-bottom:14px;">Scan the asset QR code, or search by asset no., name, serial, brand or location.</p>
       <div id="link_scanner_wrap" style="border-radius:12px;overflow:hidden;background:#000;margin-bottom:12px;display:none;">
         <div id="link_qr_reader"></div>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <input type="text" id="link_asset_input" placeholder="Asset No. e.g. AST-IT-2026-0001"
+        <input type="text" id="link_asset_input" placeholder="Hal. AST-IT-2026-0001, printer, serial…" autocomplete="off"
           style="flex:1;padding:9px 13px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:9px;color:var(--txt);font-family:inherit;font-size:13px;outline:none;"
           onkeydown="if(event.key==='Enter')lookupLinkAsset()">
-        <button class="btn btn-ghost btn-sm" onclick="toggleLinkScanner()">📷</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleLinkScanner()" title="Scan QR">📷</button>
         <button class="btn btn-primary btn-sm" onclick="lookupLinkAsset()">Search</button>
       </div>
-      <div id="link_asset_preview" style="display:none;background:var(--surf2);border:1px solid var(--bdr2);border-radius:10px;padding:14px;"></div>
+      <div id="link_asset_preview" style="display:none;background:var(--surf2);border:1px solid var(--bdr2);border-radius:10px;padding:14px;margin-bottom:12px;"></div>
+      <div id="link_asset_list"></div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="flex-wrap:wrap;">
       <button class="btn btn-ghost" onclick="closeLinkAsset()">Cancel</button>
+      <button class="btn btn-ghost" id="linkAssetSkipBtn" style="display:none;" onclick="skipLinkAndResolve()">Laktawan → I-resolve</button>
       <button class="btn btn-primary" id="linkAssetConfirmBtn" style="display:none;" onclick="confirmLinkAsset()">🔗 Link Asset</button>
     </div>
   </div>
@@ -1057,6 +1060,70 @@ const PAGE_TITLES = {
   analytics:'Analytics', sla_report:'SLA Report', reports:'Reports', knowledge_base:'Knowledge Base', how_to:'How-To Guide'
 }
 
+// ═══ WHO CAN WORK A TICKET + TAGGING ("kasama") ═══
+// A technician can only work tickets assigned to them or where they are TAGGED by the assignee / an admin.
+// Admin and supervisor can work any ticket. Unassigned tickets can be claimed by any IT staff.
+// The database enforces the same rule (trg_guard_ticket_owner), so this is not only a UI restriction.
+S.myTagged = new Set()
+async function loadMyTagged() {
+  if (!['technician','supervisor','admin'].includes(S.user && S.user.it_role)) return
+  try {
+    const { data } = await SB.from('it_ticket_team').select('ticket_id').eq('user_id', S.user.id)
+    S.myTagged = new Set((data || []).map(r => r.ticket_id))
+  } catch (_) {}
+}
+function itIsManager() { return ['supervisor','admin'].includes(S.user && S.user.it_role) }
+function canWorkOn(t) {
+  if (!t || !['technician','supervisor','admin'].includes(S.user.it_role)) return false
+  if (itIsManager()) return true
+  if (!t.assigned_to) return false
+  return t.assigned_to === S.user.id || S.myTagged.has(t.id)
+}
+const tagEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+async function openTagModal(ticketId) {
+  const { data: t } = await SB.from('it_tickets').select('id,subject,assigned_to,status').eq('id', ticketId).single()
+  if (!t) return
+  if (!(t.assigned_to === S.user.id || itIsManager())) { showToast('error', 'Hindi pwede', 'Ang naka-assign o admin lang ang pwedeng mag-tag.'); return }
+  const { data: team } = await SB.from('it_ticket_team').select('user_id').eq('ticket_id', ticketId)
+  const cur = new Set((team || []).map(x => x.user_id))
+  const staff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.it_role) && u.id !== t.assigned_to)
+  let html = '<div style="font-size:13px;color:var(--txt2);margin-bottom:12px;">Piliin ang IT staff na tutulong sa ticket na ito. Pwede na rin nilang i-update at i-resolve ang ticket, at makakatanggap sila ng abiso.</div>'
+  html += '<div style="display:flex;flex-direction:column;gap:6px;">'
+  if (!staff.length) html += '<div style="color:var(--txt3);font-size:13px;">Walang ibang IT staff.</div>'
+  staff.forEach(u => {
+    html += '<label style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;cursor:pointer;">'
+      + '<input type="checkbox" class="tag-chk" value="' + u.id + '"' + (cur.has(u.id) ? ' checked' : '') + ' style="width:16px;height:16px;">'
+      + '<div><div style="font-size:13px;font-weight:600;">' + tagEsc(u.full_name) + '</div><div style="font-size:11px;color:var(--txt2);">' + tagEsc(u.it_role) + '</div></div></label>'
+  })
+  html += '</div>'
+  document.getElementById('confirmTitle').textContent = '🏷️ I-tag ang kasama — ' + ticketId
+  document.getElementById('confirmMsg').innerHTML = html
+  const ok = document.getElementById('confirmOkBtn')
+  ok.textContent = 'I-save'
+  ok.onclick = async () => {
+    const sel = new Set([...document.querySelectorAll('#confirmModal .tag-chk:checked')].map(c => c.value))
+    const add = [...sel].filter(id => !cur.has(id)), del = [...cur].filter(id => !sel.has(id))
+    try {
+      if (del.length) { const { error } = await SB.from('it_ticket_team').delete().eq('ticket_id', ticketId).in('user_id', del); if (error) throw error }
+      if (add.length) { const { error } = await SB.from('it_ticket_team').insert(add.map(uid => ({ ticket_id: ticketId, user_id: uid, added_by: S.user.id }))); if (error) throw error }
+      const nm = id => (S.users.find(u => u.id === id) || {}).full_name || 'staff'
+      if (add.length || del.length) {
+        await SB.from('it_ticket_replies').insert({ ticket_id: ticketId, author_id: S.user.id, is_internal: true,
+          body: '🏷️ ' + [add.length ? 'Na-tag para tumulong: ' + add.map(nm).join(', ') : '', del.length ? 'Inalis sa tag: ' + del.map(nm).join(', ') : ''].filter(Boolean).join(' · ') })
+      }
+      for (const uid of add) {
+        const u = S.users.find(x => x.id === uid)
+        try { await SB.from('notifications').insert({ user_id: uid, title: '🏷️ Na-tag ka sa ' + ticketId, body: S.user.full_name + ' ay humihingi ng tulong: ' + (t.subject || ''), type: 'info', source_system: 'it', source_ref_type: 'ticket', source_ref_id: ticketId }) } catch (_) {}
+        if (u && u.phone && u.sms_it !== false) { try { sendSMS([u.phone], '[TDMH IT] Na-tag ka ni ' + S.user.full_name + ' sa ticket ' + ticketId + ' para tumulong. Pakitingnan ang Helpdesk.') } catch (_) {} }
+      }
+      closeModal('confirmModal')
+      showToast('success', 'Na-save', add.length ? 'Na-tag at na-abisuhan: ' + add.map(nm).join(', ') : 'Na-update ang tag.')
+      viewTicket(ticketId)
+    } catch (e) { showToast('error', 'Error', e.message || String(e)) }
+  }
+  openModal('confirmModal')
+}
+
 function showPage(page) {
   // Same ticket list again (e.g. a live update): keep it on screen so search, filters and scroll survive
   const refreshingList = page === S.page && !!document.getElementById('ticketListWrap')
@@ -1074,7 +1141,7 @@ function showPage(page) {
     analytics: renderAnalytics, sla_report: renderSLAReport, reports: renderReports,
     knowledge_base: renderKnowledgeBase, how_to: renderHowTo, audit_log: renderAuditLog
   }
-  if (pages[page]) pages[page]()
+  if (pages[page]) loadMyTagged().then(() => pages[page]())
 }
 
 // ═══ DASHBOARD ═══
@@ -1131,7 +1198,7 @@ async function renderDashboard() {
   // Category quick access — for filing (everyone can file). Requesters see this as a
   // shortcut to raise a ticket; the count badge is hidden for them (no team view).
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:24px;">'
-  S.categories.forEach(cat => {
+  S.categories.filter(catAllowedForMe).forEach(cat => {
     const count = isIT ? tickets.filter(t => t.category_id === cat.id && !['resolved','closed','cancelled'].includes(t.status)).length : 0
     html += '<div onclick="openTicketFormWithCategory(\'' + cat.id + '\')" style="background:var(--surf1);border:1px solid var(--bdr);border-radius:12px;padding:14px;cursor:pointer;text-align:center;" class="card-hover">'
     html += '<div style="font-size:22px;margin-bottom:6px;">' + cat.icon + '</div>'
@@ -1177,7 +1244,7 @@ function ticketRow(t) {
   let quickBtn = ''
   if (isIT && t.status === 'open')
     quickBtn = '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();quickClaimStartIT(\'' + t.id + '\')" style="margin-top:8px;width:100%;">⚡ Claim & Start</button>'
-  else if (isMe && t.status === 'in_progress')
+  else if (canWorkOn(t) && t.status === 'in_progress')
     quickBtn = '<button class="btn btn-success btn-sm" onclick="event.stopPropagation();quickResolveIT(\'' + t.id + '\')" style="margin-top:8px;width:100%;">✅ Mark as Resolved</button>'
 
   return '<div class="ticket-card priority-' + t.priority + '" onclick="viewTicket(\'' + t.id + '\')">' +
@@ -1226,9 +1293,15 @@ async function renderAllTickets() {
   renderTicketList(tickets, 'All Tickets')
 }
 async function renderAssignedMe() {
-  const tickets = await loadTickets({ assigned_to: S.user.id })
+  let tickets = await loadTickets({ assigned_to: S.user.id })
+  // plus tickets where I am tagged to help
+  const tagged = [...S.myTagged].filter(id => !tickets.some(t => t.id === id))
+  if (tagged.length) {
+    const { data: more } = await SB.from('it_tickets').select('*').in('id', tagged)
+    tickets = tickets.concat(more || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+  }
   S.tickets = tickets
-  renderTicketList(tickets, 'Assigned to Me')
+  renderTicketList(tickets, 'Assigned to Me / Naka-tag')
 }
 
 function buildTicketTable(tickets) {
@@ -1266,7 +1339,7 @@ function buildTicketTable(tickets) {
       tableHTML += '<button class="btn btn-primary btn-sm" onclick="quickClaimStartIT(\'' + t.id + '\')" title="Claim and start">⚡ Start</button> '
       tableHTML += '<button class="btn btn-ghost btn-sm" onclick="quickClaimIT(\'' + t.id + '\')" title="Claim only">👤</button>'
       tableHTML += '</td>'
-    } else if (canActRow && ['assigned','in_progress','pending_user'].includes(t.status)) {
+    } else if (canActRow && canWorkOn(t) && ['assigned','in_progress','pending_user'].includes(t.status)) {
       tableHTML += '<td onclick="event.stopPropagation()" style="white-space:nowrap;">'
       tableHTML += '<button class="btn btn-success btn-sm" onclick="quickResolveIT(\'' + t.id + '\')" title="Mark resolved">✅ Resolve</button>'
       tableHTML += '</td>'
@@ -1295,7 +1368,7 @@ function buildTicketTable(tickets) {
       cardsHTML += '<button class="btn btn-primary btn-sm" style="flex:1;" onclick="quickClaimStartIT(\'' + t.id + '\')">⚡ Claim & Start</button>'
       cardsHTML += '<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="quickClaimIT(\'' + t.id + '\')">👤 Claim</button>'
       cardsHTML += '</div>'
-    } else if (canAct && ['assigned','in_progress','pending_user'].includes(t.status)) {
+    } else if (canAct && canWorkOn(t) && ['assigned','in_progress','pending_user'].includes(t.status)) {
       // Active/claimed → resolve (guard handles open parts requests)
       cardsHTML += '<div style="display:flex;gap:6px;margin-top:10px;" onclick="event.stopPropagation()">'
       cardsHTML += '<button class="btn btn-success btn-sm" style="flex:1;" onclick="quickResolveIT(\'' + t.id + '\')">✅ Resolve</button>'
@@ -1405,6 +1478,50 @@ function openTicketForm(categoryId, ticketType) {
   openModal('ticketFormModal')
 }
 
+// ═══ SPECIAL REQUEST CATEGORIES ═══
+// Agimat Uploads → pick which sheet to upload; WiFi Voucher → Admitting only, how many codes.
+// The choice is saved in it_tickets.request_meta so the request can be processed automatically.
+const AGIMAT_UPLOADS = [['supply','Supply Upload'],['hr','HR Upload'],['service','Service Upload'],['general','General Upload'],['schedule','Schedule Upload']]
+function catAllowedForMe(c) {
+  if (!c.allowed_dept_ids || !c.allowed_dept_ids.length) return true
+  if (['technician','supervisor','admin'].includes(S.user.it_role)) return true
+  return c.allowed_dept_ids.includes(S.user.dept_id)
+}
+function tfCatChanged() {
+  const cat = S.categories.find(c => c.id === document.getElementById('tf_cat')?.value)
+  const box = document.getElementById('tf_extra'); if (!box) return
+  const slug = cat && cat.slug
+  let h = ''
+  if (slug === 'agimat_upload') {
+    h = '<div class="field"><label>Anong upload? <span style="color:var(--red);">*</span></label><select id="tf_agimat" onchange="tfAutoSubject()"><option value="">— Piliin —</option>'
+      + AGIMAT_UPLOADS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select>'
+      + '<div style="font-size:11px;color:var(--txt3);margin-top:3px;">Siguraduhing tapos at tama na ang laman ng sheet bago mag-submit.</div></div>'
+  } else if (slug === 'wifi_voucher') {
+    h = '<div class="field"><label>Ilang voucher? <span style="color:var(--red);">*</span></label><input type="number" id="tf_vcount" min="1" max="100" value="20" oninput="tfAutoSubject()"></div>'
+  }
+  box.innerHTML = h
+  // these requests do not need an asset
+  const asset = document.getElementById('tf_asset'); if (asset) asset.closest('.field').style.display = (slug === 'agimat_upload' || slug === 'wifi_voucher') ? 'none' : ''
+  tfAutoSubject()
+}
+function tfAutoSubject() {
+  const cat = S.categories.find(c => c.id === document.getElementById('tf_cat')?.value)
+  const subj = document.getElementById('tf_subject'), desc = document.getElementById('tf_desc')
+  if (!cat || !subj) return
+  let auto = ''
+  if (cat.slug === 'agimat_upload') { const v = document.getElementById('tf_agimat')?.value; const l = (AGIMAT_UPLOADS.find(x => x[0] === v) || [])[1]; auto = l ? 'Agimat ' + l : '' }
+  if (cat.slug === 'wifi_voucher') auto = 'WiFi Voucher — ' + (Number(document.getElementById('tf_vcount')?.value) || 20) + ' codes'
+  if (auto && (!subj.value.trim() || subj.dataset.auto === '1')) { subj.value = auto; subj.dataset.auto = '1' }
+  if (auto && desc && (!desc.value.trim() || desc.dataset.auto === '1')) { desc.value = auto; desc.dataset.auto = '1' }
+}
+function requestMetaHtml(t) {
+  const m = t.request_meta || {}
+  const out = []
+  if (m.agimat_upload) out.push('📤 Agimat: <b>' + ((AGIMAT_UPLOADS.find(x => x[0] === m.agimat_upload) || [])[1] || m.agimat_upload) + '</b>')
+  if (m.voucher_count) out.push('📶 WiFi vouchers: <b>' + Number(m.voucher_count) + '</b>')
+  return out.length ? '<div style="background:var(--accent-a);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;">' + out.join(' · ') + '</div>' : ''
+}
+
 function openTicketFormWithCategory(catId) { openTicketForm(catId) }
 
 function renderTicketForm(categoryId) {
@@ -1416,12 +1533,12 @@ function renderTicketForm(categoryId) {
   html += '</div></div>'
 
   html += '<div class="field"><label>Subject <span style="color:var(--red);">*</span></label>'
-  html += '<input type="text" id="tf_subject" placeholder="Brief description of the issue"></div>'
+  html += '<input type="text" id="tf_subject" placeholder="Brief description of the issue" oninput="this.dataset.auto=\'\'"></div>'
 
   html += '<div class="field-row">'
-  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="tf_cat">'
+  html += '<div class="field"><label>Category <span style="color:var(--red);">*</span></label><select id="tf_cat" onchange="tfCatChanged()">'
   html += '<option value="">— Select Category —</option>'
-  S.categories.forEach(c => {
+  S.categories.filter(catAllowedForMe).forEach(c => {
     const sel = c.id === categoryId ? ' selected' : ''
     html += '<option value="' + c.id + '"' + sel + '>' + c.icon + ' ' + c.name + '</option>'
   })
@@ -1432,6 +1549,7 @@ function renderTicketForm(categoryId) {
   })
   html += '</select></div>'
   html += '</div>'
+  html += '<div id="tf_extra"></div>'
 
   html += '<div class="field-row">'
   html += '<div class="field"><label>Department</label><select id="tf_dept">'
@@ -1446,13 +1564,14 @@ function renderTicketForm(categoryId) {
   html += '</div>'
 
   html += '<div class="field"><label>Description <span style="color:var(--red);">*</span></label>'
-  html += '<textarea id="tf_desc" placeholder="Describe the issue in detail. Include any error messages, steps to reproduce, etc." rows="4"></textarea></div>'
+  html += '<textarea id="tf_desc" placeholder="Describe the issue in detail. Include any error messages, steps to reproduce, etc." rows="4" oninput="this.dataset.auto=\'\'"></textarea></div>'
 
   html += '<div class="field"><label>Attachments (optional)</label>'
   html += '<input type="file" id="tf_files" multiple accept="image/*,.pdf,.doc,.docx" style="color:var(--txt2);font-size:13px;">'
   html += '<div style="font-size:11px;color:var(--txt3);margin-top:3px;">Images, PDFs accepted. Max 5MB each.</div></div>'
 
   document.getElementById('ticketFormBody').innerHTML = html
+  if (categoryId) tfCatChanged()
 }
 
 // ═══════════════════════════════════
@@ -1723,6 +1842,18 @@ async function submitTicket() {
   if (!subject) { showToast('error','Validation','Please enter a subject.'); return }
   if (!catId) { showToast('error','Validation','Please select a category.'); return }
   if (!desc) { showToast('error','Validation','Please describe the issue.'); return }
+  const catSel = S.categories.find(c => c.id === catId)
+  const requestMeta = {}
+  if (catSel && catSel.slug === 'agimat_upload') {
+    const v = document.getElementById('tf_agimat')?.value
+    if (!v) { showToast('error','Validation','Piliin kung anong Agimat upload.'); return }
+    requestMeta.agimat_upload = v
+  }
+  if (catSel && catSel.slug === 'wifi_voucher') {
+    const n = Math.round(Number(document.getElementById('tf_vcount')?.value) || 0)
+    if (n < 1 || n > 100) { showToast('error','Validation','Ilang voucher? (1 hanggang 100)'); return }
+    requestMeta.voucher_count = n
+  }
 
   try {
     const { data: numData } = await SB.rpc('generate_it_ticket_no')
@@ -1751,20 +1882,21 @@ async function submitTicket() {
       asset_no: assetId ? assetNo : null,
       sla_response_due: slaResponse?.toISOString() || null,
       sla_resolution_due: slaResolution?.toISOString() || null,
-      status: 'open', source_system: 'manual'
+      status: 'open', source_system: 'manual', request_meta: requestMeta
     }).select().single()
     if (error) throw error
 
-    // Notify IT technicians
+    // Notify IT technicians (not for requests the system handles by itself: WiFi Voucher / Agimat Upload)
+    const autoHandled = catSel && ['wifi_voucher','agimat_upload'].includes(catSel.slug)
     const itStaff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.it_role) && u.phone && u.sms_it !== false)
-    if (itStaff.length > 0) {
+    if (itStaff.length > 0 && !autoHandled) {
       const smsMsg = '[TDMH IT] ' + (priority === 'critical' ? '🚨 CRITICAL ' : '') +
         'New ticket ' + ticketId + ': "' + subject + '" from ' + S.user.full_name.split(' ')[0]
       sendSMS(itStaff.map(u => u.phone), smsMsg)
     }
 
     closeModal('ticketFormModal')
-    showToast('success','Ticket Submitted 🖥️', ticketId + ' — IT team has been notified.')
+    showToast('success','Ticket Submitted 🖥️', ticketId + (autoHandled ? ' — awtomatiko itong gagawin; makakatanggap ka ng abiso pag tapos na.' : ' — IT team has been notified.'))
     // Upload optional photo (first image from attachments, compressed)
     const files = document.getElementById('tf_files')?.files
     if (files && files.length) {
@@ -2005,7 +2137,7 @@ function isPartsGuardError(e) {
 
 async function quickResolveIT(ticketId) {
   if (!(await ensureAuth())) { handleAuthLost(); return }
-  guardedClose(ticketId, 'resolve', async (overridden) => {
+  guardedClose(ticketId, 'resolve', (overridden) => askAssetThenResolve(ticketId, async () => {
    try {
     await SB.from('it_tickets').update({ status:'resolved', resolved_at:new Date().toISOString(), updated_at:new Date().toISOString() }).eq('id',ticketId)
     await SB.from('it_ticket_replies').insert({ ticket_id:ticketId, author_id:S.user.id, body:'✅ Resolved by '+S.user.full_name+'.' + (overridden ? ' (Override: may bukas na parts request.)' : '') + ' Please rate your experience.', is_internal:false })
@@ -2018,7 +2150,7 @@ async function quickResolveIT(ticketId) {
     if (isPartsGuardError(e)) showToast('warning','Hindi pwede i-resolve','May bukas na parts request. I-issue muna o i-cancel.')
     else showToast('error','Error', e.message || String(e))
    }
-  })
+  }))
 }
 
 // ═══ TICKET DETAIL ═══
@@ -2176,6 +2308,12 @@ async function viewTicket(ticketId) {
   const dept = S.departments.find(d => d.id === t.dept_id)
   const role = S.user.it_role
   const isIT = ['technician','supervisor','admin'].includes(role)
+  const { data: teamRows } = await SB.from('it_ticket_team').select('user_id').eq('ticket_id', ticketId)
+  const teamIds = (teamRows || []).map(r => r.user_id)
+  if (teamIds.includes(S.user.id)) S.myTagged.add(t.id); else S.myTagged.delete(t.id)
+  const inTeam = teamIds.includes(S.user.id)
+  const canWork = canWorkOn(t)
+  const canTag = isIT && (t.assigned_to === S.user.id || itIsManager()) && !!t.assigned_to && !['closed','cancelled'].includes(t.status)
 
   document.getElementById('ticketDetailTitle').textContent = t.id + ' — ' + t.subject
 
@@ -2254,6 +2392,19 @@ async function viewTicket(ticketId) {
   if (t.resolved_at) body += iF('Resolved At', formatDate(t.resolved_at))
   body += '</div>'
 
+  body += requestMetaHtml(t)
+  // Tagged helpers ("kasama")
+  if (teamIds.length || canTag) {
+    body += '<div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    body += '<span style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;">🏷️ Kasama</span>'
+    body += teamIds.length ? teamIds.map(id => '<span class="badge" style="background:var(--accent-a);color:var(--accent);">' + tagEsc((S.users.find(u => u.id === id) || {}).full_name || '—') + '</span>').join(' ') : '<span style="font-size:12px;color:var(--txt3);">Wala pang naka-tag</span>'
+    if (canTag) body += '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="openTagModal(\'' + t.id + '\')">🏷️ I-tag ang kasama</button>'
+    body += '</div>'
+  }
+  if (isIT && t.assigned_to && !canWork && !['closed','cancelled'].includes(t.status)) {
+    body += '<div style="background:var(--surf2);border:1px dashed var(--bdr2);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:var(--txt2);">👀 <b>View only</b> — naka-assign kay ' + tagEsc(asgn ? asgn.full_name : 'ibang staff') + '. Para makatulong, hilingin na i-tag ka niya o ng admin.</div>'
+  }
+
   // Description
   body += '<div style="margin-bottom:16px;">'
   body += '<div style="font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Description</div>'
@@ -2283,7 +2434,7 @@ async function viewTicket(ticketId) {
 
   // Request Parts / Replacement (assigned technician + supervisor/admin, active tickets)
   const canRequestParts = isIT && ['technician','supervisor','admin'].includes(role) &&
-    (t.assigned_to === S.user.id || ['supervisor','admin'].includes(role)) &&
+    canWork &&
     !['resolved','closed','cancelled'].includes(t.status)
   if (canRequestParts) {
     body += '<div style="background:var(--amber-a);border:1px solid var(--amber);border-radius:10px;padding:14px;margin-bottom:16px;">'
@@ -2320,12 +2471,12 @@ async function viewTicket(ticketId) {
     body += '<div class="reply-thread">'
     ;[...replies].reverse().forEach(r => {
       const author = S.users.find(u => u.id === r.author_id)
-      const initials = author ? author.full_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : '?'
+      const initials = author ? author.full_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : (r.author_id ? '?' : '⚙️')
       body += '<div class="reply-item">'
       body += '<div class="reply-avatar">' + initials + '</div>'
       body += '<div class="reply-body' + (r.is_internal ? ' internal' : '') + '">'
       body += '<div class="reply-header">'
-      body += '<span class="reply-author">' + (author ? author.full_name : '—') + (r.is_internal ? ' <span style="font-size:10px;color:var(--amber);">[Internal]</span>' : '') + '</span>'
+      body += '<span class="reply-author">' + (author ? author.full_name : (r.author_id ? '—' : 'System (CSR)')) + (r.is_internal ? ' <span style="font-size:10px;color:var(--amber);">[Internal]</span>' : '') + '</span>'
       body += '<span class="reply-time">' + formatDate(r.created_at) + '</span>'
       body += '</div>'
       body += '<div class="reply-text">' + r.body + '</div>'
@@ -2336,8 +2487,8 @@ async function viewTicket(ticketId) {
   }
   body += '</div>'
 
-  // Add reply
-  if (!['closed'].includes(t.status)) {
+  // Add reply (IT staff not involved in an assigned ticket: view only)
+  if (!['closed'].includes(t.status) && !(isIT && t.assigned_to && !canWork && t.requester_id !== S.user.id)) {
     body += '<div style="border-top:1px solid var(--bdr);padding-top:14px;">'
     body += '<textarea id="replyBody" placeholder="Type your reply..." rows="3" style="width:100%;padding:9px 13px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:9px;color:var(--txt);font-family:inherit;font-size:13px;outline:none;resize:none;"></textarea>'
     body += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">'
@@ -2360,15 +2511,15 @@ async function viewTicket(ticketId) {
   // Footer actions
   let footer = '<button class="btn btn-ghost" onclick="closeModal(\'ticketDetailModal\')">Close</button>'
 
-  // Link Asset — if no asset linked yet and ticket is active
-  if (!t.asset_id && !['resolved','closed','cancelled'].includes(t.status) && isIT) {
-    footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">🏷️ Link Asset</button>'
+  // Link Asset — any time (even after resolve) so the asset's Service Record is complete; not for cancelled
+  if (t.status !== 'cancelled' && isIT && (canWork || !t.assigned_to)) {
+    footer += '<button class="btn btn-ghost btn-sm" onclick="openLinkAssetModal(\'' + t.id + '\')">' + (t.asset_id ? '🏷️ Palitan ang Asset' : '🏷️ Link Asset') + '</button>'
   }
 
   // Convert to DERP — equipment beyond repair, hand off to CSR
   const derpLink = (S.derpByTicket || {})[t.id]
   const hasDerp = !!derpLink || !!t.source_ref_id || t.retirement_recommended
-  if (isIT && !hasDerp && !['resolved','closed','cancelled'].includes(t.status)) {
+  if (isIT && canWork && !hasDerp && !['resolved','closed','cancelled'].includes(t.status)) {
     footer += '<button class="btn btn-danger" onclick="convertToDerp(\'' + t.id + '\')">🚫 Convert to DERP</button>'
   }
   if (hasDerp) {
@@ -2380,7 +2531,7 @@ async function viewTicket(ticketId) {
 
   // Work actions (Start/Resolve/Hold/etc.) — ONLY the assigned technician, or a
   // supervisor/admin, can act. Prevents another tech from overriding a claimed ticket.
-  const canWorkTicket = isIT && (t.assigned_to === S.user.id || ['supervisor','admin'].includes(role))
+  const canWorkTicket = isIT && canWork
   if (canWorkTicket) {
     if (!['resolved','closed','cancelled'].includes(t.status)) {
       if (t.status === 'open' || t.status === 'assigned') {
@@ -2411,7 +2562,7 @@ async function viewTicket(ticketId) {
   // Cancel ticket — for wrong/duplicate/misfiled tickets. Available to the requester
   // (own ticket) or IT staff, while the ticket is still active.
   const isITstaff = ['technician','supervisor','admin'].includes(S.user.it_role)
-  if (!['resolved','closed','cancelled'].includes(t.status) && (t.requester_id === S.user.id || isITstaff)) {
+  if (!['resolved','closed','cancelled'].includes(t.status) && (t.requester_id === S.user.id || (isITstaff && (canWork || !t.assigned_to)))) {
     footer += '<button class="btn btn-ghost" onclick="openCancelTicket(\'' + t.id + '\')" style="color:var(--red);">❌ Cancel Ticket</button>'
   }
 
@@ -2505,14 +2656,14 @@ async function doUpdateTicketStatus(ticketId, newStatus, labels) {
 
 async function resolveTicket(ticketId) {
   // Ownership guard: only the assigned tech or a supervisor/admin can resolve.
-  const { data: chk } = await SB.from('it_tickets').select('assigned_to').eq('id', ticketId).single()
-  if (chk && chk.assigned_to && chk.assigned_to !== S.user.id && !['supervisor','admin'].includes(S.user.it_role)) {
+  const { data: chk } = await SB.from('it_tickets').select('id,assigned_to').eq('id', ticketId).single()
+  if (chk && chk.assigned_to && !canWorkOn(chk)) {
     const who = S.users.find(u => u.id === chk.assigned_to)?.full_name || 'ibang tech'
     showToast('error','Hindi pwede', 'Ang ticket na ito ay hawak ni ' + who + '. Siya o ang admin lang ang pwedeng mag-resolve.')
     return
   }
   guardedClose(ticketId, 'resolve', (overridden) => {
-   confirm2('Mark this ticket as Resolved?', async () => {
+   const doResolve = async () => {
     const { data: t } = await SB.from('it_tickets').select('requester_id,hold_started_at,hold_total_seconds').eq('id', ticketId).single()
     // If resolved while still on hold, close out the running hold duration.
     let holdTotal = Number(t?.hold_total_seconds) || 0
@@ -2537,7 +2688,9 @@ async function resolveTicket(ticketId) {
     closeModal('ticketDetailModal')
     showToast('success','Resolved ✅', ticketId + ' marked as resolved.')
     if (['dashboard','my_tickets','all_tickets','open_tickets','assigned_me'].includes(S.page)) showPage(S.page)
-   })
+   }
+   // Ask which asset was fixed (Skip allowed); if it already has one, the usual confirm
+   askAssetThenResolve(ticketId, doResolve, () => confirm2('Mark this ticket as Resolved?', doResolve))
   })
 }
 
@@ -3123,22 +3276,129 @@ async function saveArticle() {
 // ═══════════════════════════════════
 // LINK ASSET TO TICKET
 // ═══════════════════════════════════
-let linkAssetState = { ticketId: null, scanner: null, foundAsset: null }
+// ═══ LINK ASSET (any time) + "Anong asset ang inayos?" on resolve ═══
+// mode 'link'    → link/change the asset of a ticket (works even after resolve, for the asset's Service Record)
+// mode 'resolve' → asked when resolving a ticket with no asset; Link & Resolve, or Skip and resolve
+// The DB trigger fn_asset_log_ticket writes the asset_history rows (ticket_linked / serviced).
+let linkAssetState = { ticketId: null, scanner: null, foundAsset: null, mode: 'link', onResolve: null, ticket: null, results: {} }
+const LINK_TICKET_TABLE = 'it_tickets'
+const LINK_PREFER_IT = true            // Helpdesk: IT Equipment assets listed first
+const LINK_PROMPT_CATS = ['hardware issue', 'hardware']   // ask "Anong asset ang inayos?" only for Hardware tickets
 
-function openLinkAssetModal(ticketId) {
+const linkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+let linkAssetCats = null
+async function linkLoadAssetCats() {
+  if (linkAssetCats) return linkAssetCats
+  try { const { data } = await SB.from('asset_categories').select('id,name'); linkAssetCats = data || [] } catch (e) { linkAssetCats = [] }
+  return linkAssetCats
+}
+function linkIsItAsset(a) {
+  const c = (linkAssetCats || []).find(x => x.id === a.category_id)
+  return !!(c && /^it\b|it equipment/i.test(c.name))
+}
+
+async function openLinkAssetModal(ticketId, opts) {
+  opts = opts || {}
   linkAssetState.ticketId = ticketId
   linkAssetState.foundAsset = null
+  linkAssetState.mode = opts.mode === 'resolve' ? 'resolve' : 'link'
+  linkAssetState.onResolve = opts.onResolve || null
+  linkAssetState.results = {}
+  const resolveMode = linkAssetState.mode === 'resolve'
   document.getElementById('link_asset_input').value = ''
   document.getElementById('link_asset_preview').style.display = 'none'
-  document.getElementById('linkAssetConfirmBtn').style.display = 'none'
+  document.getElementById('link_asset_list').innerHTML = ''
   document.getElementById('link_scanner_wrap').style.display = 'none'
+  document.getElementById('linkAssetConfirmBtn').style.display = 'none'
+  document.getElementById('linkAssetConfirmBtn').textContent = resolveMode ? '🔗 Link at I-resolve' : '🔗 Link Asset'
+  document.getElementById('linkAssetSkipBtn').style.display = resolveMode ? 'inline-flex' : 'none'
+  document.getElementById('linkAssetTitle').textContent = resolveMode ? '🛠️ Anong asset ang inayos?' : '🏷️ Link Asset to Ticket'
+
+  const { data: t } = await SB.from(LINK_TICKET_TABLE).select('*').eq('id', ticketId).single()
+  linkAssetState.ticket = t || null
+  const intro = document.getElementById('linkAssetIntro')
+  if (resolveMode) {
+    intro.innerHTML = 'Para may record ang asset (Service Record / ISO), piliin ang inayos na equipment. ' +
+      '<b>Hindi required</b> — pindutin ang <b>Laktawan</b> kung walang asset (hal. account o software lang).'
+  } else if (t && t.asset_id) {
+    intro.innerHTML = 'Naka-link na ngayon: <b>' + linkEsc(t.asset_no || '') + '</b>. Pumili ng iba kung mali ang naka-link.'
+  } else {
+    intro.textContent = 'Scan the asset QR code, or search by asset no., name, serial, brand or location.'
+  }
   closeModal('ticketDetailModal')
   openModal('linkAssetModal')
+  linkShowSuggestions()
+}
+
+// Assets of the reporting department, as quick picks
+async function linkShowSuggestions() {
+  const t = linkAssetState.ticket
+  const box = document.getElementById('link_asset_list')
+  if (!t || !t.dept_id) { box.innerHTML = ''; return }
+  box.innerHTML = '<div style="color:var(--txt3);font-size:12px;">Naglo-load ng mga asset ng department…</div>'
+  await linkLoadAssetCats()
+  const { data } = await SB.from('assets')
+    .select('id,asset_no,asset_name,brand,model,serial_no,location,status,photo_url,category_id,dept_id')
+    .eq('dept_id', t.dept_id).order('asset_name').limit(200)
+  let rows = data || []
+  if (LINK_PREFER_IT) rows.sort((a, b) => (linkIsItAsset(b) - linkIsItAsset(a)) || String(a.asset_name).localeCompare(String(b.asset_name)))
+  else rows.sort((a, b) => (linkIsItAsset(a) - linkIsItAsset(b)) || String(a.asset_name).localeCompare(String(b.asset_name)))
+  const dept = (S.departments || []).find(d => d.id === t.dept_id)
+  const deptName = dept ? (dept.dept_name || dept.name || '') : (t.dept_name || '')
+  linkRenderList(rows.slice(0, 40), 'Mga asset ng ' + (deptName || 'department') + (rows.length > 40 ? ' (unang 40 — i-search para sa iba)' : ''))
+}
+
+function linkRenderList(rows, heading) {
+  const box = document.getElementById('link_asset_list')
+  linkAssetState.results = {}
+  if (!rows.length) { box.innerHTML = '<div style="color:var(--txt3);font-size:12px;">' + linkEsc(heading) + ': walang nakita.</div>'; return }
+  rows.forEach(a => { linkAssetState.results[a.id] = a })
+  const cur = linkAssetState.ticket && linkAssetState.ticket.asset_id
+  box.innerHTML = '<div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">' + linkEsc(heading) + '</div>' +
+    '<div style="max-height:260px;overflow:auto;border:1px solid var(--bdr2);border-radius:10px;">' +
+    rows.map(a =>
+      '<div class="link-asset-row" onclick="linkPickAsset(\'' + a.id + '\')" style="display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--bdr);cursor:pointer;' + (a.id === cur ? 'background:var(--surf3);' : '') + '">' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + linkEsc(a.asset_name) + (a.id === cur ? ' <span style="font-size:10px;color:var(--accent);">(naka-link)</span>' : '') + '</div>' +
+          '<div style="font-size:11px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+            '<span style="font-family:\'JetBrains Mono\',monospace;color:var(--accent);">' + linkEsc(a.asset_no) + '</span>' +
+            [[a.brand, a.model].filter(Boolean).join(' '), a.serial_no ? 'SN ' + a.serial_no : '', a.location].filter(Boolean).map(x => ' · ' + linkEsc(x)).join('') +
+          '</div>' +
+        '</div>' +
+        '<span style="font-size:12px;color:var(--accent);font-weight:600;">Piliin</span>' +
+      '</div>').join('') +
+    '</div>'
+}
+
+function linkPickAsset(id) {
+  const a = linkAssetState.results[id]
+  if (a) linkShowPreview(a)
+}
+
+function linkShowPreview(asset) {
+  linkAssetState.foundAsset = asset
+  const preview = document.getElementById('link_asset_preview')
+  const photoHTML = asset.photo_url
+    ? '<img src="' + linkEsc(asset.photo_url) + '" style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0;">'
+    : '<div style="width:60px;height:60px;background:var(--surf3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📦</div>'
+  preview.style.display = 'block'
+  preview.innerHTML =
+    '<div style="font-size:11px;font-weight:700;color:var(--green,#12773A);margin-bottom:8px;">✓ NAPILI</div>' +
+    '<div style="display:flex;gap:12px;align-items:center;">' + photoHTML +
+    '<div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--accent);">' + linkEsc(asset.asset_no) + '</div>' +
+    '<div style="font-size:14px;font-weight:600;">' + linkEsc(asset.asset_name) + '</div>' +
+    (asset.brand || asset.model ? '<div style="font-size:12px;color:var(--txt2);">' + linkEsc([asset.brand, asset.model].filter(Boolean).join(' / ')) + '</div>' : '') +
+    (asset.location ? '<div style="font-size:12px;color:var(--txt2);">📍 ' + linkEsc(asset.location) + '</div>' : '') +
+    '<div style="margin-top:4px;"><span style="font-size:11px;background:var(--surf3);padding:2px 8px;border-radius:6px;">' + linkEsc(asset.status) + '</span></div>' +
+    '</div></div>'
+  document.getElementById('linkAssetConfirmBtn').style.display = 'inline-flex'
+  preview.scrollIntoView({ block: 'nearest' })
 }
 
 function closeLinkAsset() {
   stopLinkScanner()
   closeModal('linkAssetModal')
+  linkAssetState.onResolve = null
 }
 
 function toggleLinkScanner() {
@@ -3178,77 +3438,87 @@ function stopLinkScanner() {
 }
 
 async function lookupLinkAsset() {
-  const code = document.getElementById('link_asset_input').value.trim()
-  if (!code) return
-  const preview = document.getElementById('link_asset_preview')
-  const confirmBtn = document.getElementById('linkAssetConfirmBtn')
-  preview.style.display = 'block'
-  preview.innerHTML = '<div style="color:var(--txt2);font-size:13px;">🔍 Searching...</div>'
-  confirmBtn.style.display = 'none'
-
-  const { data: asset } = await SB.from('assets').select('*')
-    .or('asset_no.eq.' + code + ',qr_code.eq.' + code + ',serial_no.eq.' + code)
-    .single()
-
-  if (!asset) {
-    preview.innerHTML = '<div style="color:var(--red);font-size:13px;">❌ Asset not found: <code>' + code + '</code></div>'
-    linkAssetState.foundAsset = null
+  const raw = document.getElementById('link_asset_input').value.trim()
+  if (!raw) { linkShowSuggestions(); return }
+  const code = raw.replace(/["\\]/g, '')
+  const box = document.getElementById('link_asset_list')
+  box.innerHTML = '<div style="color:var(--txt2);font-size:13px;">🔍 Searching…</div>'
+  const cols = 'id,asset_no,asset_name,brand,model,serial_no,location,status,photo_url,category_id,dept_id'
+  // 1) exact code (QR / asset no. / serial) → select right away
+  const { data: exact } = await SB.from('assets').select(cols)
+    .or('asset_no.eq."' + code + '",qr_code.eq."' + code + '",serial_no.eq."' + code + '"').limit(2)
+  if (exact && exact.length === 1) {
+    linkRenderList(exact, 'Resulta para sa "' + raw + '"')
+    linkShowPreview(exact[0])
     return
   }
-
-  linkAssetState.foundAsset = asset
-  const photoHTML = asset.photo_url
-    ? '<img src="' + asset.photo_url + '" style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0;">'
-    : '<div style="width:60px;height:60px;background:var(--surf3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📦</div>'
-
-  preview.innerHTML =
-    '<div style="display:flex;gap:12px;align-items:center;">' + photoHTML +
-    '<div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--accent);">' + asset.asset_no + '</div>' +
-    '<div style="font-size:14px;font-weight:600;">' + asset.asset_name + '</div>' +
-    (asset.brand||asset.model ? '<div style="font-size:12px;color:var(--txt2);">' + [asset.brand,asset.model].filter(Boolean).join(' / ') + '</div>' : '') +
-    '<div style="margin-top:4px;"><span style="font-size:11px;background:var(--surf3);padding:2px 8px;border-radius:6px;">' + asset.status + '</span></div>' +
-    '</div></div>'
-
-  confirmBtn.style.display = 'inline-flex'
+  // 2) partial search on the common fields
+  const like = '"%' + code.replace(/[%_]/g, '') + '%"'
+  const { data } = await SB.from('assets').select(cols)
+    .or(['asset_no', 'asset_name', 'serial_no', 'brand', 'model', 'location', 'qr_code'].map(c => c + '.ilike.' + like).join(','))
+    .order('asset_name').limit(40)
+  await linkLoadAssetCats()
+  const t = linkAssetState.ticket
+  const rows = (data || []).sort((a, b) =>
+    ((t && b.dept_id === t.dept_id) - (t && a.dept_id === t.dept_id)) ||
+    (LINK_PREFER_IT ? linkIsItAsset(b) - linkIsItAsset(a) : linkIsItAsset(a) - linkIsItAsset(b)))
+  linkRenderList(rows, 'Resulta para sa "' + raw + '"')
+  if (rows.length === 1) linkShowPreview(rows[0])
 }
 
 async function confirmLinkAsset() {
   const asset = linkAssetState.foundAsset
   const ticketId = linkAssetState.ticketId
+  const resolveMode = linkAssetState.mode === 'resolve'
+  const onResolve = linkAssetState.onResolve
   if (!asset || !ticketId) return
+  const btn = document.getElementById('linkAssetConfirmBtn')
+  btn.disabled = true
   try {
-    await SB.from('it_tickets').update({
-      asset_id: asset.id,
-      asset_no: asset.asset_no,
-      updated_at: new Date().toISOString()
-    }).eq('id', ticketId)
-
-    // Update asset status if ticket is active
-    const { data: ticket } = await SB.from('it_tickets').select('status').eq('id', ticketId).single()
-    if (ticket && ['assigned','in_progress'].includes(ticket.status)) {
-      await SB.from('assets').update({ status: 'under_repair', updated_at: new Date().toISOString() }).eq('id', asset.id)
+    const prev = Object.assign({}, linkAssetState.ticket || {})
+    if (prev.asset_id === asset.id) {
+      if (!resolveMode) { closeLinkAsset(); showToast('info', 'Walang binago', asset.asset_no + ' ay naka-link na.'); return }
+    } else {
+      const { error } = await SB.from(LINK_TICKET_TABLE).update({
+        asset_id: asset.id, asset_no: asset.asset_no, updated_at: new Date().toISOString()
+      }).eq('id', ticketId)
+      if (error) throw error
+      // Mark under repair only while the ticket is still being worked on (the DB puts it back to active on resolve)
+      if (!resolveMode && ['assigned', 'in_progress'].includes(prev.status)) {
+        await SB.from('assets').update({ status: 'under_repair', updated_at: new Date().toISOString() }).eq('id', asset.id).eq('status', 'active')
+      }
+      await SB.from('it_ticket_replies').insert({
+        ticket_id: ticketId, author_id: S.user.id,
+        body: (prev.asset_id ? '🏷️ Asset changed: ' + (prev.asset_no || '—') + ' → ' : '🏷️ Asset linked: ') + asset.asset_no + ' — ' + asset.asset_name,
+        is_internal: true
+      })
     }
-
-    // Log in asset history
-    await SB.from('asset_history').insert({
-      asset_id: asset.id, action: 'updated',
-      from_value: 'unlinked', to_value: 'linked to ' + ticketId,
-      performed_by: S.user.id, reference_type: 'it_ticket',
-      reference_id: ticketId, notes: 'Asset linked to IT ticket ' + ticketId
-    })
-
-    // Reply on ticket
-    await SB.from('it_ticket_replies').insert({
-      ticket_id: ticketId, author_id: S.user.id,
-      body: '🏷️ Asset linked: ' + asset.asset_no + ' — ' + asset.asset_name,
-      is_internal: true
-    })
-
     closeLinkAsset()
-    showToast('success','Asset Linked 🔗', asset.asset_no + ' linked to ' + ticketId)
+    if (resolveMode && onResolve) { await onResolve(); return }
+    showToast('success', 'Asset Linked 🔗', asset.asset_no + ' linked to ' + ticketId)
     viewTicket(ticketId)
-  } catch(e) { showToast('error','Error', e.message) }
+  } catch(e) { showToast('error', 'Error', e.message || String(e)) }
+  finally { btn.disabled = false }
 }
+
+async function skipLinkAndResolve() {
+  const onResolve = linkAssetState.onResolve
+  closeLinkAsset()
+  if (onResolve) await onResolve()
+}
+
+// Before resolving: if a HARDWARE ticket has no asset yet, ask which asset was fixed (other categories resolve as before).
+// proceed()  → runs the resolve. fallback() → what to do when no prompt is needed (defaults to proceed).
+async function askAssetThenResolve(ticketId, proceed, fallback) {
+  try {
+    const { data: t } = await SB.from(LINK_TICKET_TABLE).select('asset_id,category_id').eq('id', ticketId).single()
+    const cat = (S.categories || []).find(c => c.id === (t && t.category_id))
+    const isHw = !!cat && (LINK_PROMPT_CATS.includes(String(cat.name || '').toLowerCase()) || LINK_PROMPT_CATS.includes(String(cat.slug || '').toLowerCase()))
+    if (t && !t.asset_id && isHw) { await openLinkAssetModal(ticketId, { mode: 'resolve', onResolve: proceed }); return }
+  } catch (e) { /* never block a resolve because of the prompt */ }
+  return (fallback || proceed)()
+}
+
 
 // ─── Feature 9: IT → Asset Retirement ───
 // ═══ CONVERT TICKET → DERP (CSR) ═══
@@ -3723,37 +3993,26 @@ async function submitITPartsRequest() {
   if (items.length === 0) { showToast('error','Required','Maglagay ng kahit isang item.'); return }
 
   try {
-    // Get ticket context (dept, subject, asset)
+    // Get ticket context (dept, subject, asset, and the DERP it came from, if any)
     const { data: t } = await SB.from('it_tickets')
-      .select('id,subject,dept_id,asset_id,asset_no,requester_id').eq('id', ticketId).single()
+      .select('id,subject,dept_id,asset_id,asset_no,requester_id,source_ref_id').eq('id', ticketId).single()
+
+    const typeLabel = _partsReqType === 'replacement' ? 'Replacement' : 'Parts'
+    const isReplacement = _partsReqType === 'replacement'
+
+    if (isReplacement) {
+      await submitITReplacement(ticketId, t, items, urgency, notes)
+      return
+    }
 
     // Generate CSR request number
     const { data: numData } = await SB.rpc('generate_request_no')
     const requestNo = numData || ('CSR-' + new Date().getFullYear() + '-' + Date.now().toString().slice(-4))
 
-    const typeLabel = _partsReqType === 'replacement' ? 'Replacement' : 'Parts'
     const purpose = 'IT ' + typeLabel + ' request for Ticket ' + ticketId + ' — "' + (t?.subject || '') + '"' +
       (t?.asset_no ? ' [Asset: ' + t.asset_no + ']' : '') + (notes ? ' — ' + notes : '')
 
-    // Replacement => DERP (Defective Equipment Replacement Process); Parts => purchase.
-    const isReplacement = _partsReqType === 'replacement'
-    const reqPayload = isReplacement ? {
-      request_no: requestNo,
-      request_type: 'derp',
-      derp_category: 'it',
-      dept_id: t?.dept_id || null,
-      requested_by: t?.requester_id || S.user.id,
-      urgency,
-      purpose,
-      status: 'pending_evaluation',  // needs repair-vs-replace evaluation first
-      source_system: 'it',
-      source_ref_id: null,
-      source_ref_text: ticketId,
-      asset_id: t?.asset_id || null,
-      derp_evaluator_id: S.user.id,
-      derp_evaluation_date: new Date().toISOString(),
-      derp_evaluation_notes: notes || null
-    } : {
+    const reqPayload = {
       request_no: requestNo,
       request_type: 'purchase',
       dept_id: t?.dept_id || null,
@@ -3770,55 +4029,31 @@ async function submitITPartsRequest() {
     const { data: req, error } = await SB.from('requests').insert(reqPayload).select().single()
     if (error) throw error
 
-    // Audit: log that dept-head (level 1) was auto-skipped — ONLY for purchase (parts).
-    // DERP (replacement) uses the evaluation flow, not approval levels.
-    if (!isReplacement) {
-      await SB.from('approvals').insert({
-        request_id: req.id,
-        approver_id: S.user.id,
-        approver_role: 'dept_head',
-        level: 1,
-        decision: 'approved',
-        remarks: 'Auto-skipped — internal IT ' + typeLabel + ' request (Ticket ' + ticketId + '). Routed directly to Supply Officer.',
-        decided_at: new Date().toISOString()
-      })
-    }
+    // Audit: dept-head (level 1) auto-skipped — internal IT parts request
+    await SB.from('approvals').insert({
+      request_id: req.id,
+      approver_id: S.user.id,
+      approver_role: 'dept_head',
+      level: 1,
+      decision: 'approved',
+      remarks: 'Auto-skipped — internal IT ' + typeLabel + ' request (Ticket ' + ticketId + '). Routed directly to Supply Officer.',
+      decided_at: new Date().toISOString()
+    })
 
-    // Insert request items — replacement => it_hardware (asset), parts => consumable-ish
-    const itemCategory = _partsReqType === 'replacement' ? 'it_hardware' : 'maintenance_material'
     await SB.from('request_items').insert(items.map(item => ({
       request_id: req.id,
       item_name: item.name.trim(),
       quantity: Number(item.qty) || 1,
       unit: (item.unit || 'pcs').trim(),
       estimated_cost: 0,
-      category: itemCategory
+      category: 'maintenance_material'
     })))
-
-    // For a REPLACEMENT (DERP): put the ticket ON HOLD + link it to the DERP, so it no
-    // longer shows as plainly "open" while the replacement is being evaluated/processed.
-    if (isReplacement) {
-      try {
-        const { data: curT } = await SB.from('it_tickets').select('status').eq('id', ticketId).single()
-        if (curT && curT.status !== 'on_hold') {
-          await SB.from('it_tickets').update({
-            status: 'on_hold',
-            status_before_hold: curT.status,
-            hold_reason: 'Replacement filed (DERP ' + requestNo + ')',
-            hold_started_at: new Date().toISOString(),
-            source_ref_id: req.id,
-            updated_at: new Date().toISOString()
-          }).eq('id', ticketId)
-        }
-      } catch(_) {}
-    }
 
     // Note on the ticket (internal reply)
     await SB.from('it_ticket_replies').insert({
       ticket_id: ticketId, author_id: S.user.id,
       body: '🔧 ' + typeLabel + ' request submitted to CSR (' + requestNo + '): ' +
-        items.map(i => (i.qty||1) + ' ' + (i.unit||'pcs') + ' ' + i.name).join(', ') +
-        (isReplacement ? ' — Ticket ON HOLD habang nasa DERP evaluation.' : ''),
+        items.map(i => (i.qty||1) + ' ' + (i.unit||'pcs') + ' ' + i.name).join(', '),
       is_internal: true
     })
 
@@ -3841,6 +4076,92 @@ async function submitITPartsRequest() {
   } catch(e) {
     showToast('error', 'Error', e.message)
   }
+}
+
+// REPLACEMENT from a ticket. IT has already checked the unit, so the DERP is filed as
+// ALREADY EVALUATED ("for replacement"): the database then creates the replacement purchase
+// request for the Supply Officer automatically (copying every item listed here).
+// If the ticket itself came from a DERP (forwarded from CSR), that SAME DERP is used —
+// no second DERP is created.
+async function submitITReplacement(ticketId, t, items, urgency, notes) {
+  const OPEN_DERP = ['pending_evaluation','submitted','under_evaluation','for_repair','repair_in_progress']
+  const itemsText = items.map(i => (Number(i.qty) || 1) + ' ' + (i.unit || 'pcs').trim() + ' ' + i.name.trim()).join(', ')
+  const evalNotes = 'Findings ni ' + (S.user.full_name || 'IT') + ' (Ticket ' + ticketId + '): ' + (notes || 'Kailangang palitan.') + '\nKapalit: ' + itemsText
+
+  let derp = null
+  if (t && t.source_ref_id) {
+    const { data: src } = await SB.from('requests').select('id,request_no,request_type,status,derp_csr_request_id').eq('id', t.source_ref_id).maybeSingle()
+    if (src && src.request_type === 'derp') {
+      if (src.derp_csr_request_id || ['for_replacement','csr_triggered'].includes(src.status)) {
+        showToast('error', 'May replacement na', 'Ang DERP ' + src.request_no + ' ay naka-for replacement na.'); return
+      }
+      if (OPEN_DERP.includes(src.status)) derp = src
+    }
+  }
+  if (!derp) {
+    const { data: dup } = await SB.from('requests').select('request_no').eq('request_type', 'derp').eq('source_ref_text', ticketId)
+      .not('status', 'in', '(cancelled,closed)').limit(1)
+    if (dup && dup.length) { showToast('error', 'May DERP na', 'Ang ticket na ito ay may DERP na: ' + dup[0].request_no); return }
+    const { data: numData } = await SB.rpc('generate_request_no')
+    const requestNo = numData || ('CSR-' + new Date().getFullYear() + '-' + Date.now().toString().slice(-4))
+    // Inserted first as pending; switched to for_replacement below once the items are attached
+    const { data: ins, error } = await SB.from('requests').insert({
+      request_no: requestNo, request_type: 'derp', derp_category: 'it',
+      dept_id: t?.dept_id || null, requested_by: t?.requester_id || S.user.id, urgency,
+      purpose: 'IT Replacement request for Ticket ' + ticketId + ' — "' + (t?.subject || '') + '"' + (t?.asset_no ? ' [Asset: ' + t.asset_no + ']' : '') + (notes ? ' — ' + notes : ''),
+      status: 'pending_evaluation', source_system: 'it', source_ref_id: null, source_ref_text: ticketId,
+      asset_id: t?.asset_id || null
+    }).select('id,request_no').single()
+    if (error) throw error
+    derp = ins
+  }
+
+  // The items the technician says are needed
+  const { error: itErr } = await SB.from('request_items').insert(items.map((item, i) => ({
+    request_id: derp.id, item_name: item.name.trim(), quantity: Number(item.qty) || 1,
+    unit: (item.unit || 'pcs').trim(), estimated_cost: 0, category: 'it_hardware', sort_order: i + 1
+  })))
+  if (itErr) throw itErr
+
+  // Evaluation done by IT → for replacement (DB trigger creates the purchase request)
+  const { error: upErr } = await SB.from('requests').update({
+    status: 'for_replacement', derp_decision: 'for_replacement',
+    derp_evaluator_id: S.user.id, derp_evaluation_date: new Date().toISOString(),
+    derp_evaluation_notes: evalNotes, derp_recommendation: evalNotes,
+    asset_id: t?.asset_id || null
+  }).eq('id', derp.id)
+  if (upErr) throw upErr
+
+  const { data: after } = await SB.from('requests').select('status,derp_csr_request_id').eq('id', derp.id).single()
+  let prNo = ''
+  if (after && after.derp_csr_request_id) {
+    const { data: pr } = await SB.from('requests').select('request_no').eq('id', after.derp_csr_request_id).single()
+    prNo = pr ? pr.request_no : ''
+  }
+
+  // Ticket ON HOLD while the replacement is being bought, linked to the DERP
+  try {
+    const { data: curT } = await SB.from('it_tickets').select('status').eq('id', ticketId).single()
+    const upd = { source_ref_id: derp.id, updated_at: new Date().toISOString() }
+    if (curT && curT.status !== 'on_hold') Object.assign(upd, {
+      status: 'on_hold', status_before_hold: curT.status,
+      hold_reason: 'Replacement filed (DERP ' + derp.request_no + (prNo ? ' → ' + prNo : '') + ')',
+      hold_started_at: new Date().toISOString()
+    })
+    await SB.from('it_tickets').update(upd).eq('id', ticketId)
+  } catch (_) {}
+
+  await SB.from('it_ticket_replies').insert({
+    ticket_id: ticketId, author_id: S.user.id,
+    body: '🔁 Replacement — DERP ' + derp.request_no + ' (for replacement)' + (prNo ? ', replacement request ' + prNo + ' nasa Supply Officer na' : '') + ': ' + itemsText + '. Ticket ON HOLD habang hinihintay ang kapalit.',
+    is_internal: true
+  })
+
+  closeModal('partsReqModal')
+  showToast('success', 'Replacement naipasa ✅', prNo
+    ? 'DERP ' + derp.request_no + ' → ' + prNo + ' (nasa Supply Officer na para sa stock check).'
+    : 'DERP ' + derp.request_no + ' naka-for replacement na.')
+  viewTicket(ticketId)
 }
 
 function openModal(id) { document.getElementById(id).classList.add('open') }
@@ -4708,15 +5029,11 @@ document.querySelectorAll('.it-room-stage').forEach(mount)
 </script>
 <script>
 /* ════ Reminders and IT on duty. DESIGN ONLY: reads S.user and the clock, never changes data. ════
- * Login: IT on duty (from the schedule below), icons on the quick fixes, the reminder of the day.
+ * Login: whether the IT office is open (office hours below), icons on the quick fixes, the reminder of the day.
  * Requester dashboard: a random reminder above the category shortcuts, with a button for another one. */
 (function () {
-  // Edit here: who is on duty and when (24-hour clock). Leave local empty to hide it.
-  var DUTY = [
-    { from: 7,  to: 15, who: 'Jovan Garrido',  hours: '7AM–3PM' },
-    { from: 15, to: 23, who: 'Emman Lobarbio', hours: '3PM–11PM' },
-    { from: 23, to: 31, who: 'Richmond Campus (on call)', hours: '11PM–7AM' }
-  ]
+  // Edit here: IT office hours (24-hour clock). Leave local empty to hide it.
+  var DUTY = { from: 8, to: 16, hours: '8AM–4PM', days: 'Lunes–Sabado', closedDays: [0] }   // 0 = Linggo
   var LOCAL = ''
   var TIPS = [
     'I-lock ang PC kapag aalis sa mesa: pindutin ang <b>Windows + L</b>.',
@@ -4737,18 +5054,18 @@ document.querySelectorAll('.it-room-stage').forEach(mount)
     'Tingnan ang <b>My Tickets</b> para makita ang sagot at status ng IT sa request mo.'
   ]
   var hourNow = function () { return window.__itHour != null ? window.__itHour : new Date().getHours() }
+  var dayNow = function () { return window.__itDay != null ? window.__itDay : new Date().getDay() }
 
   function login() {
     var duty = document.getElementById('itDuty')
     if (duty) {
-      var h = hourNow(), hh = h < 7 ? h + 24 : h
-      var d = DUTY.find(function (x) { return hh >= x.from && hh < x.to })
-      if (d) {
-        duty.innerHTML = '<span class="dot"></span><span class="w">IT on duty ngayon<b></b></span><span class="t"></span>'
-        duty.querySelector('b').textContent = d.who
-        duty.querySelector('.t').innerHTML = d.hours + (LOCAL ? '<br>local ' + LOCAL : '')
-        duty.hidden = false
-      }
+      var h = hourNow(), offDay = DUTY.closedDays.indexOf(dayNow()) >= 0, open = !offDay && h >= DUTY.from && h < DUTY.to
+      var state = open ? 'IT on duty<b>Bukas ang IT ngayon</b>'
+        : offDay ? 'Linggo: walang duty<b>Aasikasuhin sa Lunes</b>'
+        : (h < DUTY.from ? 'Sarado pa ang IT' : 'Sarado na ang IT') + '<b>Aasikasuhin pagbukas</b>'
+      duty.innerHTML = '<span class="dot' + (open ? '' : ' off') + '"></span><span class="w">' + state +
+        '</span><span class="t">' + DUTY.days + '<br>' + DUTY.hours + (LOCAL ? '<br>local ' + LOCAL : '') + '</span>'
+      duty.hidden = false
     }
     document.querySelectorAll('.it-fix .ic[data-ic]').forEach(function (el) {
       if (window.TDMHIcons && !el.firstChild) el.innerHTML = TDMHIcons.svg(el.dataset.ic, 16)
