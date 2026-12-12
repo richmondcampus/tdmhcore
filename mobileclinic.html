@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Mobile Clinic — TDMH Core</title>
+<script src="core-theme.js?v=6"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-size:14px;line-height:1.55}
+button{font:inherit;color:inherit}
+.num{font-variant-numeric:lining-nums tabular-nums}
+.serif{font-family:'Source Serif 4',Georgia,serif}
+.mono{font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:.02em}
+[hidden]{display:none!important}
+
+/* Top bar + tabs */
+.mctop{display:flex;align-items:center;gap:12px;padding:10px 24px;flex-wrap:wrap;position:sticky;top:0;z-index:30;background:var(--surf1);border-bottom:1px solid var(--bdr2)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:34px;height:34px;display:grid;place-items:center;background:var(--ink);color:var(--on-ink)}
+.brand-mark .ic{width:18px;height:18px}
+.brand h1{font-size:20px;line-height:1.1}
+.brand p{font-size:12px;color:var(--txt3)}
+.mctop .sp{flex:1}
+.who{font-size:13px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--bdr2);background:var(--surf1);color:var(--txt);cursor:pointer;border-radius:2px;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;
+  transition:transform .18s cubic-bezier(.3,.7,.4,1.5),box-shadow .18s ease,border-color .2s}
+.tbtn:hover{transform:translate(-2px,-2px);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.tbtn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+.tbtn .ic{width:16px;height:16px}
+.tbtn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--ink)}
+.tbtn.ok{background:var(--green);color:#fff;border-color:var(--ink)}
+.tbtn.bad{color:var(--red);border-color:var(--red)}
+.tbtn.big{min-height:48px;font-size:13px;padding:0 20px}
+.tbtn .tx-swatch{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.evpick{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt3);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.evpick select{max-width:280px;text-transform:none;letter-spacing:0;font-weight:400}
+.rail{background:var(--surf1);border-bottom:1px solid var(--bdr2)}
+.rail-in{max-width:1280px;margin:0 auto;padding:0 24px;display:flex;gap:2px;overflow-x:auto}
+.tab{flex:none;display:inline-flex;align-items:center;gap:8px;background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+.tab .ic{width:16px;height:16px}
+.tab:hover{color:var(--txt)}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .cnt{min-width:20px;height:20px;padding:0 6px;border:1.5px solid currentColor;font-size:11px;display:inline-grid;place-items:center}
+
+.wrap{max-width:1280px;margin:0 auto;padding:22px 24px 80px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.panel{background:var(--surf1);border:1px solid var(--bdr2)}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--ink)}
+.panel-hd h2,.panel-hd h3{font-size:19px}
+.panel-hd p{font-size:13px;color:var(--txt3)}
+.panel-bd{padding:16px 18px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--txt3)}
+.small{font-size:12.5px}
+.empty{padding:26px 18px;color:var(--txt3);font-size:14px;text-align:center}
+.note{padding:10px 14px;background:var(--accent-a);border-left:3px solid var(--accent);font-size:13px;color:var(--txt2)}
+.note.warn{background:var(--amber-a);border-left-color:var(--amber)}
+
+/* Forms */
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.fgrid .full{grid-column:1/-1}
+@media (max-width:560px){.fgrid{grid-template-columns:1fr}}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+input[type=text],input[type=date],input[type=number],input[type=search],input[type=email],input[type=password],input[type=tel],select,textarea{
+  width:100%;height:42px;padding:0 11px;border:1px solid var(--bdr2);background:var(--surf1);color:var(--txt);border-radius:2px;font-size:14px;outline:none;font-family:inherit;text-transform:none;letter-spacing:0;font-weight:400}
+textarea{height:auto;min-height:70px;padding:9px 11px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-a)}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--bdr2);cursor:pointer;background:var(--surf1);font-size:14px}
+.chk input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.chk.on{border-color:var(--accent);background:var(--accent-a)}
+.chk.lock{opacity:.75;cursor:default}
+.chk small{margin-left:auto;color:var(--txt3);font-size:12px;white-space:nowrap}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--surf2);border:1px solid var(--bdr2)}
+.seg button{border:0;background:transparent;color:var(--txt2);min-height:36px;padding:0 12px;cursor:pointer;font-weight:700;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.setrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px 0;border-top:1px solid var(--bdr)}
+.setrow:first-child{border-top:0}
+.setrow .lbl{flex:1 1 240px}
+.setrow .lbl b{display:block}
+.setrow .lbl span{font-size:13px;color:var(--txt3)}
+
+/* Tables */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;padding:10px 10px;white-space:nowrap;border-bottom:1px solid var(--ink);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+td{padding:10px 10px;border-bottom:1px solid var(--bdr);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--surf2)}
+td.r,th.r{text-align:right}
+
+/* Status chips */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1.5px solid currentColor;font-size:11.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap;line-height:18px}
+.c-done{color:var(--green)} .c-ordered{color:var(--txt2)} .c-rec{color:var(--amber)} .c-decl{color:var(--txt3);text-decoration:line-through}
+.c-unpaid{color:var(--red)} .c-pkg{color:var(--accent)} .c-cancel{color:var(--txt3)}
+.st-complete{color:var(--green)} .st-progress{color:var(--accent)} .st-waiting{color:var(--txt2)} .st-decision{color:var(--amber)} .st-cancelled{color:var(--txt3)}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:1px solid var(--bdr2);background:var(--surf1);margin-bottom:20px}
+.kpi{padding:14px 18px 16px;border-right:1px solid var(--bdr2)}
+.kpi:last-child{border-right:0}
+.kpi .l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3)}
+.kpi .n{font-family:'Source Serif 4',Georgia,serif;font-size:40px;line-height:1.1;font-variant-numeric:lining-nums tabular-nums}
+.stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.stc{background:var(--surf1);border:1px solid var(--bdr2);padding:14px 16px}
+.stc .t{display:flex;justify-content:space-between;font-weight:700}
+.bar{height:6px;background:var(--surf3);margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--green)}
+
+/* Scanner */
+.scanbox{display:flex;flex-direction:column;gap:10px}
+.scanin{display:flex;gap:8px}
+.scanin input{font-size:16px;height:48px;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+.cam{position:relative;background:#0b0d18;min-height:0;overflow:hidden}
+.cam video{width:100%!important;display:block}
+.cam:empty{display:none}
+.result{border:2px solid var(--bdr2);padding:16px 18px;display:flex;gap:14px;align-items:flex-start;background:var(--surf1)}
+.result .ic{width:34px;height:34px;flex:none}
+.result h3{font-size:22px;line-height:1.2}
+.result p{color:var(--txt2)}
+.result.ok{border-color:var(--green);background:var(--green-a)} .result.ok .ic{color:var(--green)}
+.result.warn{border-color:var(--amber);background:var(--amber-a)} .result.warn .ic{color:var(--amber)}
+.result.bad{border-color:var(--red);background:var(--red-a)} .result.bad .ic{color:var(--red)}
+.result.info{border-color:var(--accent);background:var(--accent-a)} .result.info .ic{color:var(--accent)}
+.hist{display:flex;flex-direction:column}
+.hist .h{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--bdr);font-size:13.5px}
+.hist .h:first-child{border-top:0}
+.hist .h .t{margin-left:auto;color:var(--txt3);font-size:12px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.d-ok{background:var(--green)} .d-warn{background:var(--amber)} .d-bad{background:var(--red)} .d-info{background:var(--accent)}
+.stationname{font-family:'Source Serif 4',Georgia,serif;font-size:30px;line-height:1.1}
+.qpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--amber);border:1.5px solid var(--amber);padding:2px 8px}
+
+/* Patient card / QR */
+.pcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.pcard .qr{width:150px;height:150px;flex:none;background:#fff;padding:4px;border:1px solid var(--bdr2)}
+.pcard .qr svg{width:100%;height:100%;display:block}
+.vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;font-weight:700;color:var(--accent)}
+.pname{font-family:'Source Serif 4',Georgia,serif;font-size:24px;line-height:1.2}
+
+/* Lists */
+.list .it{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--bdr);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;color:var(--txt)}
+.list .it:first-child{border-top:0}
+.list .it:hover{background:var(--surf2)}
+.list .it .m{flex:1;min-width:0}
+.list .it .m b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .it .m span{font-size:12.5px;color:var(--txt3)}
+
+/* Modal + toast */
+.ov{position:fixed;inset:0;background:rgba(13,15,30,.55);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
+.md{background:var(--surf1);border:1.5px solid var(--ink);box-shadow:8px 8px 0 rgba(13,15,30,.35);width:100%;max-width:760px}
+.md-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--bdr)}
+.md-hd h3{font-size:21px}
+.md-bd{padding:18px 20px}
+.md-ft{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--bdr)}
+.x{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--bdr2);background:transparent;cursor:pointer}
+.x .ic{width:18px;height:18px}
+#toasts{position:fixed;right:18px;bottom:18px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:380px}
+.toast{background:var(--surf1);border:1.5px solid var(--ink);box-shadow:5px 5px 0 rgba(13,15,30,.25);padding:12px 14px;font-size:14px}
+.toast.err{border-color:var(--red);color:var(--red)}
+.sig{border:1.5px dashed var(--bdr2);background:#fff;touch-action:none;width:100%;height:170px;display:block;cursor:crosshair}
+
+/* Sign-in */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:380px;background:var(--surf1);padding:32px;border:1px solid var(--bdr2)}
+.login-card h2{margin:14px 0 4px}
+.login-card .sub{color:var(--txt2);font-size:14px;margin-bottom:16px}
+.login-card label{display:block;margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+.login-card .tbtn{width:100%;margin-top:18px;height:44px}
+.login-err{color:var(--red);font-size:13px;min-height:20px;margin-top:10px}
+.loading{min-height:60vh;display:grid;place-items:center;color:var(--txt3)}
+
+/* Print: only the QR label */
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  .lbl{display:flex;align-items:center;gap:3mm;page-break-after:always;color:#000;font-family:'Atkinson Hyperlegible',Arial,sans-serif;overflow:hidden}
+  .lbl svg{display:block}
+  .lbl .t1{font-size:7pt;font-weight:700;letter-spacing:.08em}
+  .lbl .t2{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}
+  .lbl .t3{font-weight:700}
+  .lbl-sticker{width:50mm;height:30mm;padding:1.5mm;gap:2mm}
+  .lbl-sticker svg{width:22mm;height:22mm;flex:none}
+  .lbl-sticker .t1{font-size:5.5pt} .lbl-sticker .t2{font-size:6pt;white-space:nowrap} .lbl-sticker .t3{font-size:7pt} .lbl-sticker .t4{font-size:6pt}
+  .lbl-card{width:86mm;height:54mm;padding:4mm;border:0.3mm solid #000}
+  .lbl-card svg{width:40mm;height:40mm}
+  .lbl-card .t2{font-size:10pt} .lbl-card .t3{font-size:11pt} .lbl-card .t4{font-size:8pt}
+  .lbl-band{width:250mm;height:25mm;padding:1mm 4mm}
+  .lbl-band svg{width:22mm;height:22mm}
+  .lbl-band .t2{font-size:10pt} .lbl-band .t3{font-size:11pt} .lbl-band .t4{font-size:8pt}
+}
+@media (max-width:720px){
+  .mctop{padding:8px 14px;position:static}.wrap{padding:16px 14px 60px}.rail-in{padding:0 8px}
+  .evpick{order:5;width:100%}.evpick select{max-width:none;flex:1}
+  .scanin input{min-width:0;flex:1}
+  .who,.brand p{display:none}
+}
+</style>
+<link rel="stylesheet" href="core.css?v=6">
+<style id="pageSize"></style>
+</head>
+<body>
+
+<div id="loginScreen" hidden>
+  <div class="login-card" id="gate" hidden>
+    <div class="brand"><span class="brand-mark" data-ic="scan"></span><div><h1>Mobile Clinic</h1><p>TDMH Core</p></div></div>
+    <h2>Sign in</h2>
+    <p class="sub">Use your TDMH Core account.</p>
+    <label for="gEmail">Email</label><input type="email" id="gEmail" autocomplete="username">
+    <label for="gPass">Password</label><input type="password" id="gPass" autocomplete="current-password">
+    <button class="tbtn pri" id="gGo" type="button">Sign in</button>
+    <div class="login-err" id="gErr" role="alert"></div>
+  </div>
+  <div class="login-card" id="denied" hidden>
+    <div class="brand"><span class="brand-mark" data-ic="key"></span><div><h1>Mobile Clinic</h1><p>TDMH Core</p></div></div>
+    <h2>No access yet</h2>
+    <p class="sub">Your Core account does not have a Mobile Clinic role. Ask IT or the Mobile Clinic admin to give you one.</p>
+    <button class="tbtn" id="dOut" type="button">Sign out</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="mctop">
+    <div class="brand"><span class="brand-mark" data-ic="scan"></span><div><h1>Mobile Clinic</h1><p>One QR per patient · every test tracked</p></div></div>
+    <span class="sp"></span>
+    <label class="evpick" for="evSel">Event <select id="evSel"></select></label>
+    <span class="who" id="who"></span>
+    <button class="tbtn" id="themeBtn" type="button"><span class="tx-swatch"></span>Display</button>
+    <button class="tbtn" id="outBtn" type="button" title="Sign out" aria-label="Sign out"><span data-ic="logout"></span></button>
+  </header>
+  <nav class="rail" aria-label="Mobile Clinic sections"><div class="rail-in" id="tabs" role="tablist"></div></nav>
+  <main class="wrap" id="main"></main>
+</div>
+<div class="loading" id="loading">Opening Mobile Clinic…</div>
+<div id="printArea"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+const SUPA_URL = 'https://zcyhwdulizorgngayxya.supabase.co'
+const SUPA_KEY = 'sb_publishable_OLvJELZuF2pTxE-ihM25Hg_5Ywq7ylq'
+const SB = supabase.createClient(SUPA_URL, SUPA_KEY)
+
+/* ---------- small helpers ---------- */
+const $ = (s, r) => (r || document).querySelector(s)
+const $$ = (s, r) => [...(r || document).querySelectorAll(s)]
+const ic = (n, s) => (window.TDMHIcons ? TDMHIcons.svg(n, s || 16) : '')
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const peso = n => n == null || n === '' ? '—' : '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const tm = d => d ? new Date(d).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }) : ''
+const dt = d => d ? new Date(d).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+const dlong = d => d ? new Date(d + 'T00:00:00+08:00').toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' }) : ''
+const todayYMD = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('mc-' + k); return v == null ? d : JSON.parse(v) } catch (_) { return d } },
+  set(k, v) { try { localStorage.setItem('mc-' + k, JSON.stringify(v)) } catch (_) {} }
+}
+function toast(msg, err) {
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3500)
+}
+function errMsg(e) { return (e && (e.message || e.error_description)) || String(e) }
+async function rpc(fn, args) {
+  const { data, error } = await SB.rpc(fn, args)
+  if (error) throw error
+  return data
+}
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make()
+  return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })
+}
+function beep(ok) {
+  try {
+    const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)())
+    const o = A.createOscillator(), g = A.createGain()
+    o.frequency.value = ok ? 880 : 220; o.type = 'square'; g.gain.value = 0.06
+    o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + (ok ? 0.12 : 0.35))
+  } catch (_) {}
+}
+
+/* ---------- state ---------- */
+const S = {
+  me: null, role: null, stations: [], tests: [], packages: [], pkgTests: new Map(),
+  events: [], eventPkgs: [], event: null, visits: [], users: [], tab: null
+}
+const DEF_SETTINGS = { doctor_step: 'before', addon_payment: 'pay_first', pay_at: 'cashier', decline_mode: 'record', allow_walkin: false, offline_mode: true, visit_prefix: 'MC', qr_format: 'sticker' }
+const evSet = ev => Object.assign({}, DEF_SETTINGS, (ev && ev.settings) || {})
+const isAdmin = () => S.role === 'admin'
+const isStaff = () => ['admin', 'staff', 'doctor'].includes(S.role)
+const isDoctor = () => ['admin', 'doctor'].includes(S.role)
+const testById = id => S.tests.find(t => t.id === id)
+const stationById = id => S.stations.find(s => s.id === id)
+const pkgById = id => S.packages.find(p => p.id === id)
+const needsPay = (vt, v) => vt.source !== 'package' && !vt.paid && ((v && v.settings) || {}).addon_payment !== 'bill_company'
+
+function visitState(v) {
+  if (v.status === 'cancelled') return 'cancelled'
+  const t = v.mc_visit_tests || []
+  if (t.some(x => x.status === 'recommended')) return 'decision'
+  const act = t.filter(x => x.status === 'ordered' || x.status === 'done')
+  if (!act.length) return 'waiting'
+  const done = act.filter(x => x.status === 'done').length
+  if (done === act.length) return 'complete'
+  return done ? 'progress' : 'waiting'
+}
+const STATE_LABEL = { complete: 'Complete', progress: 'In progress', waiting: 'Waiting', decision: 'Needs decision', cancelled: 'Cancelled' }
+function stateChip(v) { const s = visitState(v); return `<span class="chip st-${s}">${STATE_LABEL[s]}</span>` }
+function vtChip(vt, v) {
+  const t = testById(vt.test_id); const nm = esc(t ? t.name : 'Test')
+  if (vt.status === 'done') return `<span class="chip c-done" title="Done ${esc(dt(vt.done_at))}">${ic('check', 12)}${nm}</span>`
+  if (vt.status === 'recommended') return `<span class="chip c-rec" title="Doctor recommended, waiting for the patient's decision">${nm} · decide</span>`
+  if (vt.status === 'declined') return `<span class="chip c-decl" title="Declined by patient">${nm}</span>`
+  if (needsPay(vt, v)) return `<span class="chip c-unpaid" title="Add-on not paid yet">${nm} · unpaid</span>`
+  return `<span class="chip c-ordered">${nm}</span>`
+}
+function cellChip(vt, v) {
+  if (!vt) return '<span class="muted small">—</span>'
+  if (vt.status === 'done') return `<span class="chip c-done">${ic('check', 12)}${esc(tm(vt.done_at))}</span>`
+  if (vt.status === 'recommended') return '<span class="chip c-rec">Decide</span>'
+  if (vt.status === 'declined') return '<span class="chip c-decl">Declined</span>'
+  if (needsPay(vt, v)) return '<span class="chip c-unpaid">Unpaid</span>'
+  return '<span class="chip c-ordered">Pending</span>'
+}
+
+/* ---------- data ---------- */
+async function loadCatalog() {
+  const [st, te, pk, pt, ev, ep] = await Promise.all([
+    SB.from('mc_stations').select('*').order('sort').order('name'),
+    SB.from('mc_tests').select('*').order('sort').order('name'),
+    SB.from('mc_packages').select('*').order('name'),
+    SB.from('mc_package_tests').select('*'),
+    SB.from('mc_events').select('*').order('event_date', { ascending: false }).order('created_at', { ascending: false }),
+    SB.from('mc_event_packages').select('*')
+  ])
+  for (const r of [st, te, pk, pt, ev, ep]) if (r.error) throw r.error
+  S.stations = st.data; S.tests = te.data; S.packages = pk.data; S.events = ev.data; S.eventPkgs = ep.data
+  S.pkgTests = new Map(); for (const r of pt.data) { if (!S.pkgTests.has(r.package_id)) S.pkgTests.set(r.package_id, new Set()); S.pkgTests.get(r.package_id).add(r.test_id) }
+  const keep = store.get('event')
+  S.event = S.events.find(e => e.id === (S.event && S.event.id)) || S.events.find(e => e.id === keep) || S.events.find(e => e.status === 'open') || S.events[0] || null
+  renderEventPicker()
+}
+async function loadVisits() {
+  if (!S.event) { S.visits = []; return }
+  let all = [], from = 0
+  while (true) {
+    const { data, error } = await SB.from('mc_visits').select('*, mc_visit_tests(*)').eq('event_id', S.event.id)
+      .order('created_at', { ascending: false }).range(from, from + 999)
+    if (error) throw error
+    all = all.concat(data); if (data.length < 1000) break; from += 1000
+  }
+  S.visits = all
+}
+const visitByNo = no => S.visits.find(v => v.visit_no === String(no || '').trim().toUpperCase())
+async function fetchVisitByNo(no) {
+  const { data, error } = await SB.from('mc_visits').select('*, mc_visit_tests(*)').eq('visit_no', String(no || '').trim().toUpperCase()).maybeSingle()
+  if (error) throw error
+  if (data) { const i = S.visits.findIndex(v => v.id === data.id); if (i >= 0) S.visits[i] = data; else if (S.event && data.event_id === S.event.id) S.visits.unshift(data) }
+  return data
+}
+async function refreshVisit(id) {
+  const { data } = await SB.from('mc_visits').select('*, mc_visit_tests(*)').eq('id', id).maybeSingle()
+  if (data) { const i = S.visits.findIndex(v => v.id === id); if (i >= 0) S.visits[i] = data; else S.visits.unshift(data) }
+  return data
+}
+let rtTimer = null, channel = null
+function subscribe() {
+  if (channel) SB.removeChannel(channel)
+  channel = SB.channel('mc-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'mc_visit_tests' }, onLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'mc_visits' }, onLive)
+    .subscribe()
+}
+// Live updates: refresh only the visits that changed; a full reload when unsure.
+const pendingIds = new Set(); let pendingAll = false
+function onLive(payload) {
+  const r = payload && (payload.new && Object.keys(payload.new).length ? payload.new : payload.old)
+  const id = r && (payload.table === 'mc_visit_tests' ? r.visit_id : r.id)
+  if (id) pendingIds.add(id); else pendingAll = true
+  clearTimeout(rtTimer)
+  rtTimer = setTimeout(async () => {
+    const ids = [...pendingIds], all = pendingAll; pendingIds.clear(); pendingAll = false
+    try {
+      if (all || ids.length > 25) await loadVisits()
+      else {
+        const { data, error } = await SB.from('mc_visits').select('*, mc_visit_tests(*)').in('id', ids)
+        if (error) throw error
+        for (const v of data) { if (!S.event || v.event_id !== S.event.id) continue; const i = S.visits.findIndex(x => x.id === v.id); if (i >= 0) S.visits[i] = v; else S.visits.unshift(v) }
+      }
+      liveRefresh()
+    } catch (_) {}
+  }, 400)
+}
+function liveRefresh() { updateTabCounts(); const v = VIEWS[S.tab]; if (v && v.live) v.live() }
+
+/* ---------- shell ---------- */
+const TABS = [
+  { id: 'register', label: 'Register', icon: 'plus', show: () => isStaff() },
+  { id: 'doctor', label: 'Doctor', icon: 'stethoscope', show: () => isDoctor() && evSet(S.event).doctor_step !== 'none' },
+  { id: 'cashier', label: () => evSet(S.event).pay_at === 'registration' ? 'Add-ons' : 'Cashier', icon: 'tag', show: () => isStaff() },
+  { id: 'station', label: 'Station', icon: 'scan', show: () => isStaff() },
+  { id: 'dashboard', label: 'Dashboard', icon: 'chart', show: () => true },
+  { id: 'settings', label: 'Settings', icon: 'gear', show: () => isAdmin() }
+]
+function renderTabs() {
+  const vis = TABS.filter(t => t.show())
+  if (!vis.find(t => t.id === S.tab)) S.tab = (vis.find(t => t.id === store.get('tab')) || vis[0]).id
+  $('#tabs').innerHTML = vis.map(t => `<button class="tab" role="tab" type="button" data-tab="${t.id}" aria-selected="${t.id === S.tab}">${ic(t.icon)}<span>${esc(typeof t.label === 'function' ? t.label() : t.label)}</span><span class="cnt" data-cnt="${t.id}" hidden></span></button>`).join('')
+  $$('#tabs .tab').forEach(b => b.onclick = () => go(b.dataset.tab))
+  updateTabCounts()
+}
+function updateTabCounts() {
+  const set = (id, n) => { const el = $(`[data-cnt="${id}"]`); if (el) { el.hidden = !n; el.textContent = n } }
+  set('doctor', doctorQueue().length)
+  set('cashier', cashierQueue().length)
+}
+function go(tab) {
+  stopCamera()
+  S.tab = tab; store.set('tab', tab)
+  $$('#tabs .tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab))
+  const v = VIEWS[tab]; $('#main').innerHTML = ''; v.render($('#main'))
+  TDMHIcons && TDMHIcons.hydrate($('#main'))
+}
+function renderEventPicker() {
+  const sel = $('#evSel')
+  sel.innerHTML = S.events.length ? S.events.map(e => `<option value="${e.id}" ${S.event && e.id === S.event.id ? 'selected' : ''}>${esc(e.name)} · ${esc(dlong(e.event_date))}${e.status === 'closed' ? ' (closed)' : ''}</option>`).join('') : '<option value="">No events yet</option>'
+  sel.disabled = !S.events.length
+}
+$('#evSel').onchange = async e => {
+  S.event = S.events.find(x => x.id === e.target.value) || null; store.set('event', S.event && S.event.id)
+  await loadVisits(); renderTabs(); go(S.tab)
+}
+function noEvent(root) {
+  root.innerHTML = `<div class="panel"><div class="empty">${isAdmin() ? 'No event yet. Create one in <b>Settings → Events</b>, pick its packages, then come back here.' : 'No event is set up yet. Ask the Mobile Clinic admin to create one.'}</div></div>`
+}
+
+/* ---------- reusable scanner (camera + USB scanner / typing) ---------- */
+let CAM = null, camLib = null
+async function loadCamLib() {
+  if (window.Html5Qrcode) return
+  if (!camLib) camLib = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = res; s.onerror = () => rej(new Error('Camera scanner could not load')); document.head.appendChild(s) })
+  await camLib
+}
+function stopCamera() { if (CAM) { const c = CAM; CAM = null; c.stop().then(() => c.clear()).catch(() => {}) } }
+function scanBox(root, onCode, placeholder) {
+  const id = 'cam' + Math.random().toString(36).slice(2, 8)
+  root.innerHTML = `<div class="scanbox">
+    <div class="scanin"><input type="text" id="${id}-in" placeholder="${esc(placeholder || 'Scan the QR or type the visit ID')}" autocomplete="off" spellcheck="false" aria-label="Visit ID">
+    <button class="tbtn pri" type="button" id="${id}-go">Go</button>
+    <button class="tbtn" type="button" id="${id}-cam">${ic('scan')}Camera</button></div>
+    <div class="cam" id="${id}"></div></div>`
+  const inp = $('#' + id + '-in')
+  const fire = () => { const v = inp.value.trim().toUpperCase(); if (!v) return; inp.value = ''; onCode(v) }
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fire() } })
+  $('#' + id + '-go').onclick = fire
+  let last = '', lastAt = 0
+  $('#' + id + '-cam').onclick = async () => {
+    if (CAM) { stopCamera(); $('#' + id).innerHTML = ''; return }
+    try {
+      await loadCamLib()
+      CAM = new Html5Qrcode(id)
+      await CAM.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 230, height: 230 } }, txt => {
+        const v = String(txt).trim().toUpperCase(); const now = Date.now()
+        if (v === last && now - lastAt < 3500) return
+        last = v; lastAt = now; onCode(v)
+      })
+    } catch (e) { CAM = null; toast('Camera: ' + errMsg(e), true) }
+  }
+  setTimeout(() => inp.focus(), 50)
+  return { focus: () => inp.focus() }
+}
+
+/* ---------- visit drawer ---------- */
+function modal(title, body, foot) {
+  const ov = document.createElement('div'); ov.className = 'ov'
+  ov.innerHTML = `<div class="md" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="md-hd"><h3>${esc(title)}</h3><button class="x" type="button" aria-label="Close">${ic('x')}</button></div><div class="md-bd">${body}</div>${foot ? `<div class="md-ft">${foot}</div>` : ''}</div>`
+  document.body.appendChild(ov)
+  const close = () => { ov.remove(); document.removeEventListener('keydown', k) }
+  const k = e => { if (e.key === 'Escape') close() }
+  document.addEventListener('keydown', k)
+  $('.x', ov).onclick = close
+  ov.addEventListener('mousedown', e => { if (e.target === ov) close() })
+  return { el: ov, close }
+}
+function visitTestsTable(v, opts) {
+  const rows = (v.mc_visit_tests || []).slice().sort((a, b) => ((testById(a.test_id) || {}).sort || 0) - ((testById(b.test_id) || {}).sort || 0))
+  if (!rows.length) return '<div class="empty">No tests on this visit yet.</div>'
+  return `<div class="tw"><table><thead><tr><th>Test</th><th>From</th><th>Status</th><th class="r">Price</th><th>Done</th>${opts && opts.undo ? '<th></th>' : ''}</tr></thead><tbody>${rows.map(vt => {
+    const t = testById(vt.test_id) || {}; const st = stationById(t.station_id)
+    return `<tr><td><b>${esc(t.name)}</b><div class="small muted">${esc(st ? st.name : 'No station')}</div></td>
+      <td><span class="chip ${vt.source === 'package' ? 'c-pkg' : 'c-rec'}">${vt.source === 'package' ? 'Package' : vt.source === 'doctor' ? 'Doctor add-on' : 'Add-on'}</span></td>
+      <td>${vtChip(vt, v)}${vt.status === 'declined' && vt.decline_reason ? `<div class="small muted">${esc(vt.decline_reason)}</div>` : ''}${vt.paid ? `<div class="small muted">Paid${vt.or_no ? ' · OR ' + esc(vt.or_no) : ''}</div>` : ''}</td>
+      <td class="r num">${vt.source === 'package' ? '<span class="muted small">incl.</span>' : peso(vt.price)}</td>
+      <td class="small">${vt.done_at ? esc(dt(vt.done_at)) : ''}</td>
+      ${opts && opts.undo ? `<td>${vt.status === 'done' ? `<button class="tbtn" type="button" data-undo="${vt.id}">Undo</button>` : ''}</td>` : ''}</tr>`
+  }).join('')}</tbody></table></div>`
+}
+function patientHead(v, withQr) {
+  const pk = pkgById(v.package_id)
+  return `<div class="pcard">${withQr ? `<div class="qr">${qrSvg(v.visit_no)}</div>` : ''}<div>
+    <div class="vno">${esc(v.visit_no)}</div><div class="pname">${esc(v.last_name)}, ${esc(v.first_name)}</div>
+    <div class="small muted">${[v.sex, v.birthdate ? 'Born ' + dlong(v.birthdate) : '', v.company, pk ? 'Package: ' + pk.name : 'No package'].filter(Boolean).map(esc).join(' · ')}</div>
+    <div style="margin-top:6px">${stateChip(v)}</div></div></div>`
+}
+function openVisit(v) {
+  const m = modal('Patient visit', `<div class="stack">${patientHead(v, true)}${visitTestsTable(v, { undo: isStaff() })}
+    ${v.doctor_seen_at ? `<div class="small muted">Seen by the doctor ${esc(dt(v.doctor_seen_at))}</div>` : ''}</div>`,
+    `${isAdmin() && v.status === 'active' ? '<button class="tbtn bad" type="button" data-act="cancel">Cancel visit</button>' : ''}
+     ${isStaff() && v.status === 'active' ? '<button class="tbtn" type="button" data-act="edit">Edit details</button>' : ''}
+     ${isAdmin() ? '<button class="tbtn" type="button" data-act="hist">History</button>' : ''}
+     <button class="tbtn pri" type="button" data-act="print">${ic('list')}Print QR</button>`)
+  $$('[data-undo]', m.el).forEach(b => b.onclick = async () => {
+    try { await rpc('mc_undo_done', { p_visit_test: b.dataset.undo }); const nv = await refreshVisit(v.id); m.close(); openVisit(nv); toast('Marked as not done') } catch (e) { toast(errMsg(e), true) }
+  })
+  const a = n => $(`[data-act="${n}"]`, m.el)
+  a('print').onclick = () => printQr(v)
+  if (a('hist')) a('hist').onclick = async () => {
+    const h = modal('History · ' + v.visit_no, '<div id="vh"><div class="empty">Loading…</div></div>')
+    try { const rows = await Audit.fetch({ visit: v.id, limit: 300 }); $('#vh', h.el).innerHTML = Audit.table(rows, true) } catch (e) { $('#vh', h.el).innerHTML = `<div class="empty">${esc(errMsg(e))}</div>` }
+  }
+  if (a('edit')) a('edit').onclick = () => { m.close(); editVisit(v) }
+  if (a('cancel')) a('cancel').onclick = async () => {
+    if (!confirm('Cancel visit ' + v.visit_no + '? Its QR will stop working at the stations.')) return
+    try { await rpc('mc_cancel_visit', { p_visit: v.id }); await refreshVisit(v.id); m.close(); liveRefresh(); toast('Visit cancelled') } catch (e) { toast(errMsg(e), true) }
+  }
+}
+function editVisit(v) {
+  const m = modal('Edit patient details', `<div class="fgrid">
+    <label class="f">Last name<input type="text" id="eLn" value="${esc(v.last_name)}"></label>
+    <label class="f">First name<input type="text" id="eFn" value="${esc(v.first_name)}"></label>
+    <label class="f">Birthdate<input type="date" id="eBd" value="${esc(v.birthdate || '')}"></label>
+    <label class="f">Sex<select id="eSx"><option value=""></option><option ${v.sex === 'Male' ? 'selected' : ''}>Male</option><option ${v.sex === 'Female' ? 'selected' : ''}>Female</option></select></label>
+    <label class="f">Contact no.<input type="tel" id="eCt" value="${esc(v.contact || '')}"></label>
+    <label class="f">Company / group<input type="text" id="eCo" value="${esc(v.company || '')}"></label></div>`,
+    '<button class="tbtn pri" type="button" id="eSave">Save</button>')
+  $('#eSave', m.el).onclick = async () => {
+    try {
+      await rpc('mc_update_visit', { p_visit: v.id, p: { last_name: $('#eLn', m.el).value, first_name: $('#eFn', m.el).value, birthdate: $('#eBd', m.el).value, sex: $('#eSx', m.el).value, contact: $('#eCt', m.el).value, company: $('#eCo', m.el).value } })
+      const nv = await refreshVisit(v.id); m.close(); liveRefresh(); openVisit(nv); toast('Saved')
+    } catch (e) { toast(errMsg(e), true) }
+  }
+}
+
+/* ---------- printing ---------- */
+function printQr(v) {
+  const fmt = evSet(S.event).qr_format || 'sticker'
+  const sizes = { sticker: '50mm 30mm', card: '86mm 54mm', band: '250mm 25mm' }
+  $('#pageSize').textContent = `@media print{@page{size:${sizes[fmt] || sizes.sticker};margin:0}}`
+  const tests = (v.mc_visit_tests || []).filter(x => x.status !== 'declined').map(x => (testById(x.test_id) || {}).name).filter(Boolean).join(' · ')
+  $('#printArea').innerHTML = `<div class="lbl lbl-${fmt}">${qrSvg(v.visit_no)}<div>
+    <div class="t1">MOBILE CLINIC</div><div class="t2">${esc(v.visit_no)}</div><div class="t3">${esc(v.last_name)}, ${esc(v.first_name)}</div>
+    ${fmt !== 'sticker' ? `<div class="t4">${esc(S.event ? dlong(S.event.event_date) : '')}</div><div class="t4">${esc(tests)}</div>` : ''}</div></div>`
+  setTimeout(() => window.print(), 60)
+}
+
+/* ================= REGISTER ================= */
+const VIEWS = {}
+VIEWS.register = {
+  render(root) {
+    if (!S.event) return noEvent(root)
+    const s = evSet(S.event)
+    const pkgs = S.eventPkgs.filter(x => x.event_id === S.event.id).map(x => pkgById(x.package_id)).filter(p => p && p.is_active)
+    root.innerHTML = `<div class="grid2">
+      <section class="panel"><div class="panel-hd"><h2>Register patient</h2><p>${esc(S.event.name)}</p></div><div class="panel-bd stack">
+        ${S.event.status !== 'open' ? '<div class="note warn">This event is closed. Registration is off.</div>' : ''}
+        <div class="fgrid">
+          <label class="f">Last name<input type="text" id="rLn" autocomplete="off"></label>
+          <label class="f">First name<input type="text" id="rFn" autocomplete="off"></label>
+          <label class="f">Birthdate<input type="date" id="rBd"></label>
+          <label class="f">Sex<select id="rSx"><option value=""></option><option>Male</option><option>Female</option></select></label>
+          <label class="f">Contact no.<input type="tel" id="rCt" autocomplete="off"></label>
+          <label class="f">Company / group<input type="text" id="rCo" value="${esc(S.event.client || '')}"></label>
+          <label class="f full">Package<select id="rPk"><option value="">No package (add-ons only)</option>${pkgs.map(p => `<option value="${p.id}">${esc(p.name)}${p.price != null ? ' · ' + peso(p.price) : ''}</option>`).join('')}</select></label>
+        </div>
+        <div><div class="small muted" style="margin-bottom:6px">Tests — package tests are ticked for you. Ticking another test adds it as a paid add-on${s.addon_payment === 'bill_company' ? ' (billed to the company for this event)' : ''}.</div><div class="checks" id="rTests"></div></div>
+        <button class="tbtn pri big" type="button" id="rGo" ${S.event.status !== 'open' ? 'disabled' : ''}>${ic('plus')}Register &amp; print QR</button>
+        <div id="rDone"></div>
+      </div></section>
+      <section class="panel"><div class="panel-hd"><h2>Registered</h2><p id="rCount"></p></div>
+        <div class="panel-bd" style="padding-bottom:6px"><input type="search" id="rQ" placeholder="Search name or visit ID"></div>
+        <div class="list" id="rList"></div></section></div>`
+    const drawTests = () => {
+      const pk = $('#rPk').value; const inPkg = S.pkgTests.get(pk) || new Set()
+      $('#rTests').innerHTML = S.tests.filter(t => t.is_active || inPkg.has(t.id)).map(t => {
+        const p = inPkg.has(t.id)
+        return `<label class="chk ${p ? 'on lock' : ''}"><input type="checkbox" value="${t.id}" ${p ? 'checked disabled' : ''}>${esc(t.name)}<small>${p ? 'Package' : peso(t.addon_price)}</small></label>`
+      }).join('') || '<div class="muted small">No tests yet. Add them in Settings → Tests.</div>'
+      $$('#rTests input:not([disabled])').forEach(i => i.onchange = () => i.closest('.chk').classList.toggle('on', i.checked))
+    }
+    $('#rPk').onchange = drawTests; drawTests()
+    $('#rQ').oninput = () => this.list()
+    $('#rGo').onclick = async () => {
+      const b = $('#rGo'); b.disabled = true
+      try {
+        const extra = $$('#rTests input:not([disabled]):checked').map(i => i.value)
+        const v = await rpc('mc_register', { p_event: S.event.id, p: { last_name: $('#rLn').value, first_name: $('#rFn').value, birthdate: $('#rBd').value, sex: $('#rSx').value, contact: $('#rCt').value, company: $('#rCo').value, package_id: $('#rPk').value, extra_tests: extra } })
+        const full = await refreshVisit(v.id)
+        ;['#rLn', '#rFn', '#rBd', '#rCt'].forEach(s => $(s).value = ''); $('#rSx').value = ''; drawTests()
+        $('#rDone').innerHTML = `<div class="result ok">${ic('check', 34)}<div style="flex:1">${patientHead(full, true)}<div class="row" style="margin-top:10px"><button class="tbtn pri" type="button" id="rPrint">Print QR again</button></div></div></div>`
+        $('#rPrint').onclick = () => printQr(full)
+        printQr(full); this.list(); updateTabCounts(); $('#rLn').focus()
+      } catch (e) { toast(errMsg(e), true) } finally { b.disabled = S.event.status !== 'open' }
+    }
+    this.list()
+  },
+  list() {
+    const q = ($('#rQ') && $('#rQ').value || '').trim().toLowerCase()
+    const vs = S.visits.filter(v => !q || (v.visit_no + ' ' + v.last_name + ' ' + v.first_name).toLowerCase().includes(q)).slice(0, 80)
+    $('#rCount').textContent = S.visits.filter(v => v.status === 'active').length + ' patients'
+    $('#rList').innerHTML = vs.length ? vs.map(v => `<button class="it" type="button" data-v="${v.id}"><div class="m"><b>${esc(v.last_name)}, ${esc(v.first_name)}</b><span class="mono">${esc(v.visit_no)}</span> <span>· ${esc(tm(v.created_at))}</span></div>${stateChip(v)}</button>`).join('') : '<div class="empty">No patients yet.</div>'
+    $$('#rList [data-v]').forEach(b => b.onclick = () => openVisit(S.visits.find(v => v.id === b.dataset.v)))
+  },
+  live() { this.list() }
+}
+
+/* ================= DOCTOR ================= */
+function doctorQueue() {
+  if (!S.event) return []
+  const step = evSet(S.event).doctor_step
+  return S.visits.filter(v => v.status === 'active' && !v.doctor_seen_at && (step === 'before' || (step === 'after' && visitState(v) === 'complete')))
+}
+VIEWS.doctor = {
+  cur: null,
+  render(root) {
+    if (!S.event) return noEvent(root)
+    const step = evSet(S.event).doctor_step
+    root.innerHTML = `<div class="grid2"><section class="panel"><div class="panel-hd"><h2>Doctor</h2><p>${step === 'after' ? 'Sees patients after their tests' : 'Sees patients before their tests'}</p></div>
+      <div class="panel-bd stack"><div id="dScan"></div><div id="dVisit"></div></div></section>
+      <section class="panel"><div class="panel-hd"><h2>Not yet seen</h2><p id="dCount"></p></div><div class="list" id="dList"></div></section></div>`
+    scanBox($('#dScan'), no => this.open(no))
+    this.cur = null; this.list()
+  },
+  async open(no) {
+    try {
+      const v = visitByNo(no) ? await refreshVisit(visitByNo(no).id) : await fetchVisitByNo(no)
+      if (!v) { $('#dVisit').innerHTML = `<div class="result bad">${ic('x', 34)}<div><h3>QR not found</h3><p class="mono">${esc(no)}</p></div></div>`; beep(false); return }
+      this.cur = v.id; this.show(v)
+    } catch (e) { toast(errMsg(e), true) }
+  },
+  show(v) {
+    const have = new Set((v.mc_visit_tests || []).map(x => x.test_id))
+    const avail = S.tests.filter(t => t.is_active && !have.has(t.id))
+    const recs = (v.mc_visit_tests || []).filter(x => x.status === 'recommended')
+    $('#dVisit').innerHTML = `<div class="stack">${patientHead(v)}${visitTestsTable(v)}
+      ${recs.length ? `<div class="row">${recs.map(r => `<button class="tbtn" type="button" data-unrec="${r.id}">${ic('x')}Remove ${esc((testById(r.test_id) || {}).name)}</button>`).join('')}</div>` : ''}
+      ${v.status === 'active' ? `<div><div class="small muted" style="margin-bottom:6px">Recommend more tests (outside the package). The patient decides at the ${evSet(S.event).pay_at === 'registration' ? 'registration desk' : 'cashier'}.</div>
+      <div class="checks" id="dAdd">${avail.map(t => `<label class="chk"><input type="checkbox" value="${t.id}">${esc(t.name)}<small>${peso(t.addon_price)}</small></label>`).join('') || '<div class="muted small">Every test is already on this visit.</div>'}</div></div>
+      <div class="row"><button class="tbtn pri big" type="button" id="dRec">Recommend selected</button><button class="tbtn big" type="button" id="dSeen">${ic('check')}${v.doctor_seen_at ? 'Seen ' + esc(tm(v.doctor_seen_at)) : 'Mark seen, no add-ons'}</button></div>` : '<div class="note warn">This visit is cancelled.</div>'}</div>`
+    $$('#dAdd input').forEach(i => i.onchange = () => i.closest('.chk').classList.toggle('on', i.checked))
+    $$('[data-unrec]').forEach(b => b.onclick = async () => { try { await rpc('mc_unrecommend', { p_visit_test: b.dataset.unrec }); this.show(await refreshVisit(v.id)) } catch (e) { toast(errMsg(e), true) } })
+    if ($('#dRec')) $('#dRec').onclick = async () => {
+      const ids = $$('#dAdd input:checked').map(i => i.value)
+      if (!ids.length) return toast('Tick the tests to recommend first', true)
+      try { const n = await rpc('mc_recommend', { p_visit: v.id, p_tests: ids }); toast(n + ' test(s) recommended'); this.show(await refreshVisit(v.id)); this.list(); updateTabCounts() } catch (e) { toast(errMsg(e), true) }
+    }
+    if ($('#dSeen')) $('#dSeen').onclick = async () => { try { await rpc('mc_doctor_seen', { p_visit: v.id }); this.show(await refreshVisit(v.id)); this.list(); updateTabCounts() } catch (e) { toast(errMsg(e), true) } }
+    TDMHIcons.hydrate($('#dVisit'))
+  },
+  list() {
+    const q = doctorQueue()
+    $('#dCount').textContent = q.length + ' waiting'
+    $('#dList').innerHTML = q.length ? q.slice().reverse().map(v => `<button class="it" type="button" data-no="${esc(v.visit_no)}"><div class="m"><b>${esc(v.last_name)}, ${esc(v.first_name)}</b><span class="mono">${esc(v.visit_no)}</span> <span>· ${esc(tm(v.created_at))}</span></div>${stateChip(v)}</button>`).join('') : '<div class="empty">Nobody waiting for the doctor.</div>'
+    $$('#dList [data-no]').forEach(b => b.onclick = () => this.open(b.dataset.no))
+  },
+  live() { this.list(); if (this.cur) { const v = S.visits.find(x => x.id === this.cur); if (v) this.show(v) } }
+}
+
+/* ================= CASHIER / ADD-ONS ================= */
+function cashierQueue() {
+  if (!S.event) return []
+  return S.visits.filter(v => v.status === 'active' && (v.mc_visit_tests || []).some(vt => vt.status === 'recommended' || (vt.status !== 'declined' && vt.status !== 'recommended' && needsPay(vt, v))))
+}
+VIEWS.cashier = {
+  cur: null,
+  render(root) {
+    if (!S.event) return noEvent(root)
+    root.innerHTML = `<div class="grid2"><section class="panel"><div class="panel-hd"><h2>${evSet(S.event).pay_at === 'registration' ? 'Add-ons' : 'Cashier'}</h2><p>Patient decides on recommended tests; add-ons are paid here</p></div>
+      <div class="panel-bd stack"><div id="cScan"></div><div id="cVisit"></div></div></section>
+      <section class="panel"><div class="panel-hd"><h2>Waiting here</h2><p id="cCount"></p></div><div class="list" id="cList"></div></section></div>`
+    scanBox($('#cScan'), no => this.open(no))
+    this.cur = null; this.list()
+  },
+  async open(no) {
+    try {
+      const v = visitByNo(no) ? await refreshVisit(visitByNo(no).id) : await fetchVisitByNo(no)
+      if (!v) { $('#cVisit').innerHTML = `<div class="result bad">${ic('x', 34)}<div><h3>QR not found</h3><p class="mono">${esc(no)}</p></div></div>`; beep(false); return }
+      this.cur = v.id; this.show(v)
+    } catch (e) { toast(errMsg(e), true) }
+  },
+  show(v) {
+    const s = v.settings || {}
+    const recs = (v.mc_visit_tests || []).filter(x => x.status === 'recommended')
+    const unpaid = (v.mc_visit_tests || []).filter(x => (x.status === 'ordered' || x.status === 'done') && needsPay(x, v))
+    const total = unpaid.reduce((a, x) => a + Number(x.price || 0), 0)
+    $('#cVisit').innerHTML = `<div class="stack">${patientHead(v)}
+      ${recs.length ? `<div><h3 style="font-size:18px;margin-bottom:8px">Recommended by the doctor</h3><div class="tw"><table><tbody>${recs.map(r => `<tr><td><b>${esc((testById(r.test_id) || {}).name)}</b></td><td class="r num">${peso(r.price)}</td>
+        <td class="r"><div class="row" style="justify-content:flex-end"><button class="tbtn ok" type="button" data-acc="${r.id}">${ic('check')}Accept</button><button class="tbtn bad" type="button" data-dec="${r.id}">${ic('x')}Decline</button></div></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${unpaid.length ? `<div><h3 style="font-size:18px;margin-bottom:8px">To pay</h3><div class="tw"><table><tbody>${unpaid.map(r => `<tr><td><label class="row"><input type="checkbox" data-pay="${r.id}" checked style="width:18px;height:18px;accent-color:var(--accent)">${esc((testById(r.test_id) || {}).name)}</label></td><td class="r num">${peso(r.price)}</td></tr>`).join('')}
+        <tr><td><b>Total</b></td><td class="r num"><b id="cTot">${peso(total)}</b></td></tr></tbody></table></div>
+        <div class="row" style="margin-top:10px"><label class="f" style="flex:1 1 200px">OR no. (optional)<input type="text" id="cOr"></label><button class="tbtn pri big" type="button" id="cPay" style="align-self:flex-end">Mark paid</button></div></div>` : ''}
+      ${!recs.length && !unpaid.length ? `<div class="result ok">${ic('check', 34)}<div><h3>Nothing to settle</h3><p>${s.addon_payment === 'bill_company' ? 'Add-ons for this event are billed to the company.' : 'No pending decisions or unpaid add-ons.'}</p></div></div>` : ''}
+      ${visitTestsTable(v)}</div>`
+    const sum = () => { const t = $$('[data-pay]:checked').reduce((a, i) => a + Number((v.mc_visit_tests.find(x => x.id === i.dataset.pay) || {}).price || 0), 0); if ($('#cTot')) $('#cTot').textContent = peso(t) }
+    $$('[data-pay]').forEach(i => i.onchange = sum)
+    $$('[data-acc]').forEach(b => b.onclick = async () => { try { await rpc('mc_decide', { p_visit_test: b.dataset.acc, p_accept: true, p: {} }); toast('Accepted'); this.after(v) } catch (e) { toast(errMsg(e), true) } })
+    $$('[data-dec]').forEach(b => b.onclick = () => this.decline(v, b.dataset.dec))
+    if ($('#cPay')) $('#cPay').onclick = async () => {
+      const ids = $$('[data-pay]:checked').map(i => i.dataset.pay); if (!ids.length) return
+      try { const n = await rpc('mc_mark_paid', { p_visit_tests: ids, p_or: $('#cOr').value }); toast(n + ' add-on(s) marked paid'); this.after(v) } catch (e) { toast(errMsg(e), true) }
+    }
+  },
+  async after(v) { this.show(await refreshVisit(v.id)); this.list(); updateTabCounts() },
+  decline(v, vtId) {
+    const sigMode = (v.settings || {}).decline_mode === 'signature'
+    const t = testById((v.mc_visit_tests.find(x => x.id === vtId) || {}).test_id) || {}
+    const m = modal('Patient declines ' + (t.name || 'test'), `<div class="stack">
+      <div class="note">The doctor recommended <b>${esc(t.name)}</b> for ${esc(v.last_name)}, ${esc(v.first_name)}. Declining is recorded with the time and your name.</div>
+      <label class="f">Reason (optional)<input type="text" id="xR" placeholder="e.g. wants package tests only"></label>
+      ${sigMode ? '<div><div class="small muted" style="margin-bottom:6px">Patient signature (required for this event)</div><canvas class="sig" id="xSig" width="700" height="170"></canvas><button class="tbtn" type="button" id="xClr" style="margin-top:8px">Clear</button></div>' : ''}</div>`,
+      '<button class="tbtn bad" type="button" id="xGo">Record decline</button>')
+    let drawn = false
+    if (sigMode) {
+      const c = $('#xSig', m.el), g = c.getContext('2d'); g.lineWidth = 2.5; g.lineCap = 'round'; g.strokeStyle = '#111'
+      let down = false
+      const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height] }
+      c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = pos(e); g.beginPath(); g.moveTo(x, y) }
+      c.onpointermove = e => { if (!down) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); drawn = true }
+      c.onpointerup = () => { down = false }
+      $('#xClr', m.el).onclick = () => { g.clearRect(0, 0, c.width, c.height); drawn = false }
+    }
+    $('#xGo', m.el).onclick = async () => {
+      if (sigMode && !drawn) return toast('The patient needs to sign first', true)
+      try {
+        await rpc('mc_decide', { p_visit_test: vtId, p_accept: false, p: { reason: $('#xR', m.el).value, signature: sigMode ? $('#xSig', m.el).toDataURL('image/png') : '' } })
+        m.close(); toast('Decline recorded'); this.after(v)
+      } catch (e) { toast(errMsg(e), true) }
+    }
+  },
+  list() {
+    const q = cashierQueue()
+    $('#cCount').textContent = q.length + ' patients'
+    $('#cList').innerHTML = q.length ? q.slice().reverse().map(v => {
+      const rec = v.mc_visit_tests.filter(x => x.status === 'recommended').length
+      const up = v.mc_visit_tests.filter(x => x.status !== 'declined' && x.status !== 'recommended' && needsPay(x, v)).length
+      return `<button class="it" type="button" data-no="${esc(v.visit_no)}"><div class="m"><b>${esc(v.last_name)}, ${esc(v.first_name)}</b><span class="mono">${esc(v.visit_no)}</span></div>${rec ? `<span class="chip c-rec">${rec} to decide</span>` : ''}${up ? `<span class="chip c-unpaid">${up} unpaid</span>` : ''}</button>`
+    }).join('') : '<div class="empty">Nobody waiting here.</div>'
+    $$('#cList [data-no]').forEach(b => b.onclick = () => this.open(b.dataset.no))
+  },
+  live() { this.list(); if (this.cur) { const v = S.visits.find(x => x.id === this.cur); if (v) this.show(v) } }
+}
+
+/* ================= STATION ================= */
+const RESULT = {
+  done: ['ok', 'check', 'Marked done'],
+  choose: ['info', 'list', 'Pick the tests done'],
+  already_done: ['warn', 'alert', 'Already done'],
+  not_paid: ['bad', 'x', 'Add-on not paid yet'],
+  pending_decision: ['warn', 'alert', 'Waiting for the patient’s decision'],
+  declined: ['bad', 'x', 'Patient declined this test'],
+  not_ordered: ['bad', 'x', 'Not ordered for this patient'],
+  unknown: ['bad', 'x', 'QR not found'],
+  offline: ['info', 'inbox', 'Saved offline'],
+  synced: ['ok', 'check', 'Synced']
+}
+function queueGet() { return store.get('offline-queue', []) }
+function queueSet(q) { store.set('offline-queue', q) }
+let syncing = false
+async function syncQueue() {
+  if (syncing || !navigator.onLine) return
+  const q = queueGet(); if (!q.length) return
+  syncing = true
+  const left = []
+  for (const it of q) {
+    try { const r = await rpc('mc_scan', { p_visit_no: it.no, p_station: it.station, p_tests: null, p_device_time: it.at, p_offline: true }); stationHistAdd({ no: it.no, name: r.name, res: r.result, at: it.at, station: it.station, synced: true }) }
+    catch (e) { if (/fetch|network/i.test(errMsg(e))) left.push(it) }
+  }
+  queueSet(left); syncing = false
+  if (q.length !== left.length) { toast((q.length - left.length) + ' offline scan(s) synced'); onLive() }
+  if (S.tab === 'station') VIEWS.station.hist()
+}
+window.addEventListener('online', () => { syncQueue(); subscribe(); onLive() })
+setInterval(syncQueue, 20000)
+function stationHistAdd(h) { const a = store.get('scan-hist', []); a.unshift(h); store.set('scan-hist', a.slice(0, 40)) }
+VIEWS.station = {
+  render(root) {
+    if (!S.event) return noEvent(root)
+    const sid = store.get('station')
+    const st = S.stations.find(s => s.id === sid && s.is_active)
+    if (!st) {
+      root.innerHTML = `<section class="panel" style="max-width:640px;margin:0 auto"><div class="panel-hd"><h2>Which station is this device?</h2></div><div class="panel-bd stack">
+        <p class="muted">This is saved on this device. You can change it later.</p>
+        <div class="checks">${S.stations.filter(s => s.is_active).map(s => `<button class="tbtn big" type="button" data-st="${s.id}">${esc(s.name)}</button>`).join('') || '<div class="muted">No stations yet. Add them in Settings → Stations.</div>'}</div></div></section>`
+      $$('[data-st]').forEach(b => b.onclick = () => { store.set('station', b.dataset.st); go('station') })
+      return
+    }
+    const tests = S.tests.filter(t => t.station_id === st.id).map(t => t.name).join(' · ')
+    root.innerHTML = `<div class="grid2"><section class="panel"><div class="panel-hd"><div><div class="small muted" style="font-weight:700;letter-spacing:.08em">STATION</div><div class="stationname">${esc(st.name)}</div><div class="small muted">${esc(tests || 'No tests assigned to this station')}</div></div>
+      <div class="row"><span class="qpill" id="sQ" hidden></span><button class="tbtn" type="button" id="sChange">Change station</button></div></div>
+      <div class="panel-bd stack"><div id="sScan"></div><div id="sRes"></div></div></section>
+      <section class="stack"><div class="kpis" style="margin:0"><div class="kpi"><div class="l">Done here</div><div class="n" id="sDone">0</div></div><div class="kpi"><div class="l">Still waiting</div><div class="n" id="sWait">0</div></div></div>
+      <div class="panel"><div class="panel-hd"><h3>Recent scans on this device</h3></div><div class="panel-bd hist" id="sHist"></div></div></section></div>`
+    $('#sChange').onclick = () => { store.set('station', null); go('station') }
+    this.st = st
+    this.box = scanBox($('#sScan'), no => this.scan(no), 'Scan QR or type visit ID')
+    this.counts(); this.hist()
+  },
+  async scan(no, testIds) {
+    const st = this.st, at = new Date().toISOString()
+    const offlineOk = evSet(S.event).offline_mode !== false
+    if (!navigator.onLine) {
+      if (!offlineOk) return this.show({ result: 'unknown', visit_no: no }, 'No connection. Offline mode is off for this event.')
+      const q = queueGet(); q.push({ no, station: st.id, at }); queueSet(q)
+      stationHistAdd({ no, res: 'offline', at, station: st.id }); this.show({ result: 'offline', visit_no: no }, 'It will be marked done when the connection is back.'); return
+    }
+    try {
+      const r = await rpc('mc_scan', { p_visit_no: no, p_station: st.id, p_tests: testIds || null, p_device_time: at, p_offline: false })
+      stationHistAdd({ no: r.visit_no, name: r.name, res: r.result, at, station: st.id })
+      this.show(r); if (r.visit_id) onLive({ table: 'mc_visits', new: { id: r.visit_id } })
+    } catch (e) {
+      if (/fetch|network|Failed/i.test(errMsg(e)) && offlineOk) {
+        const q = queueGet(); q.push({ no, station: st.id, at }); queueSet(q)
+        stationHistAdd({ no, res: 'offline', at, station: st.id }); this.show({ result: 'offline', visit_no: no }, 'Connection dropped. Saved on this device and will sync.')
+      } else toast(errMsg(e), true)
+    }
+  },
+  show(r, extra) {
+    const [cls, icon, title] = RESULT[r.result] || RESULT.unknown
+    beep(cls === 'ok' || cls === 'info')
+    const tests = r.tests || []
+    const marked = new Set(r.marked || [])
+    let body = ''
+    if (r.result === 'choose') {
+      body = `<div class="checks" style="margin-top:10px">${tests.filter(t => t.can_mark).map(t => `<label class="chk on"><input type="checkbox" value="${t.id}" checked>${esc(t.name)}</label>`).join('')}</div>
+        <button class="tbtn ok big" type="button" id="sMark" style="margin-top:10px">${ic('check')}Mark done</button>`
+    } else if (tests.length) {
+      body = `<div class="row" style="margin-top:8px">${tests.map(t => `<span class="chip ${t.status === 'done' ? 'c-done' : t.status === 'recommended' ? 'c-rec' : t.status === 'declined' ? 'c-decl' : t.needs_payment ? 'c-unpaid' : 'c-ordered'}">${esc(t.name)}${t.status === 'done' ? ' · ' + esc(tm(t.done_at)) : ''}</span>`).join('')}</div>`
+    }
+    const hint = { not_paid: 'Send the patient to the cashier first.', pending_decision: 'Send the patient to the cashier to accept or decline.', not_ordered: 'This station has no test ordered for this patient.', unknown: 'Check the QR or the visit ID.' }[r.result]
+    $('#sRes').innerHTML = `<div class="result ${cls}">${ic(icon, 34)}<div style="flex:1"><h3>${esc(title)}</h3>
+      <p>${r.name ? '<b>' + esc(r.name) + '</b> · ' : ''}<span class="mono">${esc(r.visit_no || '')}</span></p>${extra || hint ? `<p class="small">${esc(extra || hint)}</p>` : ''}${body}
+      ${r.result === 'done' ? `<div class="row" style="margin-top:10px">${[...marked].map(id => `<button class="tbtn" type="button" data-undo="${id}">Undo ${esc((tests.find(t => t.id === id) || {}).name || '')}</button>`).join('')}</div>` : ''}</div></div>`
+    if ($('#sMark')) $('#sMark').onclick = () => { const ids = $$('#sRes input:checked').map(i => i.value); if (ids.length) this.scan(r.visit_no, ids) }
+    $$('#sRes [data-undo]').forEach(b => b.onclick = async () => { try { await rpc('mc_undo_done', { p_visit_test: b.dataset.undo }); toast('Undone'); $('#sRes').innerHTML = ''; onLive() } catch (e) { toast(errMsg(e), true) } })
+    this.hist(); this.counts(); this.box && this.box.focus()
+  },
+  counts() {
+    if (!this.st || !$('#sDone')) return
+    let done = 0, wait = 0
+    for (const v of S.visits) { if (v.status !== 'active') continue; for (const vt of v.mc_visit_tests || []) { const t = testById(vt.test_id); if (!t || t.station_id !== this.st.id) continue; if (vt.status === 'done') done++; else if (vt.status === 'ordered' && !needsPay(vt, v)) wait++ } }
+    $('#sDone').textContent = done; $('#sWait').textContent = wait
+    const q = queueGet().length; $('#sQ').hidden = !q; $('#sQ').textContent = q + ' offline, waiting to sync'
+  },
+  hist() {
+    if (!$('#sHist')) return
+    const a = store.get('scan-hist', []).filter(h => !this.st || h.station === this.st.id).slice(0, 12)
+    const d = { ok: 'd-ok', warn: 'd-warn', bad: 'd-bad', info: 'd-info' }
+    $('#sHist').innerHTML = a.length ? a.map(h => { const [c, , t] = RESULT[h.res] || RESULT.unknown; return `<div class="h"><span class="dot ${d[c]}"></span><div><b>${esc(t)}</b><div class="small muted"><span class="mono">${esc(h.no)}</span>${h.name ? ' · ' + esc(h.name) : ''}${h.synced ? ' · synced' : ''}</div></div><span class="t">${esc(tm(h.at))}</span></div>` }).join('') : '<div class="muted small">No scans yet on this device.</div>'
+    if ($('#sQ')) { const q = queueGet().length; $('#sQ').hidden = !q; $('#sQ').textContent = q + ' offline, waiting to sync' }
+  },
+  live() { this.counts() }
+}
+
+/* ================= DASHBOARD ================= */
+VIEWS.dashboard = {
+  filter: 'all',
+  render(root) {
+    if (!S.event) return noEvent(root)
+    root.innerHTML = `<div class="kpis" id="kp"></div><div class="stations" id="stq"></div>
+      <section class="panel"><div class="panel-hd"><h2>Patients</h2><div class="row">
+        <div class="seg" id="dF"><button type="button" data-f="all">All</button><button type="button" data-f="open">Not complete</button><button type="button" data-f="decision">Needs decision</button><button type="button" data-f="complete">Complete</button></div>
+        <input type="search" id="dQ" placeholder="Search name or visit ID" style="width:220px"><button class="tbtn" type="button" id="dCsv">${ic('arrow')}CSV</button></div></div>
+        <div class="tw" id="dT"></div></section>`
+    $$('#dF button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.f === this.filter); b.onclick = () => { this.filter = b.dataset.f; $$('#dF button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.table() } })
+    $('#dQ').oninput = () => this.table()
+    $('#dCsv').onclick = () => this.csv()
+    this.draw()
+  },
+  cols() {
+    const used = new Set(); for (const v of S.visits) for (const vt of v.mc_visit_tests || []) used.add(vt.test_id)
+    return S.tests.filter(t => used.has(t.id))
+  },
+  draw() { this.kpis(); this.stq(); this.table() },
+  kpis() {
+    const act = S.visits.filter(v => v.status === 'active')
+    const st = act.map(visitState)
+    const comp = st.filter(s => s === 'complete').length
+    let decl = 0, paid = 0
+    for (const v of act) for (const vt of v.mc_visit_tests || []) { if (vt.status === 'declined') decl++; if (vt.paid) paid += Number(vt.price || 0) }
+    const k = (l, n) => `<div class="kpi"><div class="l">${l}</div><div class="n">${n}</div></div>`
+    $('#kp').innerHTML = k('Registered', act.length) + k('Complete', comp) + k('Not complete', act.length - comp) + k('Completion', act.length ? Math.round(comp * 100 / act.length) + '%' : '—') + k('Declined tests', decl) + k('Add-ons paid', peso(paid))
+  },
+  stq() {
+    const rows = S.stations.filter(s => s.is_active).map(s => {
+      let done = 0, wait = 0, blocked = 0
+      for (const v of S.visits) { if (v.status !== 'active') continue; for (const vt of v.mc_visit_tests || []) { const t = testById(vt.test_id); if (!t || t.station_id !== s.id) continue; if (vt.status === 'done') done++; else if (vt.status === 'ordered') { needsPay(vt, v) ? blocked++ : wait++ } } }
+      const tot = done + wait + blocked
+      return `<div class="stc"><div class="t"><span>${esc(s.name)}</span><span style="color:var(--amber)">${wait} waiting</span></div><div class="bar"><i style="width:${tot ? Math.round(done * 100 / tot) : 0}%"></i></div><div class="small muted">${done} of ${tot} done${blocked ? ` · ${blocked} unpaid` : ''}</div></div>`
+    })
+    $('#stq').innerHTML = rows.join('')
+  },
+  rows() {
+    const q = ($('#dQ') && $('#dQ').value || '').trim().toLowerCase()
+    return S.visits.filter(v => {
+      if (q && !(v.visit_no + ' ' + v.last_name + ' ' + v.first_name + ' ' + (v.company || '')).toLowerCase().includes(q)) return false
+      const s = visitState(v)
+      if (this.filter === 'open') return s !== 'complete' && s !== 'cancelled'
+      if (this.filter === 'decision') return s === 'decision'
+      if (this.filter === 'complete') return s === 'complete'
+      return true
+    })
+  },
+  table() {
+    const cols = this.cols(), rows = this.rows()
+    $('#dT').innerHTML = rows.length ? `<table><thead><tr><th>Visit ID</th><th>Patient</th><th>Package</th>${cols.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>Status</th></tr></thead><tbody>${rows.map(v => {
+      const m = new Map((v.mc_visit_tests || []).map(x => [x.test_id, x]))
+      return `<tr class="click" data-v="${v.id}"><td class="mono small">${esc(v.visit_no)}</td><td><b>${esc(v.last_name)}, ${esc(v.first_name)}</b>${v.company ? `<div class="small muted">${esc(v.company)}</div>` : ''}</td><td class="small">${esc((pkgById(v.package_id) || {}).name || '—')}</td>${cols.map(c => `<td>${cellChip(m.get(c.id), v)}</td>`).join('')}<td>${stateChip(v)}</td></tr>`
+    }).join('')}</tbody></table>` : '<div class="empty">No patients match.</div>'
+    $$('#dT [data-v]').forEach(r => r.onclick = () => openVisit(S.visits.find(v => v.id === r.dataset.v)))
+  },
+  csv() {
+    const cols = this.cols(), rows = this.rows()
+    const st = vt => !vt ? '' : vt.status === 'done' ? 'Done ' + dt(vt.done_at) : vt.status === 'ordered' ? 'Pending' : vt.status === 'recommended' ? 'Recommended' : 'Declined'
+    const lines = [['Visit ID', 'Last name', 'First name', 'Company', 'Package', ...cols.map(c => c.name), 'Status']]
+    for (const v of rows) { const m = new Map((v.mc_visit_tests || []).map(x => [x.test_id, x])); lines.push([v.visit_no, v.last_name, v.first_name, v.company || '', (pkgById(v.package_id) || {}).name || '', ...cols.map(c => st(m.get(c.id))), STATE_LABEL[visitState(v)]]) }
+    const csv = lines.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n')
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'mobile-clinic-' + (S.event.name || 'event').replace(/[^a-z0-9]+/gi, '-') + '.csv'; a.click()
+  },
+  live() { if ($('#kp')) this.draw() }
+}
+
+/* ================= AUDIT LOG ================= */
+const Audit = {
+  visitNames: new Map(),
+  async users() {
+    if (S.users.length) return
+    const { data } = await SB.from('users').select('id,full_name,employee_no,position,mc_role,is_active').eq('is_active', true).order('full_name')
+    S.users = data || []
+  },
+  async fetch({ visit, before, limit, kind } = {}) {
+    await this.users()
+    let q = SB.from('mc_audit').select('*').order('id', { ascending: false }).limit(limit || 200)
+    if (visit) q = q.eq('visit_id', visit)
+    if (before) q = q.lt('id', before)
+    if (kind === 'patients') q = q.in('table_name', ['mc_visits', 'mc_visit_tests'])
+    if (kind === 'settings') q = q.not('table_name', 'in', '(mc_visits,mc_visit_tests)')
+    const { data, error } = await q
+    if (error) throw error
+    const need = [...new Set(data.map(r => r.visit_id).filter(id => id && !this.visitNames.has(id) && !S.visits.find(v => v.id === id)))]
+    if (need.length) {
+      const { data: vs } = await SB.from('mc_visits').select('id,visit_no,last_name,first_name').in('id', need)
+      for (const v of vs || []) this.visitNames.set(v.id, v)
+    }
+    return data
+  },
+  who(id) { const u = S.users.find(x => x.id === id); return u ? u.full_name : (id ? 'Unknown user' : 'System') },
+  visit(id) { return S.visits.find(v => v.id === id) || this.visitNames.get(id) },
+  tname(id) { return (testById(id) || {}).name || 'a test' },
+  describe(r) {
+    const o = r.old_data || {}, n = r.new_data || {}, A = r.action
+    const ch = (keys, labels) => keys.filter(k => JSON.stringify(o[k] ?? null) !== JSON.stringify(n[k] ?? null))
+      .map(k => `${labels[k] || k}: ${o[k] ?? '—'} → ${n[k] ?? '—'}`)
+    switch (r.table_name) {
+      case 'mc_visits': {
+        if (A === 'INSERT') return `Registered ${n.visit_no} · ${n.last_name}, ${n.first_name}`
+        if (A === 'DELETE') return `Visit ${o.visit_no} deleted`
+        const out = ch(['last_name', 'first_name', 'birthdate', 'sex', 'contact', 'company'], { last_name: 'Last name', first_name: 'First name', birthdate: 'Birthdate', sex: 'Sex', contact: 'Contact', company: 'Company' })
+        if (o.status !== n.status) out.push(n.status === 'cancelled' ? 'Visit cancelled' : 'Visit status: ' + o.status + ' → ' + n.status)
+        if (!o.doctor_seen_at && n.doctor_seen_at) out.push('Seen by the doctor')
+        return out.join(' · ') || 'Visit updated'
+      }
+      case 'mc_visit_tests': {
+        const t = this.tname(n.test_id || o.test_id)
+        const src = { package: 'from package', doctor: 'recommended by doctor', walkin: 'add-on' }
+        if (A === 'INSERT') return `${t} added (${src[n.source] || n.source})`
+        if (A === 'DELETE') return `${t} removed${o.status === 'recommended' ? ' (recommendation withdrawn)' : ''}`
+        const out = []
+        if (o.status !== n.status) {
+          const st = n.done_station_id ? ' at ' + ((stationById(n.done_station_id) || {}).name || 'a station') : ''
+          if (n.status === 'done') out.push(`${t} marked done${st}`)
+          else if (n.status === 'declined') out.push(`${t} declined by patient${n.decline_reason ? ' — ' + n.decline_reason : ''}${n.decline_signature === true ? ' (signed)' : ''}`)
+          else if (o.status === 'done' && n.status === 'ordered') out.push(`${t} done was undone`)
+          else if (o.status === 'recommended' && n.status === 'ordered') out.push(`${t} accepted by patient`)
+          else out.push(`${t}: ${o.status} → ${n.status}`)
+        }
+        if (!o.paid && n.paid) out.push(`${t} marked paid${n.or_no ? ' · OR ' + n.or_no : ''}`)
+        return out.join(' · ') || `${t} updated`
+      }
+      case 'users': return `${n.full_name}: Mobile Clinic role ${o.mc_role || 'none'} → ${n.mc_role || 'none'}`
+      case 'mc_events': return A === 'INSERT' ? `Event “${n.name}” created` : A === 'DELETE' ? `Event “${o.name}” deleted` : `Event “${n.name}” updated` + (JSON.stringify(o.settings) !== JSON.stringify(n.settings) ? ' (workflow settings)' : '') + (o.status !== n.status ? ` · ${n.status}` : '')
+      case 'mc_packages': return A === 'INSERT' ? `Package “${n.name}” created` : A === 'DELETE' ? `Package “${o.name}” deleted` : `Package “${n.name}” updated` + (o.price !== n.price ? ` · price ${peso(o.price)} → ${peso(n.price)}` : '')
+      case 'mc_package_tests': return `${this.tname(n.test_id || o.test_id)} ${A === 'INSERT' ? 'added to' : 'removed from'} package “${(pkgById(n.package_id || o.package_id) || {}).name || ''}”`
+      case 'mc_event_packages': return `Package “${(pkgById(n.package_id || o.package_id) || {}).name || ''}” ${A === 'INSERT' ? 'added to' : 'removed from'} event “${(S.events.find(e => e.id === (n.event_id || o.event_id)) || {}).name || ''}”`
+      case 'mc_tests': return A === 'INSERT' ? `Test “${n.name}” created` : `Test “${n.name || o.name}” ${A === 'DELETE' ? 'deleted' : 'updated'}` + (A === 'UPDATE' && o.addon_price !== n.addon_price ? ` · add-on price ${peso(o.addon_price)} → ${peso(n.addon_price)}` : '')
+      case 'mc_stations': return A === 'INSERT' ? `Station “${n.name}” created` : `Station “${n.name || o.name}” ${A === 'DELETE' ? 'deleted' : 'updated'}`
+    }
+    return r.table_name + ' ' + A
+  },
+  table(rows, oneVisit) {
+    if (!rows.length) return '<div class="empty">Nothing recorded yet.</div>'
+    return `<div class="tw"><table><thead><tr><th>When</th><th>Who</th>${oneVisit ? '' : '<th>Patient</th>'}<th>What happened</th></tr></thead><tbody>${rows.map(r => {
+      const v = r.visit_id && this.visit(r.visit_id)
+      return `<tr><td class="small" style="white-space:nowrap">${esc(dt(r.at))}</td><td class="small">${esc(this.who(r.by_user))}</td>${oneVisit ? '' : `<td class="small">${v ? `<span class="mono">${esc(v.visit_no)}</span><div class="muted">${esc(v.last_name)}, ${esc(v.first_name)}</div>` : '<span class="muted">—</span>'}</td>`}<td>${esc(this.describe(r))}</td></tr>`
+    }).join('')}</tbody></table></div>`
+  }
+}
+
+/* ================= SETTINGS ================= */
+VIEWS.settings = {
+  sub: 'events',
+  render(root) {
+    const subs = [['events', 'Events'], ['packages', 'Packages'], ['tests', 'Tests & prices'], ['stations', 'Stations'], ['users', 'Users & roles'], ['audit', 'Audit log']]
+    root.innerHTML = `<div class="row" style="margin-bottom:16px"><div class="seg" id="sub">${subs.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === this.sub}">${l}</button>`).join('')}</div></div><div id="sBody"></div>`
+    $$('#sub button').forEach(b => b.onclick = () => { this.sub = b.dataset.s; $$('#sub button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.body() })
+    this.body()
+  },
+  body() { const f = this['s_' + this.sub]; $('#sBody').innerHTML = ''; f.call(this, $('#sBody')); TDMHIcons.hydrate($('#sBody')) },
+  async reload() { await loadCatalog(); await loadVisits(); renderTabs(); this.body() },
+
+  s_events(el) {
+    el.innerHTML = `<section class="panel"><div class="panel-hd"><h2>Events</h2><button class="tbtn pri" type="button" id="evNew">${ic('plus')}New event</button></div>
+      <div class="tw"><table><thead><tr><th>Event</th><th>Date</th><th>Client</th><th>Packages</th><th>Status</th><th></th></tr></thead><tbody>${S.events.map(e => `<tr><td><b>${esc(e.name)}</b><div class="small muted">${esc(e.site || '')}</div></td><td>${esc(dlong(e.event_date))}</td><td>${esc(e.client || '')}</td>
+        <td class="small">${S.eventPkgs.filter(x => x.event_id === e.id).map(x => esc((pkgById(x.package_id) || {}).name)).join(', ') || '<span class="muted">none</span>'}</td><td><span class="chip ${e.status === 'open' ? 'c-done' : 'c-cancel'}">${e.status === 'open' ? 'Open' : 'Closed'}</span></td>
+        <td class="r"><button class="tbtn" type="button" data-ev="${e.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No events yet.</td></tr>'}</tbody></table></div></section>`
+    $('#evNew').onclick = () => this.editEvent(null)
+    $$('[data-ev]').forEach(b => b.onclick = () => this.editEvent(S.events.find(e => e.id === b.dataset.ev)))
+  },
+  editEvent(e) {
+    const s = evSet(e)
+    const segs = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(s[key]) === String(v)}">${l}</button>`).join('')}</div>`
+    const sel = new Set(e ? S.eventPkgs.filter(x => x.event_id === e.id).map(x => x.package_id) : [])
+    const m = modal(e ? 'Edit event' : 'New event', `<div class="stack">
+      <div class="fgrid"><label class="f full">Event name<input type="text" id="eN" value="${esc(e ? e.name : '')}" placeholder="e.g. ACME Corp APE"></label>
+      <label class="f">Client / company<input type="text" id="eC" value="${esc(e ? e.client || '' : '')}"></label>
+      <label class="f">Site<input type="text" id="eS" value="${esc(e ? e.site || '' : '')}"></label>
+      <label class="f">Date<input type="date" id="eD" value="${esc(e ? e.event_date : todayYMD())}"></label>
+      <label class="f">Status<select id="eSt"><option value="open" ${!e || e.status === 'open' ? 'selected' : ''}>Open</option><option value="closed" ${e && e.status === 'closed' ? 'selected' : ''}>Closed</option></select></label></div>
+      <div><div class="small muted" style="margin-bottom:6px">Packages available at this event</div><div class="checks" id="ePk">${S.packages.filter(p => p.is_active || sel.has(p.id)).map(p => `<label class="chk ${sel.has(p.id) ? 'on' : ''}"><input type="checkbox" value="${p.id}" ${sel.has(p.id) ? 'checked' : ''}>${esc(p.name)}<small>${p.client ? esc(p.client) : ''}</small></label>`).join('') || '<span class="muted small">No packages yet. Make them under Packages.</span>'}</div></div>
+      <div><h3 style="font-size:18px;margin:6px 0 2px">Workflow</h3>
+      <div class="setrow"><div class="lbl"><b>Doctor step</b><span>Where the doctor sees the patient and can add tests</span></div>${segs('doctor_step', [['none', 'None'], ['before', 'Before tests'], ['after', 'After tests']])}</div>
+      <div class="setrow"><div class="lbl"><b>Add-on tests</b><span>Tests outside the package</span></div>${segs('addon_payment', [['pay_first', 'Patient pays first'], ['bill_company', 'Bill to company']])}</div>
+      <div class="setrow"><div class="lbl"><b>Where patients settle add-ons</b><span>Accept / decline and payment</span></div>${segs('pay_at', [['cashier', 'Cashier station'], ['registration', 'Registration']])}</div>
+      <div class="setrow"><div class="lbl"><b>When a patient declines</b><span>A test the doctor recommended</span></div>${segs('decline_mode', [['record', 'Record only'], ['signature', 'Signature on device']])}</div>
+      <div class="setrow"><div class="lbl"><b>Offline mode</b><span>Stations save scans on the device and sync when back online</span></div>${segs('offline_mode', [['true', 'On'], ['false', 'Off']])}</div>
+      <div class="setrow"><div class="lbl"><b>QR print size</b><span>What the registration desk prints</span></div>${segs('qr_format', [['sticker', 'Sticker 50×30mm'], ['card', 'Card 86×54mm'], ['band', 'Wristband']])}</div>
+      <div class="setrow"><div class="lbl"><b>Visit ID prefix</b><span>Letters before the date, e.g. MC-20261211-0001</span></div><input type="text" id="ePre" value="${esc(s.visit_prefix)}" maxlength="6" style="width:120px;text-transform:uppercase"></div></div>
+      <div class="note">Changes apply to patients registered after you save. Patients already registered keep the rules they started with.</div></div>`,
+      `<button class="tbtn pri" type="button" id="eSave">Save event</button>`)
+    $$('#ePk input', m.el).forEach(i => i.onchange = () => i.closest('.chk').classList.toggle('on', i.checked))
+    $$('.seg[data-key] button', m.el).forEach(b => b.onclick = () => { $$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b)) })
+    $('#eSave', m.el).onclick = async () => {
+      const name = $('#eN', m.el).value.trim(); if (!name) return toast('Give the event a name', true)
+      const settings = Object.assign({}, s)
+      $$('.seg[data-key]', m.el).forEach(g => { const v = ($('[aria-pressed="true"]', g) || {}).dataset; if (v) settings[g.dataset.key] = v.v === 'true' ? true : v.v === 'false' ? false : v.v })
+      settings.visit_prefix = ($('#ePre', m.el).value || 'MC').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'MC'
+      const row = { name, client: $('#eC', m.el).value.trim() || null, site: $('#eS', m.el).value.trim() || null, event_date: $('#eD', m.el).value || todayYMD(), status: $('#eSt', m.el).value, settings }
+      try {
+        let id = e && e.id
+        if (id) { const { error } = await SB.from('mc_events').update(row).eq('id', id); if (error) throw error }
+        else { row.created_by = S.me.id; const { data, error } = await SB.from('mc_events').insert(row).select().single(); if (error) throw error; id = data.id; S.event = data; store.set('event', id) }
+        const want = new Set($$('#ePk input:checked', m.el).map(i => i.value))
+        const have = new Set(S.eventPkgs.filter(x => x.event_id === id).map(x => x.package_id))
+        const add = [...want].filter(x => !have.has(x)).map(p => ({ event_id: id, package_id: p }))
+        const del = [...have].filter(x => !want.has(x))
+        if (add.length) { const { error } = await SB.from('mc_event_packages').insert(add); if (error) throw error }
+        if (del.length) { const { error } = await SB.from('mc_event_packages').delete().eq('event_id', id).in('package_id', del); if (error) throw error }
+        m.close(); toast('Event saved'); await this.reload()
+      } catch (err) { toast(errMsg(err), true) }
+    }
+  },
+
+  s_packages(el) {
+    el.innerHTML = `<section class="panel"><div class="panel-hd"><h2>Packages</h2><button class="tbtn pri" type="button" id="pkNew">${ic('plus')}New package</button></div>
+      <div class="tw"><table><thead><tr><th>Package</th><th>Tests included</th><th class="r">Price</th><th>Client</th><th></th></tr></thead><tbody>${S.packages.map(p => `<tr><td><b>${esc(p.name)}</b>${p.is_active ? '' : ' <span class="chip c-cancel">Inactive</span>'}</td>
+        <td class="small">${[...(S.pkgTests.get(p.id) || [])].map(id => esc((testById(id) || {}).name)).join(', ') || '<span class="muted">none</span>'}</td><td class="r num">${peso(p.price)}</td><td>${esc(p.client || '')}</td>
+        <td class="r"><button class="tbtn" type="button" data-pk="${p.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No packages yet.</td></tr>'}</tbody></table></div></section>`
+    $('#pkNew').onclick = () => this.editPkg(null)
+    $$('[data-pk]').forEach(b => b.onclick = () => this.editPkg(pkgById(b.dataset.pk)))
+  },
+  editPkg(p) {
+    const inc = S.pkgTests.get(p && p.id) || new Set()
+    const m = modal(p ? 'Edit package' : 'New package', `<div class="stack"><div class="fgrid">
+      <label class="f full">Package name<input type="text" id="pN" value="${esc(p ? p.name : '')}" placeholder="e.g. Basic APE"></label>
+      <label class="f">Client (optional)<input type="text" id="pC" value="${esc(p ? p.client || '' : '')}"></label>
+      <label class="f">Price (optional)<input type="number" id="pP" min="0" step="0.01" value="${p && p.price != null ? p.price : ''}"></label>
+      <label class="f">Status<select id="pA"><option value="1">Active</option><option value="0" ${p && !p.is_active ? 'selected' : ''}>Inactive</option></select></label></div>
+      <div><div class="small muted" style="margin-bottom:6px">Tests included (free for the patient)</div><div class="checks" id="pT">${S.tests.map(t => `<label class="chk ${inc.has(t.id) ? 'on' : ''}"><input type="checkbox" value="${t.id}" ${inc.has(t.id) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}</div></div></div>`,
+      '<button class="tbtn pri" type="button" id="pSave">Save package</button>')
+    $$('#pT input', m.el).forEach(i => i.onchange = () => i.closest('.chk').classList.toggle('on', i.checked))
+    $('#pSave', m.el).onclick = async () => {
+      const name = $('#pN', m.el).value.trim(); if (!name) return toast('Give the package a name', true)
+      const row = { name, client: $('#pC', m.el).value.trim() || null, price: $('#pP', m.el).value === '' ? null : Number($('#pP', m.el).value), is_active: $('#pA', m.el).value === '1' }
+      try {
+        let id = p && p.id
+        if (id) { const { error } = await SB.from('mc_packages').update(row).eq('id', id); if (error) throw error }
+        else { const { data, error } = await SB.from('mc_packages').insert(row).select().single(); if (error) throw error; id = data.id }
+        const want = new Set($$('#pT input:checked', m.el).map(i => i.value))
+        const add = [...want].filter(x => !inc.has(x)).map(t => ({ package_id: id, test_id: t }))
+        const del = [...inc].filter(x => !want.has(x))
+        if (add.length) { const { error } = await SB.from('mc_package_tests').insert(add); if (error) throw error }
+        if (del.length) { const { error } = await SB.from('mc_package_tests').delete().eq('package_id', id).in('test_id', del); if (error) throw error }
+        m.close(); toast('Package saved. Patients already registered keep their tests.'); await this.reload()
+      } catch (err) { toast(errMsg(err), true) }
+    }
+  },
+
+  s_tests(el) {
+    const stOpts = sid => '<option value="">No station</option>' + S.stations.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.name)}</option>`).join('')
+    el.innerHTML = `<section class="panel"><div class="panel-hd"><h2>Tests, stations and add-on prices</h2><p>Each test is done at one station. The add-on price is charged when it is not in the patient's package.</p></div>
+      <div class="tw"><table><thead><tr><th>Test</th><th>Station</th><th>Add-on price</th><th>Order</th><th>Active</th><th></th></tr></thead><tbody>${S.tests.map(t => `<tr data-t="${t.id}"><td><input type="text" data-k="name" value="${esc(t.name)}"></td><td><select data-k="station_id">${stOpts(t.station_id)}</select></td>
+        <td><input type="number" data-k="addon_price" min="0" step="0.01" value="${t.addon_price ?? ''}" placeholder="Set price" style="width:130px"></td><td><input type="number" data-k="sort" value="${t.sort}" style="width:80px"></td>
+        <td><select data-k="is_active"><option value="1">Yes</option><option value="0" ${t.is_active ? '' : 'selected'}>No</option></select></td><td class="r"><button class="tbtn" type="button" data-save>Save</button></td></tr>`).join('')}
+        <tr data-t=""><td><input type="text" data-k="name" placeholder="New test, e.g. FBS"></td><td><select data-k="station_id">${stOpts(null)}</select></td><td><input type="number" data-k="addon_price" min="0" step="0.01" placeholder="Price" style="width:130px"></td><td><input type="number" data-k="sort" value="${S.tests.length + 1}" style="width:80px"></td><td><select data-k="is_active"><option value="1">Yes</option></select></td><td class="r"><button class="tbtn pri" type="button" data-save>Add</button></td></tr>
+      </tbody></table></div></section>`
+    $$('[data-save]', el).forEach(b => b.onclick = async () => {
+      const tr = b.closest('tr'), id = tr.dataset.t, g = k => $(`[data-k="${k}"]`, tr).value
+      const row = { name: g('name').trim(), station_id: g('station_id') || null, addon_price: g('addon_price') === '' ? null : Number(g('addon_price')), sort: Number(g('sort') || 0), is_active: g('is_active') === '1' }
+      if (!row.name) return toast('Type the test name', true)
+      try { const r = id ? await SB.from('mc_tests').update(row).eq('id', id) : await SB.from('mc_tests').insert(row); if (r.error) throw r.error; toast('Saved'); await this.reload() } catch (err) { toast(errMsg(err), true) }
+    })
+  },
+
+  s_stations(el) {
+    el.innerHTML = `<section class="panel" style="max-width:760px"><div class="panel-hd"><h2>Stations</h2><p>Each device at a station picks its station once.</p></div>
+      <div class="tw"><table><thead><tr><th>Station</th><th>Order</th><th>Active</th><th>Tests</th><th></th></tr></thead><tbody>${S.stations.map(s => `<tr data-s="${s.id}"><td><input type="text" data-k="name" value="${esc(s.name)}"></td><td><input type="number" data-k="sort" value="${s.sort}" style="width:80px"></td>
+        <td><select data-k="is_active"><option value="1">Yes</option><option value="0" ${s.is_active ? '' : 'selected'}>No</option></select></td><td class="small">${S.tests.filter(t => t.station_id === s.id).map(t => esc(t.name)).join(', ') || '<span class="muted">none</span>'}</td><td class="r"><button class="tbtn" type="button" data-save>Save</button></td></tr>`).join('')}
+        <tr data-s=""><td><input type="text" data-k="name" placeholder="New station, e.g. Vitals"></td><td><input type="number" data-k="sort" value="${S.stations.length + 1}" style="width:80px"></td><td><select data-k="is_active"><option value="1">Yes</option></select></td><td></td><td class="r"><button class="tbtn pri" type="button" data-save>Add</button></td></tr></tbody></table></div></section>`
+    $$('[data-save]', el).forEach(b => b.onclick = async () => {
+      const tr = b.closest('tr'), id = tr.dataset.s, g = k => $(`[data-k="${k}"]`, tr).value
+      const row = { name: g('name').trim(), sort: Number(g('sort') || 0), is_active: g('is_active') === '1' }
+      if (!row.name) return toast('Type the station name', true)
+      try { const r = id ? await SB.from('mc_stations').update(row).eq('id', id) : await SB.from('mc_stations').insert(row); if (r.error) throw r.error; toast('Saved'); await this.reload() } catch (err) { toast(errMsg(err), true) }
+    })
+  },
+
+  async s_audit(el) {
+    el.innerHTML = `<section class="panel"><div class="panel-hd"><div><h2>Audit log</h2><p>Every change to patients, tests, payments, settings and roles: who, when and what. Entries cannot be edited or deleted.</p></div>
+      <div class="seg" id="aK"><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="patients" aria-pressed="false">Patients</button><button type="button" data-k="settings" aria-pressed="false">Settings &amp; roles</button></div></div>
+      <div id="aT"><div class="empty">Loading…</div></div><div class="panel-bd" style="text-align:center"><button class="tbtn" type="button" id="aMore" hidden>Load older</button></div></section>`
+    let kind = '', rows = []
+    const load = async more => {
+      try {
+        const got = await Audit.fetch({ kind, before: more && rows.length ? rows[rows.length - 1].id : null, limit: 200 })
+        rows = more ? rows.concat(got) : got
+        $('#aT').innerHTML = Audit.table(rows); $('#aMore').hidden = got.length < 200
+      } catch (e) { $('#aT').innerHTML = `<div class="empty">${esc(errMsg(e))}</div>` }
+    }
+    $$('#aK button').forEach(b => b.onclick = () => { kind = b.dataset.k; $$('#aK button').forEach(x => x.setAttribute('aria-pressed', x === b)); load(false) })
+    $('#aMore').onclick = () => load(true)
+    load(false)
+  },
+
+  async s_users(el) {
+    el.innerHTML = `<section class="panel"><div class="panel-hd"><div><h2>Users &amp; roles</h2><p>Same TDMH Core accounts. Give a Mobile Clinic role to whoever needs it.</p></div><input type="search" id="uQ" placeholder="Search name" style="width:240px"></div>
+      <div class="panel-bd small muted" style="padding-bottom:0"><b>Admin</b> — everything, including settings · <b>Staff</b> — register, cashier, stations, dashboard · <b>Doctor</b> — staff work plus recommending tests · <b>Viewer</b> — dashboard only</div>
+      <div class="tw" id="uT"><div class="empty">Loading users…</div></div></section>`
+    if (!S.users.length) {
+      const { data, error } = await SB.from('users').select('id,full_name,employee_no,position,mc_role,is_active').eq('is_active', true).order('full_name')
+      if (error) { $('#uT').innerHTML = `<div class="empty">${esc(errMsg(error))}</div>`; return }
+      S.users = data
+    }
+    const draw = () => {
+      const q = $('#uQ').value.trim().toLowerCase()
+      const list = S.users.filter(u => !q || (u.full_name + ' ' + (u.employee_no || '')).toLowerCase().includes(q)).sort((a, b) => (!!b.mc_role - !!a.mc_role) || a.full_name.localeCompare(b.full_name)).slice(0, 150)
+      $('#uT').innerHTML = `<table><thead><tr><th>Name</th><th>Position</th><th>Mobile Clinic role</th></tr></thead><tbody>${list.map(u => `<tr><td><b>${esc(u.full_name)}</b><div class="small muted">${esc(u.employee_no || '')}</div></td><td class="small">${esc(u.position || '')}</td>
+        <td><select data-u="${u.id}" style="width:180px"><option value="">No access</option>${['admin', 'staff', 'doctor', 'viewer'].map(r => `<option value="${r}" ${u.mc_role === r ? 'selected' : ''}>${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`
+      $$('[data-u]').forEach(s => s.onchange = async () => {
+        try { await rpc('mc_role_set', { p_user: s.dataset.u, p_role: s.value || null }); const u = S.users.find(x => x.id === s.dataset.u); u.mc_role = s.value || null; toast('Role updated') }
+        catch (err) { toast(errMsg(err), true); s.value = (S.users.find(x => x.id === s.dataset.u) || {}).mc_role || '' }
+      })
+    }
+    $('#uQ').oninput = draw; draw()
+  }
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  try { TDMHTheme.useSupabase && TDMHTheme.useSupabase(SB) } catch (_) {}
+  TDMHIcons.hydrate(document)
+  $('#themeBtn').onclick = e => { try { TDMHTheme.open(e.currentTarget) } catch (_) {} }
+  const { data: { session } } = await SB.auth.getSession()
+  $('#loading').hidden = true
+  if (!session) { $('#loginScreen').hidden = false; $('#gate').hidden = false; $('#gEmail').focus(); return }
+  const [{ data: uid }, { data: role }] = await Promise.all([SB.rpc('current_user_id'), SB.rpc('mc_my_role')])
+  if (!uid || !role) { $('#loginScreen').hidden = false; $('#denied').hidden = false; return }
+  const { data: me } = await SB.from('users').select('id,full_name').eq('id', uid).maybeSingle()
+  S.me = me || { id: uid, full_name: session.user.email }; S.role = role
+  $('#who').textContent = S.me.full_name + ' · ' + role
+  $('#outBtn').onclick = () => SB.auth.signOut().then(() => location.reload())
+  try { await loadCatalog(); await loadVisits() } catch (e) { toast(errMsg(e), true) }
+  $('#app').hidden = false
+  renderTabs(); go(S.tab)
+  subscribe(); syncQueue()
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onLive() })
+}
+$('#gGo').onclick = async () => {
+  $('#gErr').textContent = ''
+  const { error } = await SB.auth.signInWithPassword({ email: $('#gEmail').value.trim(), password: $('#gPass').value })
+  if (error) { $('#gErr').textContent = /invalid login/i.test(error.message) ? 'That email and password do not match. Check both and try again.' : error.message; return }
+  location.reload()
+}
+$('#gPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#gGo').click() })
+$('#dOut').onclick = () => SB.auth.signOut().then(() => location.reload())
+boot()
+</script>
+</body>
+</html>
