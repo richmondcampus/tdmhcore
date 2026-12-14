@@ -7157,12 +7157,24 @@ let issState = {
   filters: { search: '', dept: '', from: '', to: '', scenario: '', tab: 'all' }
 }
 
-async function renderIssuance() {
+async function renderIssuance(opts) {
+  opts = opts || {}
   const content = document.getElementById('mainContent')
   const role = state.user.csr_role
   const isDeptHead = role === 'dept_head'
   const isSupplyOfficer = ['supply_officer','admin'].includes(role)
 
+  // Slow-internet safety: every reload gets a sequence number so an older, slower reload
+  // can never paint over a newer one (that was why a just-confirmed issuance could
+  // reappear as "pending"). fromCache = redraw instantly from what's already loaded.
+  const _seq = issState._renderSeq = (issState._renderSeq || 0) + 1
+  let allIssuances
+  if (opts.fromCache && issState._loaded) {
+    applyIssLocalConfirmed()
+    allIssuances = issState.issuances || []
+  } else {
+  if (issState._loaded) setIssRefreshing(true)
+  try {
   const [issRes, batchRes, pendingRes, receivedPORes, notRecRes] = await Promise.all([
     (async () => {
       // Default: the last 90 days ("All" = every issuance). Fetched in pages of 1,000 because
@@ -7196,6 +7208,12 @@ async function renderIssuance() {
     SB.from('issuances').select('id,issuance_no,request_id,dept_id,issued_at,received_by,receiver_name,scenario')
       .is('confirmed_at', null).is('cancelled_at', null).order('issued_at', { ascending: true }).limit(1000)
   ])
+  // A failed load (weak signal) must not wipe the list — fall back to what's on screen.
+  if (issRes.error) throw issRes.error
+  if (notRecRes && notRecRes.error) throw notRecRes.error
+  // A newer reload started while this one was waiting on the network — its data is older,
+  // so don't let it overwrite anything.
+  if (_seq !== issState._renderSeq) return
   issState.notReceived = notRecRes?.data || []
   // Received POs ready to issue. A fully-received PO ('received') is excluded once it has
   // any issuance. A partial_delivery PO stays listed as long as it has received items that
@@ -7232,7 +7250,7 @@ async function renderIssuance() {
   issState.receivedPOs = recvPOs
 
   // For dept head — filter issuances by requests from ALL departments they head
-  let allIssuances = issRes.data || []
+  allIssuances = issRes.data || []
   const issMyDepts = (state.myHeadedDeptIds && state.myHeadedDeptIds.length)
     ? state.myHeadedDeptIds
     : (state.user.dept_id ? [state.user.dept_id] : [])
@@ -7296,6 +7314,31 @@ async function renderIssuance() {
     })
   }
 
+    if (_seq !== issState._renderSeq) return   // a newer reload already started — drop this stale one
+    issState._loaded = true
+    issState._loadErr = false
+    applyIssLocalConfirmed()
+    allIssuances = issState.issuances
+  } catch (e) {
+    if (_seq !== issState._renderSeq) return
+    console.warn('[renderIssuance] load failed', e)
+    if (!issState._loaded) {
+      setIssRefreshing(false)
+      if (state.page === 'issuance' || !opts.background) content.innerHTML = '<div style="padding:40px 20px;text-align:center;color:var(--txt2);">'
+        + '<div style="font-size:30px;margin-bottom:8px;">📶</div>'
+        + '<div style="font-weight:700;margin-bottom:4px;">Mahina ang internet — hindi ma-load ang Issuance.</div>'
+        + '<div style="font-size:12px;margin-bottom:14px;">Naka-save pa rin ang mga ginawa mo. Subukan ulit.</div>'
+        + '<button class="btn btn-primary" onclick="renderIssuance()">🔄 I-retry</button></div>'
+      return
+    }
+    applyIssLocalConfirmed()
+    allIssuances = issState.issuances || []
+    issState._loadErr = true
+  }
+  setIssRefreshing(false)
+  }
+  if (opts.background && state.page !== 'issuance') return   // user moved to another page
+
   // Stats
   const confirmedCount = allIssuances.filter(i => i.confirmed_at).length
   const today = allIssuances.filter(i => {
@@ -7315,6 +7358,11 @@ async function renderIssuance() {
   }
   html += '</div></div>'
 
+  if (issState._loadErr) {
+    html += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--amber-a,rgba(240,200,56,.12));border:1px solid var(--amber,#f0c838);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12.5px;color:var(--txt);">'
+      + '📶 <span style="flex:1;min-width:200px;"><b>Mahina ang internet</b> — hindi pa ma-refresh ang listahan. Ang mga na-confirm mo dito ay naka-save na at naka-markang received.</span>'
+      + '<button class="btn btn-ghost btn-sm" onclick="renderIssuance()">🔄 I-refresh</button></div>'
+  }
   // Stats
   const pendingConfirmCount = (issState.notReceived || []).length   // all of them, not just the date range
   html += '<div class="stat-grid" style="margin-bottom:20px;">'
@@ -9129,7 +9177,7 @@ async function viewIssuance(id) {
     body += '<div id="issPhotoPreview_' + id + '" style="display:none;margin-top:8px;">'
     body += '<img id="issPhotoImg_' + id + '" style="max-width:200px;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid var(--bdr2);">'
     body += '<div style="margin-top:6px;display:flex;gap:6px;">'
-    body += '<button class="btn btn-success btn-sm" onclick="confirmWithPhoto(\'' + id + '\')">✅ Confirm with this photo</button>'
+    body += '<button class="btn btn-success btn-sm" onclick="confirmWithPhoto(\'' + id + '\', this)">✅ Confirm with this photo</button>'
     body += '<button class="btn btn-ghost btn-sm" onclick="clearIssPhoto(\'' + id + '\')">✕ Retake</button>'
     body += '</div></div>'
     body += '</div></div></div>'
@@ -9218,38 +9266,112 @@ function compressReceiptImage(file, maxW) {
   })
 }
 
-async function confirmWithPhoto(issId) {
+// ── Slow-internet helpers for receipt confirmation ──
+// Confirmations done on THIS device are remembered for 30 min and laid over every reload,
+// so a slow or stale reload can't show them as "pending" again.
+const _issLocalConfirmed = {}
+function markIssConfirmedLocal(issId, fields) {
+  _issLocalConfirmed[issId] = Object.assign({}, fields, { _ts: Date.now() })
+  applyIssLocalConfirmed()
+}
+function applyIssLocalConfirmed() {
+  const now = Date.now()
+  Object.keys(_issLocalConfirmed).forEach(id => {
+    const f = _issLocalConfirmed[id]
+    if (now - f._ts > 30 * 60 * 1000) { delete _issLocalConfirmed[id]; return }
+    const fields = Object.assign({}, f); delete fields._ts
+    issState.notReceived = (issState.notReceived || []).filter(i => i.id !== id)
+    ;(issState.issuances || []).forEach(i => { if (i.id === id) Object.assign(i, fields) })
+  })
+}
+function setIssRefreshing(on) {
+  let el = document.getElementById('issRefreshPill')
+  if (!on) { if (el) el.remove(); return }
+  if (el) return
+  el = document.createElement('div')
+  el.id = 'issRefreshPill'
+  el.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:var(--surf,#fff);border:1px solid var(--bdr2,#ddd);box-shadow:0 4px 16px rgba(0,0,0,.15);border-radius:999px;padding:7px 16px;font-size:12px;font-weight:600;color:var(--txt2,#555);'
+  el.textContent = '🔄 Nag-a-update ng listahan…'
+  document.body.appendChild(el)
+}
+function isNetErr(e) {
+  const m = String((e && (e.message || e.error_description || e)) || '').toLowerCase()
+  return m.includes('failed to fetch') || m.includes('network') || m.includes('timeout') || m.includes('timed out')
+    || m.includes('load failed') || m.includes('aborted') || m.includes('connection')
+}
+// Retry a Supabase call up to 3x when the network drops mid-request.
+async function withNetRetry(fn, tries) {
+  tries = tries || 3
+  let last
+  for (let a = 0; a < tries; a++) {
+    try {
+      const r = await fn()
+      if (r && r.error && isNetErr(r.error)) { last = r.error } else return r
+    } catch (e) { if (!isNetErr(e)) throw e; last = e }
+    await new Promise(res => setTimeout(res, 1500 * (a + 1)))
+  }
+  throw last
+}
+
+async function confirmWithPhoto(issId, btn) {
   if (!_issPhotoFile) { showToast('error','No Photo','Please take or select a photo first.'); return }
   const receiverName = document.getElementById('iss_receiver_name_photo')?.value.trim()
   if (!receiverName) { showToast('error','Required','Please enter the receiver\'s name.'); return }
-  if (!guardClick('confirmWithPhoto')) return
+  // Long guard: on slow data the upload can take well over the default 6 seconds,
+  // and a second tap used to upload the photo twice.
+  if (!guardClick('confirmWithPhoto', 180000)) { showToast('info','Sandali lang','Sine-save pa ang naunang confirm…'); return }
+  const btnText = btn ? btn.textContent : ''
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Sine-save…' }
+  const restoreBtn = () => { if (btn) { btn.disabled = false; btn.textContent = btnText } }
 
-  showToast('info','Uploading...','Kino-compress at sina-save ang photo...')
+  showToast('info','Uploading...','Kino-compress at sina-save ang photo… huwag munang isara.')
   try {
-    // Compress first (big phone photos → ~150KB, fast upload even on slow data).
-    const blob = await compressReceiptImage(_issPhotoFile)
+    // Compress first (big phone photos → ~100KB, fast upload even on slow data).
+    const blob = await compressReceiptImage(_issPhotoFile, 1000)
     const path = 'csr-issuances/' + issId + '-' + Date.now() + '.jpg'
-    const { error: upErr } = await SB.storage.from('asset-photos')
-      .upload(path, blob, { contentType: 'image/jpeg', upsert: true })
-    if (upErr) throw upErr
-
+    await withNetRetry(async () => {
+      const r = await SB.storage.from('asset-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+      if (r.error && !isNetErr(r.error)) throw r.error
+      return r
+    })
     const { data: urlData } = SB.storage.from('asset-photos').getPublicUrl(path)
 
-    const { error: updErr } = await SB.from('issuances').update({
+    const fields = {
       confirmed_at: new Date().toISOString(),
       confirmed_by_name: state.user.full_name,
       confirmation_method: 'photo',
       receipt_photo_url: urlData.publicUrl,
       receiver_name: receiverName
-    }).eq('id', issId)
-    if (updErr) throw updErr
+    }
+    // Ask the database to send the saved row back, so "success" only shows when it was
+    // really saved (a silent 0-row update — e.g. an expired login — is caught here).
+    let saved = null
+    try {
+      const r = await withNetRetry(() => SB.from('issuances').update(fields).eq('id', issId).select('id,confirmed_at').maybeSingle())
+      if (r.error) throw r.error
+      saved = r.data
+    } catch (e) {
+      if (!isNetErr(e)) throw e
+      // The reply got lost on the way back — check whether the save actually landed.
+      const chk = await withNetRetry(() => SB.from('issuances').select('id,confirmed_at').eq('id', issId).maybeSingle())
+      if (chk.data && chk.data.confirmed_at) saved = chk.data
+      else throw new Error('Mahina ang internet — hindi na-save. Pindutin ulit ang Confirm.')
+    }
+    if (!saved || !saved.confirmed_at) throw new Error('Hindi na-save ang confirmation (baka nag-expire ang login). I-refresh ang page at mag-login ulit.')
 
     _issPhotoFile = null
     releaseClick('confirmWithPhoto')
+    markIssConfirmedLocal(issId, Object.assign({}, fields, { confirmed_at: saved.confirmed_at }))
     showToast('success','Confirmed!','Receipt confirmed with photo proof.')
     closeModal('requestDetailModal')
-    renderIssuance()
-  } catch(e) { releaseClick('confirmWithPhoto'); showToast('error','Error', e.message); console.error('confirmWithPhoto', e) }
+    // Instant: redraw from what's loaded (now marked received) — then refresh quietly.
+    renderIssuance({ fromCache: true })
+    renderIssuance({ background: true })
+  } catch(e) {
+    releaseClick('confirmWithPhoto'); restoreBtn()
+    if (typeof handleSupabaseError === 'function' && handleSupabaseError(e, 'confirm receipt')) return
+    showToast('error','Hindi na-save', e.message || String(e)); console.error('confirmWithPhoto', e)
+  }
 }
 
 async function _oldConfirmWithPhoto(issId) {
@@ -9472,18 +9594,23 @@ async function processManualOverride(issId) {
     const { data: iss } = await SB.from('issuances').select('received_by,issuance_no').eq('id', issId).single()
     const receiver = state.users.find(u => u.id === iss.received_by)
 
-    await SB.from('issuances').update({
+    const ovFields = {
       confirmed_at: new Date().toISOString(),
       confirmed_by_name: receiver ? receiver.full_name : 'Manual',
       confirmation_method: 'manual_override',
       override_reason: reason,
       override_by: state.user.id
-    }).eq('id', issId)
+    }
+    const ovRes = await withNetRetry(() => SB.from('issuances').update(ovFields).eq('id', issId).select('id').maybeSingle())
+    if (ovRes.error) throw ovRes.error
+    if (!ovRes.data) throw new Error('Hindi na-save (baka nag-expire ang login). I-refresh ang page.')
 
+    markIssConfirmedLocal(issId, ovFields)
     closeModal('approvalModal')
     closeModal('requestDetailModal')
     showToast('success','Override Applied', iss.issuance_no + ' manually confirmed.')
-    renderIssuance()
+    renderIssuance({ fromCache: true })
+    renderIssuance({ background: true })
   } catch(e) { showToast('error','Error', e.message) }
 }
 
