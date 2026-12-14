@@ -1786,6 +1786,18 @@ function TDMHParking(){
           const plate=manualForm.plate.toUpperCase().trim();
           const checkinISO=new Date(manualForm.checkin).toISOString();
           const checkoutISO=manualForm.checkout?new Date(manualForm.checkout).toISOString():new Date().toISOString();
+          // Duplicate guard: same plate with an overlapping stay already on record (any cashier/device)
+          const{data:dupRows}=await sb.from("transactions")
+            .select("ticket_no,checkin_at,checkout_at,cashier,status")
+            .eq("plate",plate).neq("status","voided")
+            .lte("checkin_at",checkoutISO).gte("checkout_at",checkinISO)
+            .limit(1);
+          if(dupRows&&dupRows.length){
+            const d=dupRows[0];
+            const f=(x)=>new Date(x).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+            toast(`⚠️ DUPLICATE: ${plate} ay may record na sa ganitong oras — ${d.ticket_no||"(manual)"} · ${f(d.checkin_at)} to ${f(d.checkout_at)} · ni ${d.cashier||"?"}. Hindi na-save para hindi madoble.`,"err");
+            return;
+          }
           // Save to DB as manual transaction
           const txn={
             ticket_no:null, // DB sequence generates ticket
