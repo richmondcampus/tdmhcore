@@ -750,8 +750,6 @@ html[data-theme="dark"] .lg3-card .btn-primary{color:#0D0F1E}
 .lgC-rows b{font-size:10px;letter-spacing:.14em;margin-right:6px;opacity:.75}
 #loginScreen.lg3[data-v="C"]{background-size:40px 40px,40px 40px,8px 8px,8px 8px;background-image:linear-gradient(var(--lg-grid) 1px,transparent 1px),linear-gradient(90deg,var(--lg-grid) 1px,transparent 1px),linear-gradient(var(--lg-grid2) 1px,transparent 1px),linear-gradient(90deg,var(--lg-grid2) 1px,transparent 1px)}
 @media (max-width:760px){#loginScreen.lg3{flex-direction:column;justify-content:flex-start;padding:64px 16px 28px!important}.lg-switch{position:static;transform:none;margin-top:24px;flex-wrap:nowrap;padding:5px 6px;font-size:11px}.lg-switch span{display:none}.lg-switch button{padding:6px 8px;white-space:nowrap}#loginScreen.lg3[data-v="B"] .lgB-head,#loginScreen.lg3[data-v="C"] .lgC-label{margin-left:-24px;margin-right:-24px;padding-left:24px;padding-right:24px}}
-@media(max-width:760px){.lg2-preview{font-size:0!important;padding:4px 8px!important;top:auto!important;bottom:62px!important;left:12px!important;transform:none!important}.lg2-preview::after{content:'Preview';font-size:11px}}
-.lg2-preview{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:9700;pointer-events:none;opacity:.95;white-space:nowrap;background:#FFF4D6;color:#7A4F00;border:1px solid #E8C770;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style id="skinCore" media="all">
@@ -1380,9 +1378,6 @@ html[data-theme="dark"][data-skin="clinical"]{--logo-bg:#3B32C9}
   .icon-btn{width:36px!important;height:36px!important}
   .page-header-actions .btn{flex:1 1 auto;justify-content:center}
   .page-header h2{font-size:20px}
-  /* preview marker: a thin stripe instead of a badge that covers content */
-  .lg2-preview{display:none!important}
-  body::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;background:#E8C770;z-index:9999;pointer-events:none}
   /* banners: text only, the drawing would sit under the chips */
   .ph-art{display:none!important}
   .ph-hero{min-height:0;padding:14px 16px}
@@ -1677,7 +1672,6 @@ function lgStyle(v){ var el=document.getElementById('loginScreen'); if(!el) retu
   if(err&&window.MutationObserver&&!reduce){ new MutationObserver(function(){ if(err.style.display==='block'&&card.animate){ card.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-5px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'}) } }).observe(err,{attributes:true,attributeFilter:['style'],childList:true}) }
 })()
 </script>
-<div class="lg2-preview">🧪 Preview build — for testing only</div>
 
 <!-- NO ACCESS SCREEN -->
 <div id="noAccessScreen">
