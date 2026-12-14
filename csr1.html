@@ -630,20 +630,76 @@ html[data-theme="dark"] #loginScreen.lg3{
   --lg-bg:#0D0F1E;--lg-surf:#161A2E;--lg-surf2:#1B1F37;--lg-bdr:#3A4064;--lg-ink:#E8EAF6;--lg-txt2:#B4B9D4;--lg-txt3:#9AA0BF;
   --lg-accent:#9D97FF;--lg-green:#4ADE80;--lg-grid:rgba(157,151,255,.12);--lg-grid2:rgba(157,151,255,.055);--lg-red:#F87171;--lg-red-a:rgba(248,113,113,.14)}
 /* supply line across the page — CSR's take on Core's ECG trace */
+/* supply line v2 — parcel hops stop to stop */
 .lg3-line{position:absolute;left:0;right:0;top:50%;height:120px;transform:translateY(-50%);pointer-events:none;color:var(--lg-accent)}
-.lg3-rail{position:absolute;left:0;right:0;top:59px;height:2px;background:repeating-linear-gradient(90deg,var(--lg-accent) 0 14px,transparent 14px 22px);opacity:.45}
+.lg3-rail{position:absolute;left:0;right:0;top:59px;height:2px;background:repeating-linear-gradient(90deg,var(--lg-accent) 0 14px,transparent 14px 22px);opacity:.35;animation:lg3rail 2.6s linear infinite}
+@keyframes lg3rail{to{background-position:22px 0}}
+.lg3-fill{position:absolute;left:10%;top:58px;height:4px;width:0;border-radius:4px;background:var(--lg-green);box-shadow:0 0 12px color-mix(in srgb,var(--lg-green) 45%,transparent);animation:lg3fill 13s infinite}
 .lg3-stops{position:absolute;inset:0;display:flex;justify-content:space-around;align-items:flex-start}
 .lg3-stop{position:relative;top:51px;display:flex;flex-direction:column;align-items:center;gap:10px;width:120px}
-.lg3-stop i{width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2.5px solid var(--lg-accent);background:var(--lg-bg);animation:10s infinite}
-.lg3-stop:nth-child(1) i{animation-name:lg3s0}.lg3-stop:nth-child(2) i{animation-name:lg3s1}.lg3-stop:nth-child(3) i{animation-name:lg3s2}.lg3-stop:nth-child(4) i{animation-name:lg3s3}.lg3-stop:nth-child(5) i{animation-name:lg3s4}
-.lg3-stop b{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lg-txt3);white-space:nowrap;opacity:.8}
-.lg3-box{position:absolute;top:47px;left:0;width:26px;height:26px;margin-left:-13px;color:var(--lg-ink);animation:lg3move 10s linear infinite}
-@keyframes lg3move{0%{left:10%}88%,100%{left:90%}}
-@keyframes lg3s0{0%,1%{background:var(--lg-bg)}2%,97%{background:var(--lg-green);border-color:var(--lg-green)}100%{background:var(--lg-bg)}}
-@keyframes lg3s1{0%,22%{background:var(--lg-bg)}23%,97%{background:var(--lg-green);border-color:var(--lg-green)}100%{background:var(--lg-bg)}}
-@keyframes lg3s2{0%,44%{background:var(--lg-bg)}45%,97%{background:var(--lg-green);border-color:var(--lg-green)}100%{background:var(--lg-bg)}}
-@keyframes lg3s3{0%,66%{background:var(--lg-bg)}67%,97%{background:var(--lg-green);border-color:var(--lg-green)}100%{background:var(--lg-bg)}}
-@keyframes lg3s4{0%,88%{background:var(--lg-bg)}89%,97%{background:var(--lg-green);border-color:var(--lg-green)}100%{background:var(--lg-bg)}}
+.lg3-stop i{position:relative;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2.5px solid var(--lg-accent);background:var(--lg-bg);animation:13s infinite}
+.lg3-stop i svg{width:10px;height:10px;overflow:visible}
+.lg3-stop i path{fill:none;stroke:var(--lg-surf);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:14;stroke-dashoffset:14;animation:13s infinite}
+.lg3-stop i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--lg-green);opacity:0;animation:13s ease-out infinite}
+.lg3-stop b{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lg-txt3);white-space:nowrap;opacity:.6;animation:13s infinite}
+.lg3-box{position:absolute;top:21px;left:10%;width:30px;height:26px;margin-left:-15px;animation:lg3move 13s infinite}
+.lg3-boxin{width:30px;height:26px;color:var(--lg-accent);transform-origin:50% 100%;animation:lg3hop 13s infinite}
+.lg3-boxin svg{display:block;width:30px;height:26px;filter:drop-shadow(0 3px 0 color-mix(in srgb,var(--lg-ink) 18%,transparent))}
+.lg3-tag{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--lg-green);color:var(--lg-surf);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:3px;white-space:nowrap;opacity:0;animation:lg3tag 13s infinite}
+.lg3-tag::after{content:'';position:absolute;top:100%;left:50%;margin-left:-4px;border:4px solid transparent;border-top-color:var(--lg-green)}
+
+@keyframes lg3move{0%%{left:10%%;opacity:0}3%%{opacity:1}6%{left:10%;animation-timing-function:cubic-bezier(.55,0,.35,1)}18%{left:30%}26%{left:30%;animation-timing-function:cubic-bezier(.55,0,.35,1)}38%{left:50%}46%{left:50%;animation-timing-function:cubic-bezier(.55,0,.35,1)}58%{left:70%}66%{left:70%;animation-timing-function:cubic-bezier(.55,0,.35,1)}78%{left:90%}92%{opacity:1}97%,100%{left:90%;opacity:0}}
+@keyframes lg3fill{0%,6%{width:0;opacity:1}6%{width:0%;animation-timing-function:cubic-bezier(.55,0,.35,1)}18%{width:20%}26%{width:20%;animation-timing-function:cubic-bezier(.55,0,.35,1)}38%{width:40%}46%{width:40%;animation-timing-function:cubic-bezier(.55,0,.35,1)}58%{width:60%}66%{width:60%;animation-timing-function:cubic-bezier(.55,0,.35,1)}78%{width:80%}93%{width:80%;opacity:1}97%,100%{width:80%;opacity:0}}
+@keyframes lg3hop{0%{transform:translateY(-46px);color:var(--lg-accent)}2.6%{transform:translateY(0) scale(1.14,.84)}3.6%{transform:scale(.95,1.06)}4.6%{transform:none}6%{transform:none}8%{transform:translateY(-9px) rotate(-5deg)}15.8%{transform:translateY(-9px) rotate(4deg)}18%{transform:translateY(0) scale(1.14,.84)}19%{transform:scale(.95,1.06)}20%{transform:none}26%{transform:none}28%{transform:translateY(-9px) rotate(-5deg)}35.8%{transform:translateY(-9px) rotate(4deg)}38%{transform:translateY(0) scale(1.14,.84)}39%{transform:scale(.95,1.06)}40%{transform:none}46%{transform:none}48%{transform:translateY(-9px) rotate(-5deg)}55.8%{transform:translateY(-9px) rotate(4deg)}58%{transform:translateY(0) scale(1.14,.84)}59%{transform:scale(.95,1.06)}60%{transform:none}66%{transform:none}68%{transform:translateY(-9px) rotate(-5deg)}75.8%{transform:translateY(-9px) rotate(4deg)}78%{transform:translateY(0) scale(1.14,.84)}79%{transform:scale(.95,1.06)}80%{transform:none}78%{color:var(--lg-accent)}80%,100%{color:var(--lg-green)}}
+@keyframes lg3tag{0%,79%{opacity:0;transform:translate(-50%,6px) scale(.8)}81%{opacity:1;transform:translate(-50%,0) scale(1.08)}82.5%,92%{opacity:1;transform:translate(-50%,0) scale(1)}95%,100%{opacity:0;transform:translate(-50%,-4px)}}
+.lg3-stop:nth-child(1) i{animation-name:lg3n0}.lg3-stop:nth-child(1) i path{animation-name:lg3c0}.lg3-stop:nth-child(1) i::after{animation-name:lg3r0}.lg3-stop:nth-child(1) b{animation-name:lg3l0}
+@keyframes lg3n0{0%,2.99%{background:var(--lg-bg);border-color:var(--lg-accent);transform:none}3%{background:var(--lg-green);border-color:var(--lg-green);transform:scale(1.3)}5.5%,94%{background:var(--lg-green);border-color:var(--lg-green);transform:none}97%,100%{background:var(--lg-bg);border-color:var(--lg-accent)}}
+@keyframes lg3c0{0%,3.5%{stroke-dashoffset:14}6%,94%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:14}}
+@keyframes lg3r0{0%,2.99%{opacity:0;transform:scale(.7)}3%{opacity:.7;transform:scale(.8)}10%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes lg3l0{0%,2.99%{color:var(--lg-txt3);opacity:.6}3%,6%{color:var(--lg-accent);opacity:1}8%,94%{color:var(--lg-ink);opacity:.9}97%,100%{color:var(--lg-txt3);opacity:.6}}
+.lg3-stop:nth-child(2) i{animation-name:lg3n1}.lg3-stop:nth-child(2) i path{animation-name:lg3c1}.lg3-stop:nth-child(2) i::after{animation-name:lg3r1}.lg3-stop:nth-child(2) b{animation-name:lg3l1}
+@keyframes lg3n1{0%,17.99%{background:var(--lg-bg);border-color:var(--lg-accent);transform:none}18%{background:var(--lg-green);border-color:var(--lg-green);transform:scale(1.3)}20.5%,94%{background:var(--lg-green);border-color:var(--lg-green);transform:none}97%,100%{background:var(--lg-bg);border-color:var(--lg-accent)}}
+@keyframes lg3c1{0%,18.5%{stroke-dashoffset:14}21%,94%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:14}}
+@keyframes lg3r1{0%,17.99%{opacity:0;transform:scale(.7)}18%{opacity:.7;transform:scale(.8)}25%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes lg3l1{0%,17.99%{color:var(--lg-txt3);opacity:.6}18%,26%{color:var(--lg-accent);opacity:1}28%,94%{color:var(--lg-ink);opacity:.9}97%,100%{color:var(--lg-txt3);opacity:.6}}
+.lg3-stop:nth-child(3) i{animation-name:lg3n2}.lg3-stop:nth-child(3) i path{animation-name:lg3c2}.lg3-stop:nth-child(3) i::after{animation-name:lg3r2}.lg3-stop:nth-child(3) b{animation-name:lg3l2}
+@keyframes lg3n2{0%,37.99%{background:var(--lg-bg);border-color:var(--lg-accent);transform:none}38%{background:var(--lg-green);border-color:var(--lg-green);transform:scale(1.3)}40.5%,94%{background:var(--lg-green);border-color:var(--lg-green);transform:none}97%,100%{background:var(--lg-bg);border-color:var(--lg-accent)}}
+@keyframes lg3c2{0%,38.5%{stroke-dashoffset:14}41%,94%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:14}}
+@keyframes lg3r2{0%,37.99%{opacity:0;transform:scale(.7)}38%{opacity:.7;transform:scale(.8)}45%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes lg3l2{0%,37.99%{color:var(--lg-txt3);opacity:.6}38%,46%{color:var(--lg-accent);opacity:1}48%,94%{color:var(--lg-ink);opacity:.9}97%,100%{color:var(--lg-txt3);opacity:.6}}
+.lg3-stop:nth-child(4) i{animation-name:lg3n3}.lg3-stop:nth-child(4) i path{animation-name:lg3c3}.lg3-stop:nth-child(4) i::after{animation-name:lg3r3}.lg3-stop:nth-child(4) b{animation-name:lg3l3}
+@keyframes lg3n3{0%,57.99%{background:var(--lg-bg);border-color:var(--lg-accent);transform:none}58%{background:var(--lg-green);border-color:var(--lg-green);transform:scale(1.3)}60.5%,94%{background:var(--lg-green);border-color:var(--lg-green);transform:none}97%,100%{background:var(--lg-bg);border-color:var(--lg-accent)}}
+@keyframes lg3c3{0%,58.5%{stroke-dashoffset:14}61%,94%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:14}}
+@keyframes lg3r3{0%,57.99%{opacity:0;transform:scale(.7)}58%{opacity:.7;transform:scale(.8)}65%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes lg3l3{0%,57.99%{color:var(--lg-txt3);opacity:.6}58%,66%{color:var(--lg-accent);opacity:1}68%,94%{color:var(--lg-ink);opacity:.9}97%,100%{color:var(--lg-txt3);opacity:.6}}
+.lg3-stop:nth-child(5) i{animation-name:lg3n4}.lg3-stop:nth-child(5) i path{animation-name:lg3c4}.lg3-stop:nth-child(5) i::after{animation-name:lg3r4}.lg3-stop:nth-child(5) b{animation-name:lg3l4}
+@keyframes lg3n4{0%,77.99%{background:var(--lg-bg);border-color:var(--lg-accent);transform:none}78%{background:var(--lg-green);border-color:var(--lg-green);transform:scale(1.3)}80.5%,94%{background:var(--lg-green);border-color:var(--lg-green);transform:none}97%,100%{background:var(--lg-bg);border-color:var(--lg-accent)}}
+@keyframes lg3c4{0%,78.5%{stroke-dashoffset:14}81%,94%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:14}}
+@keyframes lg3r4{0%,77.99%{opacity:0;transform:scale(.7)}78%{opacity:.7;transform:scale(.8)}85%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes lg3l4{0%,77.99%{color:var(--lg-txt3);opacity:.6}78%,94%{color:var(--lg-green);opacity:1}97%,100%{color:var(--lg-txt3);opacity:.6}}
+/* card entrance, stamp slam, field + button states */
+.lg3-card{--lg-sh:8px;animation:lg3in .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lg3in{from{opacity:0;transform:translateY(24px);box-shadow:0 0 0 var(--lg-ink)}60%{opacity:1}to{opacity:1;transform:none;box-shadow:var(--lg-sh) var(--lg-sh) 0 var(--lg-ink)}}
+.lg3-card > .lg3-st{animation:lg3up .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.22s + var(--n,0) * .06s)}
+@keyframes lg3up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.lg3-wrap{animation:lg3thud .32s ease-out 1.02s both}
+@keyframes lg3thud{0%{transform:none}30%{transform:translate(1px,3px)}65%{transform:translate(0,-1px)}100%{transform:none}}
+.lg3-stamp{animation:lg3stamp .5s cubic-bezier(.3,.7,.3,1.3) .62s both}
+@keyframes lg3stamp{0%{transform:rotate(-24deg) scale(2.4);opacity:0}70%{transform:rotate(-8deg) scale(.94);opacity:.95}100%{transform:rotate(-9deg) scale(1);opacity:.85}}
+.lg3-stamp::after{content:'';position:absolute;inset:-7px;border:2px solid var(--lg-green);border-radius:7px;opacity:0;animation:lg3ink .45s ease-out 1.02s both}
+@keyframes lg3ink{0%{opacity:.6;transform:scale(.92)}100%{opacity:0;transform:scale(1.3)}}
+.lg3-card .login-err{animation:lg3errin .3s ease-out}
+@keyframes lg3errin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.lg3-card .form-group label{transition:color .2s}
+.lg3-card .form-group:focus-within label{color:var(--lg-accent)}
+.lg3-card .form-group input{transition:border-color .2s,box-shadow .2s,background .2s}
+.lg3-card .form-group input:focus{background:var(--lg-surf)}
+.lg3-card .btn-primary{position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.lg3-card .btn-primary:active{transform:translate(1px,1px);box-shadow:none}
+.lg3-card .btn-primary:disabled{cursor:progress;opacity:1;transform:none;box-shadow:none;background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.16) 0 10px,transparent 10px 20px);background-size:28.28px 28.28px;animation:lg3belt .7s linear infinite}
+@keyframes lg3belt{to{background-position:28.28px 0}}
+@media (prefers-reduced-motion:reduce){.lg3-rail,.lg3-fill,.lg3-box,.lg3-boxin,.lg3-tag,.lg3-stop i,.lg3-stop i path,.lg3-stop i::after,.lg3-stop b,.lg3-card,.lg3-card > .lg3-st,.lg3-wrap,.lg3-stamp,.lg3-stamp::after,.lg3-card .btn-primary:disabled{animation:none!important}.lg3-box{display:none}.lg3-stop i path{stroke-dashoffset:0}}
+
 /* card — same paper card as Core */
 .lg3-card{position:relative;z-index:1;width:100%;max-width:400px;box-sizing:border-box;background:var(--lg-surf);border:1.5px solid var(--lg-ink);border-radius:2px;box-shadow:8px 8px 0 var(--lg-ink);padding:40px}
 .lg3-card .login-logo{margin-bottom:28px}
@@ -661,10 +717,9 @@ html[data-theme="dark"] .lg3-card .btn-primary{color:#0D0F1E}
 .lg3-card .login-err{border-radius:2px;background:var(--lg-red-a);border-color:var(--lg-red);color:var(--lg-red)}
 .lg3-card a{color:var(--lg-txt2)!important}
 .lg3-foot{font-size:11px;color:var(--lg-txt3);text-align:center;margin:16px 0 0}
-.lg3-stamp{position:absolute;top:26px;right:22px;transform:rotate(-9deg);border:2.5px solid var(--lg-green);color:var(--lg-green);border-radius:4px;padding:5px 10px;font-weight:700;font-size:11px;line-height:1.15;letter-spacing:.14em;text-align:center;opacity:.85;animation:lg3stamp .5s cubic-bezier(.2,.8,.3,1.2) .4s both}
-@keyframes lg3stamp{from{transform:rotate(-9deg) scale(1.7);opacity:0}to{transform:rotate(-9deg) scale(1);opacity:.85}}
-@media (prefers-reduced-motion:reduce){.lg3-box,.lg3-stop i,.lg3-stamp{animation:none}}
-@media (max-width:760px){.lg3-stop b{display:none}.lg3-card{padding:30px 24px;box-shadow:6px 6px 0 var(--lg-ink)}.lg3-line{top:auto;bottom:36px;transform:none}}
+.lg3-stamp{position:absolute;top:26px;right:22px;transform:rotate(-9deg);border:2.5px solid var(--lg-green);color:var(--lg-green);border-radius:4px;padding:5px 10px;font-weight:700;font-size:11px;line-height:1.15;letter-spacing:.14em;text-align:center;opacity:.85}
+@media (max-width:420px){.lg3-stamp{top:16px!important;right:12px!important;font-size:9.5px!important;padding:4px 7px!important}.lg3-logo{height:38px!important}}
+@media (max-width:760px){.lg3-stop b{display:none}.lg3-card{padding:30px 24px;--lg-sh:6px;box-shadow:6px 6px 0 var(--lg-ink)}.lg3-tag{display:none}.lg3-line{top:auto;bottom:36px;transform:none}}
 
 /* variants (preview) */
 .lg3-wrap{position:relative;z-index:1;width:100%;max-width:400px}
@@ -1310,6 +1365,76 @@ html[data-theme="dark"][data-skin="clinical"]{--logo-bg:#3B32C9}
 .logo-dash{animation:logodash 2.4s linear infinite}
 @keyframes logodash{to{stroke-dashoffset:-19.4}}
 @media (prefers-reduced-motion:reduce){.logo-spin,.logo-dash{animation:none}}
+
+/* ═══ PREVIEW: responsive pass — phones (320px+) to tablets ═══ */
+.page-header-actions{flex-wrap:wrap}
+@media (max-width:900px){
+  .topbar{gap:8px;padding:0 12px}
+  .topbar-title{font-size:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .topbar-actions{gap:6px;flex-shrink:0}
+  .page-header{align-items:flex-start}
+  .page-header-actions{width:100%}
+}
+@media (max-width:600px){
+  .content{padding:16px 14px!important}
+  .icon-btn{width:36px!important;height:36px!important}
+  .page-header-actions .btn{flex:1 1 auto;justify-content:center}
+  .page-header h2{font-size:20px}
+  /* preview marker: a thin stripe instead of a badge that covers content */
+  .lg2-preview{display:none!important}
+  body::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;background:#E8C770;z-index:9999;pointer-events:none}
+  /* banners: text only, the drawing would sit under the chips */
+  .ph-art{display:none!important}
+  .ph-hero{min-height:0;padding:14px 16px}
+  .ph-line-t{font-size:17px!important}
+  .ph-chip{padding:5px 10px;font-size:12px}.ph-chip b{font-size:15px}
+  /* dashboard */
+  .dx-head h2{font-size:21px}
+  .dx-tools{width:100%}.dx-tools .btn{flex:1;justify-content:center}
+  .dx-alert{width:100%;justify-content:center;text-align:center}
+  .dx-prog,.dx-pipe svg.links,.dx-box{display:none!important}
+  .dx-pipe{padding:16px 12px}
+  .dx-node .ring{width:54px;height:54px}.dx-node .ring svg{width:22px;height:22px}
+  .dx-node .l{font-size:11.5px}.dx-node .s{font-size:11.5px}
+  .dx-card{padding:16px}
+  .dx-hero{padding:20px;gap:18px}
+  .dx-hero .big{font-size:52px}
+  .bt-open .bt-big,.bt-big{font-size:52px!important}
+  .dx-board{padding:14px 12px}
+  .db-stage{font-size:12px;letter-spacing:.03em;white-space:normal;line-height:1.25}
+  .db-top{flex-direction:column;gap:4px}
+  .flap i{width:20px;height:30px;font-size:17px}
+  .dx-legend button{grid-template-columns:12px minmax(0,1fr) auto}
+  .dx-legend .p{display:none}
+  /* display menu sits as a bottom sheet */
+  #displayMenu{left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:80vh;overflow:auto}
+  /* modals use the whole screen width */
+  .modal-overlay{padding:0!important;align-items:flex-end!important}
+  .modal{max-width:100%!important;width:100%!important;max-height:92vh!important;border-radius:16px 16px 0 0!important}
+  .modal-body{padding:16px!important}
+  .modal-header{padding:14px 16px!important}
+  .modal-footer{padding:12px 16px!important;flex-wrap:wrap}
+  .modal-footer .btn{flex:1 1 auto;justify-content:center}
+  .field-row,.field-row-3{grid-template-columns:1fr!important}
+  /* tracker */
+  .trk-tools{width:100%}.trk-tools .trk-seg{flex:1}.trk-tools .trk-seg button{flex:1;padding:0 8px;font-size:12.5px}
+  .trk-tools select.trk-in{flex:1}
+  #trkModal{padding:0!important;align-items:flex-end!important}
+  #trkModal > div{border-radius:16px 16px 0 0!important;max-height:92vh!important}
+}
+@media (max-width:360px){
+  .content{padding:12px 10px!important}
+  .topbar-actions .icon-btn[onclick^="openPortal"]{display:none!important}
+  .dx-pipe-row{grid-template-columns:1fr 1fr!important}
+  .dx-node .n{font-size:22px!important}
+  .stat-grid{grid-template-columns:1fr 1fr!important}
+}
+@media (min-width:601px) and (max-width:1100px){
+  .dx-pipe-row{grid-template-columns:repeat(3,minmax(0,1fr))!important;row-gap:22px}
+  .dx-pipe svg.links,.dx-prog,.dx-box{display:none!important}
+  .ph-art{width:220px;height:100px}
+  .ph-hero{grid-template-columns:minmax(0,1fr) 220px}
+}
 </style>
 <script>
 /* ═══ PREVIEW: no-emoji layer + app style switcher. DESIGN ONLY — never changes data or behaviour. ═══
@@ -1494,14 +1619,15 @@ function csrSkin(v) {
 <div id="loginScreen" class="lg3">
   <div class="lg3-line" aria-hidden="true">
     <div class="lg3-rail"></div>
+    <div class="lg3-fill"></div>
     <div class="lg3-stops">
-      <span class="lg3-stop" style="--i:0"><i></i><b>Submitted</b></span>
-      <span class="lg3-stop" style="--i:1"><i></i><b>Approved</b></span>
-      <span class="lg3-stop" style="--i:2"><i></i><b>Preparing</b></span>
-      <span class="lg3-stop" style="--i:3"><i></i><b>Ready for pickup</b></span>
-      <span class="lg3-stop" style="--i:4"><i></i><b>Received</b></span>
+      <span class="lg3-stop"><i><svg viewBox="0 0 12 12"><path d="M2.4 6.3l2.4 2.4 4.8-5.2"/></svg></i><b>Submitted</b></span>
+      <span class="lg3-stop"><i><svg viewBox="0 0 12 12"><path d="M2.4 6.3l2.4 2.4 4.8-5.2"/></svg></i><b>Approved</b></span>
+      <span class="lg3-stop"><i><svg viewBox="0 0 12 12"><path d="M2.4 6.3l2.4 2.4 4.8-5.2"/></svg></i><b>Preparing</b></span>
+      <span class="lg3-stop"><i><svg viewBox="0 0 12 12"><path d="M2.4 6.3l2.4 2.4 4.8-5.2"/></svg></i><b>Ready for pickup</b></span>
+      <span class="lg3-stop"><i><svg viewBox="0 0 12 12"><path d="M2.4 6.3l2.4 2.4 4.8-5.2"/></svg></i><b>Received</b></span>
     </div>
-    <div class="lg3-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg></div>
+    <div class="lg3-box"><span class="lg3-tag">Received</span><div class="lg3-boxin"><svg viewBox="0 0 30 26" aria-hidden="true"><path d="M2 8.5 6 2h18l4 6.5z" fill="currentColor" opacity=".72"/><rect x="2" y="8" width="26" height="17" rx="2" fill="currentColor"/><rect x="12.5" y="2" width="5" height="11" fill="#fff" opacity=".42"/><rect x="5" y="15.5" width="9" height="6" rx="1" fill="#fff" opacity=".92"/><path d="M6.6 17.6h5.8M6.6 19.6h3.6" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg></div></div>
   </div>
   <div class="lg3-wrap">
   <div class="lgB-under" aria-hidden="true"></div>
@@ -1543,7 +1669,13 @@ function csrSkin(v) {
 </div>
 <script>
 function lgStyle(v){ var el=document.getElementById('loginScreen'); if(!el) return; el.setAttribute('data-v',v); try{localStorage.setItem('csrPrevLogin',v)}catch(_){}; document.querySelectorAll('.lg-switch button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===v) }) }
-(function(){ var v=null; try{ v=new URLSearchParams(location.search).get('login') }catch(_){}; if(!v){ try{ v=localStorage.getItem('csrPrevLogin') }catch(_){} } lgStyle('A') })()
+(function(){ var v=null; try{ v=new URLSearchParams(location.search).get('login') }catch(_){}; if(!v){ try{ v=localStorage.getItem('csrPrevLogin') }catch(_){} } lgStyle('A') })();
+(function(){
+  var card=document.querySelector('#loginScreen .lg3-card'); if(!card) return
+  var n=0; Array.prototype.forEach.call(card.children,function(el){ if(/lgB-head|lgC-label|lg3-stamp|login-err/.test(el.className)) return; el.classList.add('lg3-st'); el.style.setProperty('--n',n++) })
+  var err=document.getElementById('loginErr'), reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches
+  if(err&&window.MutationObserver&&!reduce){ new MutationObserver(function(){ if(err.style.display==='block'&&card.animate){ card.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-5px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'}) } }).observe(err,{attributes:true,attributeFilter:['style'],childList:true}) }
+})()
 </script>
 <div class="lg2-preview">🧪 Preview build — for testing only</div>
 
@@ -11958,16 +12090,15 @@ async function checkConfirmToken() {
   confirmDiv.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);padding:20px;text-align:center;'
   document.body.appendChild(confirmDiv)
 
-  // Fetch issuance by token
-  const { data: iss, error } = await SB.from('issuances')
-    .select('*').eq('online_confirm_token', token).maybeSingle()
+  // Look up the issuance by its token (works without logging in; needs the exact token)
+  const { data: iss, error } = await SB.rpc('csr_confirm_lookup', { p_token: token })
 
   if (error || !iss) {
     confirmDiv.innerHTML = '<div style="font-size:48px;margin-bottom:16px;">❌</div><h2 style="font-family:\'Bricolage Grotesque\',sans-serif;margin-bottom:8px;">Invalid Link</h2><p style="color:var(--txt2);">This confirmation link is invalid or has expired.</p>'
     return true
   }
 
-  if (iss.confirmed_at || iss.online_confirmed_at) {
+  if (iss.confirmed) {
     confirmDiv.innerHTML = '<div style="font-size:48px;margin-bottom:16px;">✅</div><h2 style="font-family:\'Bricolage Grotesque\',sans-serif;margin-bottom:8px;">Already Confirmed</h2><p style="color:var(--txt2);">This issuance was already confirmed on ' + formatDate(iss.confirmed_at) + '.</p>'
     return true
   }
@@ -11978,11 +12109,11 @@ async function checkConfirmToken() {
     return true
   }
 
-  const { data: items } = await SB.from('issuance_items').select('*').eq('issuance_id', iss.id)
+  const items = iss.items || []
 
   let itemsHtml = ''
   ;(items||[]).forEach(item => {
-    itemsHtml += '<div style="padding:8px 14px;background:var(--surf2);border-radius:8px;margin-bottom:6px;font-size:13px;">📦 ' + item.quantity_issued + ' unit(s)</div>'
+    itemsHtml += '<div style="padding:8px 14px;background:var(--surf2);border-radius:8px;margin-bottom:6px;font-size:13px;text-align:left;">' + escStk(item.name || 'Item') + ' — <strong>' + item.qty + ' ' + escStk(item.unit || '') + '</strong></div>'
   })
 
   confirmDiv.innerHTML =
@@ -12011,12 +12142,7 @@ async function submitConfirmation(token) {
   if (btn) { btn.disabled = true; btn.textContent = 'Confirming...' }
 
   try {
-    const { error } = await SB.from('issuances').update({
-      confirmed_at: new Date().toISOString(),
-      confirmed_by_name: name,
-      confirmation_method: 'online_link',
-      online_confirmed_at: new Date().toISOString()
-    }).eq('online_confirm_token', token)
+    const { error } = await SB.rpc('csr_confirm_submit', { p_token: token, p_name: name })
 
     if (error) throw error
 
@@ -12024,7 +12150,7 @@ async function submitConfirmation(token) {
     confirmDiv.innerHTML =
       '<div style="font-size:64px;margin-bottom:16px;">✅</div>' +
       '<h2 style="font-family:\'Bricolage Grotesque\',sans-serif;font-size:26px;margin-bottom:8px;color:var(--green);">Receipt Confirmed!</h2>' +
-      '<p style="color:var(--txt2);margin-bottom:4px;">Thank you, <strong>' + name + '</strong>.</p>' +
+      '<p style="color:var(--txt2);margin-bottom:4px;">Thank you, <strong>' + escStk(name) + '</strong>.</p>' +
       '<p style="color:var(--txt2);font-size:13px;">Your confirmation has been recorded. You may now close this page.</p>' +
       '<p style="color:var(--txt3);font-size:11px;margin-top:24px;">Taytay Doctors Multispecialty Hospital · Supply Room</p>'
   } catch(e) {
