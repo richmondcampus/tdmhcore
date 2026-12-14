@@ -1113,6 +1113,8 @@ async function bootApp(session) {
   await Promise.all([loadDepartments(), loadUsers(), loadMyHeadedDepts()])
   // Subscribe realtime
   subscribeNotifications()
+  // Upload any receipt confirmations saved on this device while offline
+  initReceiptQueue()
   // Show page
   const startPage = state.pendingDerpParams ? 'derp' : (state.sourceSystem ? 'new_request' : 'dashboard')
   showPage(startPage)
@@ -8852,6 +8854,7 @@ async function saveItemSpec(issuanceItemId, value) {
 // resets the request items' issued counts, and records who/why.
 let _cancelIssId = null
 async function openCancelIssuance(issId) {
+  if (await rqGet(issId)) { showToast('error','Hindi pwede','May naka-save na confirmation para dito sa device na ito na ia-upload pa. Hintayin muna itong ma-upload.'); return }
   // Guard: only pending (not confirmed) can be cancelled.
   const { data: iss } = await SB.from('issuances').select('confirmed_at,online_confirmed_at,receipt_photo_url').eq('id', issId).maybeSingle()
   if (iss && (iss.confirmed_at || iss.online_confirmed_at || iss.receipt_photo_url)) {
@@ -8898,6 +8901,12 @@ async function confirmCancelIssuance(issId, reason) {
 async function viewIssuance(id) {
   const { data: iss } = await SB.from('issuances').select('*').eq('id', id).single()
   if (!iss) return
+  // Confirmed on this device but not uploaded yet — show it as received (with a note).
+  const _queued = (!iss.confirmed_at && !iss.online_confirmed_at && !iss.cancelled_at) ? await rqGet(id) : null
+  if (_queued && _queued.status === 'queued') {
+    iss.confirmed_at = _queued.confirmedAt; iss.confirmation_method = 'photo'
+    iss.receiver_name = _queued.receiverName; iss.receipt_photo_url = URL.createObjectURL(_queued.blob); iss._queued = true
+  }
   const { data: items } = await SB.from('issuance_items').select('*').eq('issuance_id', id)
   const req = iss.request_id ? state.requests?.find(r => r.id === iss.request_id) : null
   const reqData = req || (iss.request_id ? (await SB.from('requests').select('*').eq('id', iss.request_id).maybeSingle()).data : null)
@@ -8924,6 +8933,7 @@ async function viewIssuance(id) {
     body += '<div style="font-weight:600;color:var(--green);">Receipt Confirmed</div>'
     body += '<div style="font-size:12px;color:var(--txt2);">' + methodLabel + ' · ' + formatDate(confirmedAt) + '</div>'
     if (iss.receiver_name) body += '<div style="font-size:12px;color:var(--txt2);">Received by: <strong>' + iss.receiver_name + '</strong></div>'
+    if (iss._queued) body += '<div style="font-size:12px;color:var(--amber);font-weight:600;margin-top:3px;">📤 Naka-save sa device na ito — ia-upload pa kapag may signal</div>'
     body += '</div></div>'
     // Show photo proof if available
     if (iss.receipt_photo_url) {
@@ -9270,16 +9280,16 @@ function compressReceiptImage(file, maxW) {
 // Confirmations done on THIS device are remembered for 30 min and laid over every reload,
 // so a slow or stale reload can't show them as "pending" again.
 const _issLocalConfirmed = {}
-function markIssConfirmedLocal(issId, fields) {
-  _issLocalConfirmed[issId] = Object.assign({}, fields, { _ts: Date.now() })
+function markIssConfirmedLocal(issId, fields, keep) {
+  _issLocalConfirmed[issId] = Object.assign({}, fields, { _ts: Date.now(), _keep: !!keep })
   applyIssLocalConfirmed()
 }
 function applyIssLocalConfirmed() {
   const now = Date.now()
   Object.keys(_issLocalConfirmed).forEach(id => {
     const f = _issLocalConfirmed[id]
-    if (now - f._ts > 30 * 60 * 1000) { delete _issLocalConfirmed[id]; return }
-    const fields = Object.assign({}, f); delete fields._ts
+    if (!f._keep && now - f._ts > 30 * 60 * 1000) { delete _issLocalConfirmed[id]; return }
+    const fields = Object.assign({}, f); delete fields._ts; delete fields._keep
     issState.notReceived = (issState.notReceived || []).filter(i => i.id !== id)
     ;(issState.issuances || []).forEach(i => { if (i.id === id) Object.assign(i, fields) })
   })
@@ -9313,7 +9323,252 @@ async function withNetRetry(fn, tries) {
   throw last
 }
 
+// ═══════════════════════════════════════════
+// OFFLINE RECEIPT QUEUE
+// A photo confirmation is saved on the device first (IndexedDB), shown as received right
+// away, and uploaded in the background — immediately if there's signal, otherwise when the
+// connection comes back (online event, every 30s, or when the CSR tab is reopened).
+// The recorded time is the moment of confirming, not the moment of upload.
+// ═══════════════════════════════════════════
+const RQ_DB = 'tdmh-csr-offline', RQ_STORE = 'receipts'
+let _rqDbP = null, _rqBusy = false, _rqHadItems = false, _rqAuthWarned = false
+function rqSupported() { try { return typeof indexedDB !== 'undefined' && !!indexedDB } catch (_) { return false } }
+function rqDb() {
+  if (!_rqDbP) _rqDbP = new Promise((res, rej) => {
+    const q = indexedDB.open(RQ_DB, 1)
+    q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(RQ_STORE)) q.result.createObjectStore(RQ_STORE, { keyPath: 'issId' }) }
+    q.onsuccess = () => res(q.result)
+    q.onerror = () => { _rqDbP = null; rej(q.error) }
+  })
+  return _rqDbP
+}
+function rqTx(mode, fn) {
+  return rqDb().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(RQ_STORE, mode)
+    const r = fn(tx.objectStore(RQ_STORE))
+    tx.oncomplete = () => res(r ? r.result : undefined)
+    tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error)
+  }))
+}
+const rqPut = rec => rqTx('readwrite', st => st.put(rec))
+const rqDel = id => rqTx('readwrite', st => st.delete(id))
+const rqGet = id => rqSupported() ? rqTx('readonly', st => st.get(id)).catch(() => null) : Promise.resolve(null)
+const rqAll = () => rqSupported() ? rqTx('readonly', st => st.getAll()).catch(() => []) : Promise.resolve([])
+
+function isAuthErr(e) {
+  const m = String((e && (e.message || e.error)) || '').toLowerCase()
+  return m.includes('jwt') || m.includes('permission denied') || m.includes('row-level security') || m.includes('not authorized')
+    || m.includes('unauthorized') || (e && (e.status === 401 || e.status === 403 || e.statusCode === '401' || e.statusCode === '403' || e.code === '42501'))
+}
+
 async function confirmWithPhoto(issId, btn) {
+  if (!_issPhotoFile) { showToast('error','No Photo','Please take or select a photo first.'); return }
+  const receiverName = document.getElementById('iss_receiver_name_photo')?.value.trim()
+  if (!receiverName) { showToast('error','Required','Please enter the receiver\'s name.'); return }
+  if (!rqSupported()) return confirmWithPhotoDirect(issId, btn)
+  if (!guardClick('confirmWithPhoto', 60000)) { showToast('info','Sandali lang','Sine-save pa ang naunang confirm…'); return }
+  const btnText = btn ? btn.textContent : ''
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Sine-save…' }
+  try {
+    if (await rqGet(issId)) {
+      releaseClick('confirmWithPhoto')
+      showToast('info','Naka-save na','Naka-queue na ang confirmation nito — ia-upload pa lang.')
+      closeModal('requestDetailModal'); return
+    }
+    const blob = await compressReceiptImage(_issPhotoFile, 1000)
+    const known = (issState.issuances || []).concat(issState.notReceived || []).find(i => i.id === issId)
+    const ts = Date.now()
+    const rec = {
+      issId, issuanceNo: known?.issuance_no || '', blob, receiverName,
+      confirmedAt: new Date(ts).toISOString(), confirmedByName: state.user.full_name,
+      path: 'csr-issuances/' + issId + '-' + ts + '.jpg',
+      status: 'queued', tries: 0, lastError: null
+    }
+    await rqPut(rec)
+    _issPhotoFile = null
+    releaseClick('confirmWithPhoto')
+    markIssConfirmedLocal(issId, { confirmed_at: rec.confirmedAt, confirmation_method: 'photo', receiver_name: receiverName, confirmed_by_name: rec.confirmedByName }, true)
+    closeModal('requestDetailModal')
+    if (state.page === 'issuance') renderIssuance({ fromCache: true })
+    showToast('success','Na-save ✅', navigator.onLine === false
+      ? 'Walang signal — kusang ia-upload pagbalik ng internet. Puwede nang lumipat sa susunod.'
+      : 'Ina-upload ang photo sa likod — puwede nang lumipat sa susunod.')
+    rqUpdateBadge()
+    processReceiptQueue()
+  } catch (e) {
+    // Device storage not available (e.g. private mode / full) — fall back to saving online directly.
+    console.warn('[receipt queue] save failed, using direct upload', e)
+    releaseClick('confirmWithPhoto')
+    if (btn) { btn.disabled = false; btn.textContent = btnText }
+    if (_issPhotoFile) return confirmWithPhotoDirect(issId, btn)
+    showToast('error','Hindi na-save', e.message || String(e))
+  }
+}
+
+async function processReceiptQueue() {
+  if (_rqBusy || !rqSupported() || !state.user) return
+  if (navigator.onLine === false) { rqUpdateBadge(); return }
+  _rqBusy = true
+  let done = 0
+  try {
+    const recs = (await rqAll()).filter(r => r.status === 'queued').sort((a, b) => a.confirmedAt < b.confirmedAt ? -1 : 1)
+    if (recs.length) rqUpdateBadge(true)
+    for (const r of recs) {
+      const res = await rqUploadOne(r)
+      if (res === 'done') done++
+      if (res === 'stop') break
+    }
+  } catch (e) { console.warn('[receipt queue]', e) }
+  finally {
+    _rqBusy = false
+    rqUpdateBadge()
+    if (done && state.page === 'issuance') renderIssuance({ background: true })
+  }
+}
+
+async function rqUploadOne(r) {
+  const soft = async e => { r.tries = (r.tries || 0) + 1; r.lastError = 'Mahina/walang internet — susubukan ulit'; await rqPut(r); return 'stop' }
+  const auth = async e => {
+    r.lastError = 'Kailangan mag-login ulit para ma-upload'; await rqPut(r)
+    if (!_rqAuthWarned) { _rqAuthWarned = true; if (typeof handleSessionExpired === 'function') handleSessionExpired() }
+    return 'stop'
+  }
+  const hard = async msg => {
+    r.status = 'failed'; r.lastError = msg; await rqPut(r)
+    delete _issLocalConfirmed[r.issId]
+    showToast('error','Hindi na-save', (r.issuanceNo ? r.issuanceNo + ' — ' : '') + msg)
+    return 'failed'
+  }
+  try {
+    const up = await SB.storage.from('asset-photos').upload(r.path, r.blob, { contentType: 'image/jpeg', upsert: true })
+    if (up.error) { if (isNetErr(up.error)) return soft(up.error); if (isAuthErr(up.error)) return auth(up.error); return hard(up.error.message || 'Hindi ma-upload ang photo') }
+    const url = SB.storage.from('asset-photos').getPublicUrl(r.path).data.publicUrl
+    const fields = { confirmed_at: r.confirmedAt, confirmed_by_name: r.confirmedByName, confirmation_method: 'photo', receipt_photo_url: url, receiver_name: r.receiverName }
+    const u = await SB.from('issuances').update(fields).eq('id', r.issId).is('confirmed_at', null).select('id').maybeSingle()
+    if (u.error) {
+      if (isNetErr(u.error)) return soft(u.error)
+      if (isAuthErr(u.error)) return auth(u.error)
+      return hard(/cancel/i.test(u.error.message || '') ? 'Na-cancel na ang issuance — hindi na-save ang confirmation.' : (u.error.message || 'Hindi na-save'))
+    }
+    if (!u.data) {
+      // Nothing updated — find out why.
+      const chk = await SB.from('issuances').select('id,confirmed_at,online_confirmed_at,cancelled_at').eq('id', r.issId).maybeSingle()
+      if (chk.error) return isNetErr(chk.error) ? soft(chk.error) : (isAuthErr(chk.error) ? auth(chk.error) : hard(chk.error.message))
+      if (!chk.data) return auth({ message: 'not visible' })
+      if (chk.data.cancelled_at) return hard('Na-cancel na ang issuance — hindi na-save ang confirmation.')
+      if (!(chk.data.confirmed_at || chk.data.online_confirmed_at)) return soft({ message: 'retry' })
+      // Already confirmed (e.g. an earlier attempt whose reply was lost) — nothing left to do.
+    }
+    await rqDel(r.issId)
+    markIssConfirmedLocal(r.issId, fields)
+    _rqAuthWarned = false
+    return 'done'
+  } catch (e) {
+    if (isNetErr(e)) return soft(e)
+    return hard(e.message || String(e))
+  }
+}
+
+async function rqUpdateBadge(uploading) {
+  const recs = await rqAll()
+  const q = recs.filter(r => r.status === 'queued').length
+  const f = recs.filter(r => r.status === 'failed').length
+  let el = document.getElementById('rqBadge')
+  if (!q && !f) {
+    if (el && _rqHadItems) {
+      el.innerHTML = '✅ Na-upload na lahat'
+      el.style.background = 'var(--green-a,#e6f4ea)'; el.style.borderColor = 'var(--green,#12773A)'; el.style.color = 'var(--green,#12773A)'
+      el.onclick = null
+      setTimeout(() => { const e2 = document.getElementById('rqBadge'); if (e2 && e2.innerHTML.indexOf('Na-upload na lahat') >= 0) e2.remove() }, 4000)
+    } else if (el) el.remove()
+    _rqHadItems = false
+    return
+  }
+  _rqHadItems = true
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'rqBadge'
+    el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9001;border:1px solid;border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:calc(100vw - 32px);'
+    document.body.appendChild(el)
+  }
+  el.onclick = openReceiptQueue
+  const parts = []
+  if (q) parts.push((navigator.onLine === false ? '📶 Walang signal · ' : (uploading || _rqBusy ? '⏳ Ina-upload · ' : '📤 ')) + q + ' naghihintay i-upload')
+  if (f) parts.push('⚠️ ' + f + ' hindi na-save')
+  el.innerHTML = parts.join(' &nbsp;|&nbsp; ')
+  const warn = f > 0
+  el.style.background = warn ? 'var(--red-a,#fdecec)' : 'var(--amber-a,#fff6dd)'
+  el.style.borderColor = warn ? 'var(--red,#c33)' : 'var(--amber,#c98a00)'
+  el.style.color = 'var(--txt,#1a1a2e)'
+}
+
+async function openReceiptQueue() {
+  const recs = (await rqAll()).sort((a, b) => a.confirmedAt < b.confirmedAt ? -1 : 1)
+  let ov = document.getElementById('rqModal')
+  if (ov) ov.remove()
+  ov = document.createElement('div')
+  ov.id = 'rqModal'
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;'
+  ov.onclick = e => { if (e.target === ov) ov.remove() }
+  let h = '<div style="background:var(--surf,#fff);color:var(--txt,#1a1a2e);border-radius:14px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);">'
+  h += '<div style="padding:14px 18px;border-bottom:1px solid var(--bdr,#eee);display:flex;align-items:center;gap:10px;"><b style="flex:1;font-size:15px;">📤 Mga confirmation na naka-save sa device na ito</b>'
+  h += '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'rqModal\').remove()">✕</button></div>'
+  h += '<div style="padding:12px 18px;font-size:12px;color:var(--txt2,#555);">Naka-record na ang oras ng pagtanggap. Huwag i-clear ang browser data habang may naghihintay pa — dito lang sa device na ito nakaimbak ang photo hangga\'t hindi na-upload.</div>'
+  if (!recs.length) h += '<div style="padding:20px 18px;text-align:center;color:var(--txt2,#555);">✅ Wala nang naghihintay.</div>'
+  recs.forEach(r => {
+    const failed = r.status === 'failed'
+    h += '<div style="display:flex;gap:12px;align-items:center;padding:10px 18px;border-top:1px solid var(--bdr,#eee);">'
+    h += '<img src="' + URL.createObjectURL(r.blob) + '" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--bdr2,#ddd);">'
+    h += '<div style="flex:1;min-width:0;font-size:12.5px;">'
+    h += '<div style="font-weight:700;">' + escStk(r.issuanceNo || 'Issuance') + ' · ' + escStk(r.receiverName || '') + '</div>'
+    h += '<div style="color:var(--txt2,#555);">Na-confirm: ' + formatDate(r.confirmedAt) + '</div>'
+    h += '<div style="color:' + (failed ? 'var(--red,#c33)' : 'var(--amber,#c98a00)') + ';font-weight:600;">' + (failed ? '❌ ' : '⏳ ') + escStk(r.lastError || (failed ? 'Hindi na-save' : 'Naghihintay i-upload')) + '</div>'
+    h += '</div>'
+    if (failed) h += '<button class="btn btn-ghost btn-sm" onclick="rqRemove(\'' + r.issId + '\')">Alisin</button>'
+    h += '</div>'
+  })
+  h += '<div style="padding:12px 18px;border-top:1px solid var(--bdr,#eee);display:flex;justify-content:flex-end;gap:8px;">'
+  if (recs.some(r => r.status === 'queued')) h += '<button class="btn btn-primary btn-sm" onclick="rqRetryNow()">🔄 I-upload ngayon</button>'
+  h += '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'rqModal\').remove()">Isara</button></div></div>'
+  ov.innerHTML = h
+  document.body.appendChild(ov)
+}
+async function rqRetryNow() {
+  document.getElementById('rqModal')?.remove()
+  if (navigator.onLine === false) { showToast('warning','Walang signal','Kusang ia-upload pagbalik ng internet.'); return }
+  await processReceiptQueue()
+  const left = (await rqAll()).filter(r => r.status === 'queued').length
+  if (left) showToast('warning','Hindi pa na-upload', left + ' pa ang naghihintay — mahina pa ang internet, susubukan ulit kusa.')
+  else showToast('success','Na-upload ✅','Na-save na online lahat ng naka-queue.')
+}
+async function rqRemove(issId) {
+  if (!window.confirm('Alisin ito sa listahan? Hindi na-save online ang confirmation na ito; kailangang i-confirm ulit kung kailangan.')) return
+  await rqDel(issId)
+  delete _issLocalConfirmed[issId]
+  rqUpdateBadge(); openReceiptQueue()
+  if (state.page === 'issuance') renderIssuance({ background: true })
+}
+
+let _rqStarted = false
+async function initReceiptQueue() {
+  if (!rqSupported()) return
+  try {
+    const recs = await rqAll()
+    recs.filter(r => r.status === 'queued').forEach(r => {
+      _issLocalConfirmed[r.issId] = { confirmed_at: r.confirmedAt, confirmation_method: 'photo', receiver_name: r.receiverName, confirmed_by_name: r.confirmedByName, _ts: Date.now(), _keep: true }
+    })
+  } catch (_) {}
+  rqUpdateBadge()
+  processReceiptQueue()
+  if (_rqStarted) return
+  _rqStarted = true
+  window.addEventListener('online', () => { rqUpdateBadge(); processReceiptQueue() })
+  window.addEventListener('offline', () => rqUpdateBadge())
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') processReceiptQueue() })
+  setInterval(processReceiptQueue, 30000)
+}
+
+async function confirmWithPhotoDirect(issId, btn) {
   if (!_issPhotoFile) { showToast('error','No Photo','Please take or select a photo first.'); return }
   const receiverName = document.getElementById('iss_receiver_name_photo')?.value.trim()
   if (!receiverName) { showToast('error','Required','Please enter the receiver\'s name.'); return }
