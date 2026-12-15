@@ -1664,11 +1664,46 @@ function csrSkin(v) {
 </div>
 <script>
 function lgStyle(v){ var el=document.getElementById('loginScreen'); if(!el) return; el.setAttribute('data-v',v); try{localStorage.setItem('csrPrevLogin',v)}catch(_){}; document.querySelectorAll('.lg-switch button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===v) }) }
+/* Animations: run on every computer. Windows "Animation effects" off (or "best performance",
+   or Remote Desktop) makes browsers report prefers-reduced-motion, which used to freeze everything.
+   Now the app decides: 'on' (default) ignores that signal, 'off' stops animations. Saved per computer. */
+window.csrMotionMode = function () { var v = null; try { v = localStorage.getItem('csrMotion') } catch (_) {}; return v === 'off' ? 'off' : 'on' };
+window.csrReduceMotion = function () { return csrMotionMode() === 'off' };
+window.csrMotionApply = function () {
+  var mode = csrMotionMode(), want = mode === 'off' ? 'all' : 'not all'
+  document.documentElement.setAttribute('data-motion', mode)
+  var walk = function (rules) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i]
+      if (r.type === 4 && r.media) {
+        if (r.__csrRM || /prefers-reduced-motion/.test(r.media.mediaText)) {
+          r.__csrRM = true
+          if (r.media.mediaText !== want) r.media.mediaText = want
+        } else if (r.cssRules) walk(r.cssRules)
+      }
+    }
+  }
+  for (var k = 0; k < document.styleSheets.length; k++) { try { walk(document.styleSheets[k].cssRules) } catch (_) {} }
+};
+(function () {
+  csrMotionApply()
+  document.addEventListener('DOMContentLoaded', csrMotionApply)
+  window.addEventListener('load', csrMotionApply)
+  if (window.MutationObserver) {
+    var t = null
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
+        var n = ms[i].addedNodes[j]
+        if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') { clearTimeout(t); t = setTimeout(csrMotionApply, 0); return }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true })
+  }
+})();
 (function(){ var v=null; try{ v=new URLSearchParams(location.search).get('login') }catch(_){}; if(!v){ try{ v=localStorage.getItem('csrPrevLogin') }catch(_){} } lgStyle('A') })();
 (function(){
   var card=document.querySelector('#loginScreen .lg3-card'); if(!card) return
   var n=0; Array.prototype.forEach.call(card.children,function(el){ if(/lgB-head|lgC-label|lg3-stamp|login-err/.test(el.className)) return; el.classList.add('lg3-st'); el.style.setProperty('--n',n++) })
-  var err=document.getElementById('loginErr'), reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches
+  var err=document.getElementById('loginErr'), reduce=csrReduceMotion()
   if(err&&window.MutationObserver&&!reduce){ new MutationObserver(function(){ if(err.style.display==='block'&&card.animate){ card.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-5px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'}) } }).observe(err,{attributes:true,attributeFilter:['style'],childList:true}) }
 })()
 </script>
@@ -3054,7 +3089,7 @@ function dxDepts(top) {
   return s || '<div style="color:var(--txt3);font-size:13px;">—</div>'
 }
 function dxCountUp(root) {
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduce = typeof csrReduceMotion === 'function' && csrReduceMotion()
   ;(root || document).querySelectorAll('[data-count]').forEach(el => {
     const to = Number(el.dataset.count) || 0
     if (reduce || to < 2) { el.textContent = to.toLocaleString(); return }
@@ -3577,7 +3612,9 @@ function displayMenuHtml() {
   DASH_STYLES.forEach(d => { h += opt('dash', d[0], d[1], p.dash === d[0]) })
   h += '</div></div>'
   h += '<div class="dm-sec"><div class="dm-l">Page banners</div><div class="dm-row">' + opt('banners', 'on', 'On', p.banners === 'on') + opt('banners', 'off', 'Off', p.banners === 'off') + '</div></div>'
-  h += '<div class="dm-note">Saved to your account — it follows you on any computer.</div>'
+  const mo = typeof csrMotionMode === 'function' ? csrMotionMode() : 'on'
+  h += '<div class="dm-sec"><div class="dm-l">Animations</div><div class="dm-row">' + opt('motion', 'on', 'On', mo === 'on') + opt('motion', 'off', 'Off', mo === 'off') + '</div></div>'
+  h += '<div class="dm-note">Theme, style, dashboard and banners follow your account. Animations are set per computer.</div>'
   return h
 }
 function openDisplayMenu(btn) {
@@ -3608,6 +3645,7 @@ function displayPick(group, val) {
   } else if (group === 'skin') { csrSkin(val); saveCsrPrefs() }
   else if (group === 'dash') { try { localStorage.setItem('csrPrevDash', val) } catch (_) {}; if (typeof state !== 'undefined' && state.page === 'dashboard') setDashStyle(val); saveCsrPrefs() }
   else if (group === 'banners') { csrBanners(val === 'on'); if (val === 'on' && typeof phEnsure === 'function') phEnsure(); saveCsrPrefs() }
+  else if (group === 'motion') { try { localStorage.setItem('csrMotion', val === 'off' ? 'off' : 'on') } catch (_) {}; csrMotionApply() }
   const m = document.getElementById('displayMenu'); if (m) m.innerHTML = displayMenuHtml()
 }
 function displayCss() {
