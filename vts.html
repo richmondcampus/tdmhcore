@@ -1055,6 +1055,24 @@ async function sendSMS(phones, message, eventType='general', ticketNo=null) {
   }
 }
 
+// SMS text helpers — keep every VTS SMS within 160 characters (1 Semaphore credit).
+// [TDMH VTS] prefix stays: the central SMS log uses it to tell which system sent the text.
+function smsCut(v, n) {
+  const s = String(v ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim()
+  return s.length <= n ? s : s.slice(0, n - 1).trimEnd() + '.'
+}
+function smsDT(v) {
+  if (!v) return ''
+  const d = new Date(v)
+  if (isNaN(d)) return String(v)
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(d).map(x => [x.type, x.value]))
+  return `${p.month} ${p.day} ${p.hour}:${p.minute}${p.dayPeriod}`
+}
+function smsVeh(name, plate) {
+  name = String(name || '').trim(); plate = String(plate || '').trim()
+  return ((name && name !== plate) ? smsCut(name, 22) + ' ' : '') + plate
+}
+
 const EMAIL_URL = 'https://zcyhwdulizorgngayxya.supabase.co/functions/v1/vts-send-email'
 
 async function sendEmail(to, type, ticket) {
@@ -3628,7 +3646,7 @@ async function doApproveAndAssign(id, ticketNo) {
 
   // SMS → driver (time-critical)
   if (driverRow?.phone) await sendSMS([driverRow.phone],
-    `[TDMH VTS] You have been assigned to ticket ${ticketNo}.\nPurpose: ${trip?.purpose||''}\nDestination: ${trip?.destination||''}\nVehicle: ${vehicle?.name||vehicle?.plate||'—'} (${vehicle?.plate||'—'})\nDeparture: ${fmtDT(trip?.departure_at)}\nPlease report to the motor pool.`
+    `[TDMH VTS] Assigned ${ticketNo}\n${smsCut(trip?.destination,24)} - ${smsCut(trip?.purpose,33)}\n${smsVeh(vehicle?.name, vehicle?.plate)}\n${smsDT(trip?.departure_at)}\nReport to motor pool.`
   )
   // Email → driver
   if (driverRow?.user_id) {
@@ -3929,7 +3947,7 @@ async function doReassign(id, ticketNo, curDriverId, curVehicleId) {
   btn.disabled=true; btn.textContent='Reassigning...'
 
   // Time-based conflict check for NEW driver (exclude current trip)
-  const { data: tripData } = await SB.from('vts_trips').select('departure_at,expected_return_at').eq('id',id).single()
+  const { data: tripData } = await SB.from('vts_trips').select('departure_at,expected_return_at,destination').eq('id',id).single()
   const depISO = tripData?.departure_at || new Date().toISOString()
   const retISO = tripData?.expected_return_at || new Date(new Date(depISO).getTime()+4*3600000).toISOString()
 
@@ -4027,13 +4045,13 @@ async function doReassign(id, ticketNo, curDriverId, curVehicleId) {
     // SMS old driver
     if (curDriverId && curDriverId !== newDriverId) {
       const { data: oldDrv } = await SB.from('vts_drivers').select('phone').eq('id', curDriverId).single()
-      if (oldDrv?.phone) await sendSMS([oldDrv.phone], `[TDMH VTS] You have been UNASSIGNED from pool trip.\nTickets: ${ticketNos}\nReason: ${reason}`)
+      if (oldDrv?.phone) await sendSMS([oldDrv.phone], `[TDMH VTS] Unassigned from pool (${(poolTickets||[]).length} tickets). Reason: ${smsCut(reason,60)}.`)
     }
     // SMS new driver
     if (newDriverId !== curDriverId) {
       const { data: newDrv } = await SB.from('vts_drivers').select('phone').eq('id', newDriverId).single()
       const dep = tripData?.departure_at ? new Date(tripData.departure_at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) : '—'
-      if (newDrv?.phone) await sendSMS([newDrv.phone], `[TDMH VTS] POOL TRIP ASSIGNMENT\nTickets: ${ticketNos}\nVehicle: ${newVehicle?.name||newVehicle?.plate||'—'} (${newVehicle?.plate||'—'})\nDeparture: ${dep}\nReport to motor pool.`)
+      if (newDrv?.phone) await sendSMS([newDrv.phone], `[TDMH VTS] Assigned to pool (${(poolTickets||[]).length} tickets)\n${smsVeh(newVehicle?.name, newVehicle?.plate)}\n${smsDT(tripData?.departure_at) || dep}\nReport to motor pool.`)
     }
 
     closeMO(true)
@@ -4098,14 +4116,14 @@ async function doReassign(id, ticketNo, curDriverId, curVehicleId) {
   // Notify old driver via SMS (if changed and has phone)
   if (oldDriverId && oldDriverId !== newDriverId) {
     const { data: oldDrv } = await SB.from('vts_drivers').select('phone').eq('id', oldDriverId).single()
-    if (oldDrv?.phone) await sendSMS([oldDrv.phone], `[TDMH VTS] You have been UNASSIGNED from trip ${ticketNo}.\nReason: ${reason}\nYou are now available for new trips.`)
+    if (oldDrv?.phone) await sendSMS([oldDrv.phone], `[TDMH VTS] Unassigned from ${ticketNo}. Reason: ${smsCut(reason,60)}. You are free for new trips.`)
   }
 
   // Notify new driver via SMS (if changed)
   if (newDriverId !== curDriverId) {
     const { data: newDrv } = await SB.from('vts_drivers').select('phone').eq('id', newDriverId).single()
     const dep = tripData?.departure_at ? new Date(tripData.departure_at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) : '—'
-    if (newDrv?.phone) await sendSMS([newDrv.phone], `[TDMH VTS] You have been ASSIGNED to trip ${ticketNo}.\nVehicle: ${newVehicle?.name||newVehicle?.plate||'—'} (${newVehicle?.plate||'—'})\nDeparture: ${dep}\nPlease report to the motor pool.`)
+    if (newDrv?.phone) await sendSMS([newDrv.phone], `[TDMH VTS] Reassigned to you: ${ticketNo}\n${tripData?.destination ? smsCut(tripData.destination,24) + '\n' : ''}${smsVeh(newVehicle?.name, newVehicle?.plate)}\n${smsDT(tripData?.departure_at) || dep}\nReport to motor pool.`)
   }
 
   closeMO(true)
@@ -4383,7 +4401,7 @@ async function doFormPool() {
   const { data: drvRow } = await SB.from('vts_drivers').select('phone').eq('id',driverId).single()
   const depStr = new Date(dep).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Manila'})
   if (drvRow?.phone) {
-    await sendSMS([drvRow.phone], `[TDMH VTS] TRIP POOL ASSIGNMENT\nPool: ${pool_no}\nTickets: ${checked.length} departments\nDeparture: ${depStr}\nVehicle: ${vehicle.name||vehicle.plate||'—'} (${vehicle.plate||'—'})\n\nReport to motor pool for briefing.`)
+    await sendSMS([drvRow.phone], `[TDMH VTS] Pool ${pool_no} (${checked.length} tickets)\n${smsVeh(vehicle.name, vehicle.plate)}\n${smsDT(dep) || depStr}\nReport to motor pool for briefing.`)
   }
 
   // Email each requester — notify them their trip is now part of a pool
@@ -4693,7 +4711,7 @@ async function doApproveAndPool(id, ticketNo, poolId, driverId, driverName, vehi
   const { data: drvRow } = await SB.from('vts_drivers').select('phone').eq('id', driverId).single()
   if (drvRow?.phone) {
     const { data: t } = await SB.from('vts_trips').select('department,destination,departure_at').eq('id',id).single()
-    await sendSMS([drvRow.phone], `[TDMH VTS] TRIP POOL UPDATE\n${ticketNo} added to your trip pool.\nDept: ${t?.department||'—'} → ${t?.destination||'—'}\nSame departure and vehicle: ${vehiclePlate}`)
+    await sendSMS([drvRow.phone], `[TDMH VTS] ${ticketNo} added to your pool\n${smsCut(t?.department,22)} - ${smsCut(t?.destination,24)}\nSame time and vehicle (${vehiclePlate})`)
   }
 
   closeMO(true)
@@ -4749,7 +4767,7 @@ async function doReject(id, ticketNo) {
   await sendEmail(requester.emails, 'ticket_rejected', { ticket_no: ticketNo, purpose: trip?.purpose||'', reason })
   if (trip?.driver_id) {
     const { data: drvRow } = await SB.from('vts_drivers').select('phone').eq('id', trip.driver_id).single()
-    if (drvRow?.phone) await sendSMS([drvRow.phone], `[TDMH VTS] Trip ${ticketNo} has been CANCELLED.\nYou are no longer assigned to this trip.`)
+    if (drvRow?.phone) await sendSMS([drvRow.phone], `[TDMH VTS] ${ticketNo} CANCELLED. You are no longer assigned.`)
     const drvEmails = await getEmailsForRole('driver')
     await sendEmail(drvEmails, 'trip_cancelled_driver', { ticket_no: ticketNo, department: trip?.department||'', purpose: trip?.purpose||'', destination: trip?.destination||'', reason })
     await SB.from('vts_drivers').update({ status:'available' }).eq('id', trip.driver_id)
@@ -4793,7 +4811,7 @@ async function doCancelTicket(id, ticketNo, driverId, vehicleId, btnEl) {
   if (requester.emails?.length) await sendEmail(requester.emails, 'ticket_rejected', { ticket_no: ticketNo, purpose: '', reason: cancelMsg })
   if (driverId && driverId !== 'null') {
     const { data: drvRow } = await SB.from('vts_drivers').select('phone').eq('id', driverId).single()
-    if (drvRow?.phone) await sendSMS([drvRow.phone], `[TDMH VTS] Trip ${ticketNo} has been CANCELLED. You are no longer assigned to this trip.`, 'cancelled', ticketNo)
+    if (drvRow?.phone) await sendSMS([drvRow.phone], `[TDMH VTS] ${ticketNo} CANCELLED. You are no longer assigned.`, 'cancelled', ticketNo)
     const drvEmails = await getEmailsForRole('driver')
     if (drvEmails.length) await sendEmail(drvEmails, 'trip_cancelled_driver', { ticket_no: ticketNo, reason: cancelMsg })
   }
@@ -5067,7 +5085,7 @@ async function doAssign(id, ticketNo) {
     driverEmail = du?.email || null
   }
   // SMS → driver only (time-critical: needs to know ASAP to prepare)
-  if (driverRow?.phone) await sendSMS([driverRow.phone], `[TDMH VTS] You have been assigned to ticket ${ticketNo}.\nPurpose: ${tripData?.purpose||''}\nUrgency: ${(tripData?.priority||'normal').toUpperCase()}\nDestination: ${tripData?.destination||''}\nVehicle: ${vehicleName||vehiclePlate} (${vehiclePlate})\nDeparture: ${fmtDT(tripData?.departure_at)}\nPlease report to the motor pool.`)
+  if (driverRow?.phone) await sendSMS([driverRow.phone], `[TDMH VTS] Assigned ${ticketNo}\n${smsCut(tripData?.destination,24)} - ${smsCut(tripData?.purpose,33)}\n${smsVeh(vehicleName, vehiclePlate)}\n${smsDT(tripData?.departure_at)}\nReport to motor pool.`)
   // Email only → driver, requester, guard
   if (driverEmail) await sendEmail([driverEmail], 'driver_assigned', { ticket_no: ticketNo, department: tripData?.department||'', purpose: tripData?.purpose||'', destination: tripData?.destination||'', departure_at: fmtDT(tripData?.departure_at), vehicle_plate: vehiclePlate })
   const reqContacts = await getRequesterContacts(id)
@@ -6954,7 +6972,7 @@ async function submitNewTicket() {
       addAudit(trip.id, trip.ticket_no, 'Ticket Created', purpose),
       // Regular vehicle requests: approver_admin + VTS admins (e.g. Sir Rommel). Ambulance: approver_amb only.
       getPhonesForRole(vtype === 'ambulance' ? ['approver_amb'] : ['approver_admin','admin']).then(phones =>
-        sendSMS(phones, `[TDMH VTS] ${priority==='emergency'?'🚨 EMERGENCY':priority==='urgent'?'⚡ URGENT':priority==='low'?'🕐 LOW':'📋 NORMAL'} — New request ${trip.ticket_no}\nDept: ${dept}\nPurpose: ${purpose}\nDest: ${dest}\nUrgency: ${priority?.toUpperCase()||'NORMAL'}\nDate: ${date} ${time}${groupId?'\n⚠ Part of bulk booking':''}\nPlease log in to approve.`)
+        sendSMS(phones, `[TDMH VTS] ${(priority||'normal').toUpperCase()}${groupId?' BULK':''} request ${trip.ticket_no}\n${smsCut(dept,20)} - ${smsCut(dest,24)}\n${smsCut(purpose,33)}\n${smsDT(`${date}T${time||'00:00'}:00+08:00`)}\nLog in to approve.`)
       ),
       getEmailsForRole(approverRole).then(emails =>
         sendEmail(emails, 'ticket_created', {
