@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SMS Hub</title>
+<title>SMS Billing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -137,12 +137,20 @@ pre.code{background:#111827;color:#e5e7eb;border-radius:8px;padding:14px;overflo
 
 <div id="app"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-const FN = "https://fgnwtewulsgmzceecuth.supabase.co/functions/v1";
+// SMS billing lives in tdmh-core. Admin logs in with the tdmhcore account (only the SMS admin is allowed).
+const CORE_URL = "https://zcyhwdulizorgngayxya.supabase.co";
+const CORE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjeWh3ZHVsaXpvcmduZ2F5eHlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyNjU0NTgsImV4cCI6MjA5NDg0MTQ1OH0.xLdKGNqjNZNRfjAf5NmXGI1GyTbQZAmbZiKokpgAhUo";
+const FN = `${CORE_URL}/functions/v1/sms-billing`;
 const params = new URLSearchParams(location.search);
 const CLIENT_TOKEN = params.get("c");
-let TOKEN = null;
-try { TOKEN = sessionStorage.getItem("smshub_token"); } catch {}
+let sb = null;
+try {
+  sb = window.supabase.createClient(CORE_URL, CORE_ANON, {
+    auth: { storageKey: "tdmh-smsbilling-auth", persistSession: true, autoRefreshToken: true },
+  });
+} catch (e) { console.error(e); }
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -162,14 +170,18 @@ function toast(msg, err = false) {
 }
 
 async function api(action, body = {}) {
-  const r = await fetch(`${FN}/sms-admin`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, token: TOKEN, ...body }),
-  });
+  const headers = { "Content-Type": "application/json", apikey: CORE_ANON };
+  if (!CLIENT_TOKEN && sb) {
+    const { data } = await sb.auth.getSession();
+    if (data?.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+  }
+  const r = await fetch(FN, { method: "POST", headers, body: JSON.stringify({ action, ...body }) });
   const d = await r.json().catch(() => ({ error: "Bad response" }));
-  if (r.status === 401 && !CLIENT_TOKEN && action !== "login") { logout(true); throw new Error(d.error); }
-  if (!r.ok) throw new Error(d.error || "Request failed");
+  if (!r.ok) {
+    const err = new Error(d.error || "Request failed");
+    err.status = r.status;
+    throw err;
+  }
   return d;
 }
 
@@ -329,42 +341,52 @@ async function clientView() {
 
 /* ================= ADMIN ================= */
 const TABS = [
-  ["overview", "Overview"], ["messages", "Messages"], ["systems", "Systems"], ["invoices", "Invoices"],
+  ["overview", "Overview"], ["usage", "Usage"], ["invoices", "Invoices"],
   ["topups", "Top-ups"], ["clients", "Clients"], ["settings", "Settings"],
 ];
 let tab = "overview";
-let cache = { clients: [], systems: [] };
+let cache = { clients: [] };
 
-function loginView() {
+function loginView(msg) {
   $("#app").innerHTML = `
     <div class="login"><div class="card">
-      <div class="brand" style="margin-bottom:18px"><span class="brand-dot">✉</span>SMS Hub</div>
+      <div class="brand" style="margin-bottom:6px"><span class="brand-dot">✉</span>SMS Billing</div>
+      <p class="muted" style="margin:0 0 16px;font-size:13px">Log in with your tdmhcore account.</p>
+      ${msg ? `<p style="color:var(--bad);font-size:13px;margin:0 0 12px">${esc(msg)}</p>` : ""}
       <form id="lf" class="grid" style="gap:12px">
-        <label class="f">Password<input class="i" type="password" name="p" autofocus required></label>
+        <label class="f">Email<input class="i" type="email" name="email" autocomplete="username" required autofocus></label>
+        <label class="f">Password<input class="i" type="password" name="password" autocomplete="current-password" required></label>
         <button class="btn primary" type="submit">Log in</button>
       </form></div></div>`;
   $("#lf").onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector("button"); btn.disabled = true;
-    try {
-      const d = await api("login", { password: e.target.p.value });
-      TOKEN = d.token; try { sessionStorage.setItem("smshub_token", TOKEN); } catch {}
-      shell();
-    } catch (err) { toast(err.message, true); btn.disabled = false; }
+    const { error } = await sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value });
+    if (error) { toast(error.message, true); btn.disabled = false; return; }
+    start();
   };
 }
 
-function logout(expired) {
-  if (TOKEN && !expired) api("logout").catch(() => {});
-  TOKEN = null; try { sessionStorage.removeItem("smshub_token"); } catch {}
+async function logout() {
+  try { await sb.auth.signOut(); } catch {}
   loginView();
-  if (expired) toast("Session expired. Please log in again.", true);
+}
+
+async function start() {
+  if (!sb) { $("#app").innerHTML = `<main><div class="card empty">Couldn't load the login library. Check your connection and reload.</div></main>`; return; }
+  const { data } = await sb.auth.getSession();
+  if (!data?.session) return loginView();
+  try { await api("whoami"); shell(); }
+  catch (e) {
+    if (e.status === 403) { await sb.auth.signOut(); return loginView("This account isn't allowed to open SMS Billing."); }
+    $("#app").innerHTML = `<main><div class="card empty">${esc(e.message)}</div></main>`;
+  }
 }
 
 function shell() {
   $("#app").innerHTML = `
     <header class="top"><div class="top-inner">
-      <div class="brand"><span class="brand-dot">✉</span>SMS Hub</div>
+      <div class="brand"><span class="brand-dot">✉</span>SMS Billing</div>
       <nav class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("")}</nav>
       <button class="btn sm" id="lo">Log out</button>
     </div></header>
@@ -380,60 +402,56 @@ function go(t) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   const v = $("#view");
   v.innerHTML = `<div class="empty">Loading…</div>`;
-  ({ overview, messages, systems, invoices, topups, clients, settings })[tab](v).catch((e) => {
+  ({ overview, usage: usageTab, invoices, topups, clients, settings })[tab](v).catch((e) => {
+    if (e.status === 403) return logout();
     v.innerHTML = `<div class="card empty">${esc(e.message)}</div>`;
   });
 }
 
 async function loadRefs() {
-  const [c, s] = await Promise.all([api("clients_list"), api("systems_list")]);
-  cache.clients = c.rows; cache.systems = s.rows;
+  cache.clients = (await api("clients_list")).rows;
 }
 
 /* ---------- Overview ---------- */
 async function overview(v, refresh = false) {
   const d = await api("overview", { refresh_balance: refresh });
-  const bal = d.balance, m = d.money;
+  const bal = d.balance, m = d.money, u = d.usage;
+  const c = d.clients.find((x) => x.usage_source === "core") || d.clients[0] || { included_credits: 10000, monthly_fee: 5600, name: "TDMH" };
   const avgCost = m.topup_credits ? m.topup_amount / m.topup_credits : 0.56;
-  const estCost = d.money.credits_used_all_time * avgCost;
-  const margin = Number(m.billed) - estCost;
+  const margin = Number(m.billed) - m.credits_billed * avgCost;
+  const proj = projection(u.credits);
   v.innerHTML = `
-    <div class="page-head"><div><h1>Overview</h1><div class="muted">${monthLabel(today())} ·
-      ${d.syncInfo?.core_sync_error ? `<span style="color:var(--bad)" title="${esc(d.syncInfo.core_sync_error)}">tdmh-core sync failed</span>`
-        : d.syncInfo?.core_synced_at ? `synced from tdmh-core ${dt(d.syncInfo.core_synced_at)}` : "not synced yet"}</div></div>
+    <div class="page-head"><div><h1>Overview</h1><div class="muted">${monthLabel(today())} · live from the tdmh-core SMS log</div></div>
       <button class="btn" id="rf">Refresh</button></div>
     <div class="grid g4">
       <div class="card stat"><div class="label">Semaphore balance</div>
-        ${bal.error ? `<div class="value" style="font-size:16px;color:var(--bad)">Not connected</div><div class="sub">${esc(bal.error)}</div>`
+        ${bal.error ? `<div class="value" style="font-size:16px;color:var(--bad)">Not available</div><div class="sub">${esc(bal.error)}</div>`
           : `<div class="value num">${int(bal.credit_balance)}</div><div class="sub">credits · ≈ ${peso(bal.credit_balance * avgCost)} at cost</div>
              <div class="sub">as of ${dt(bal.checked_at)}${bal.warning ? ` · <span style="color:var(--warn)" title="${esc(bal.warning)}">last known</span>` : ""}</div>`}
       </div>
       <div class="card stat"><div class="label">Receivable</div><div class="value num">${peso(m.receivable)}</div><div class="sub">unpaid statements</div></div>
       <div class="card stat"><div class="label">Collected</div><div class="value num">${peso(m.collected)}</div><div class="sub">of ${peso(m.billed)} billed</div></div>
       <div class="card stat"><div class="label">Est. margin</div><div class="value num" style="color:${margin >= 0 ? "var(--ok)" : "var(--bad)"}">${peso(margin)}</div>
-        <div class="sub">billed − credits used × ${peso(avgCost)}</div></div>
+        <div class="sub">billed − SMS billed × ${peso(avgCost)}</div></div>
     </div>
-    ${d.perClient.map(({ client: c, usage: u }) => {
-      const proj = projection(u.credits);
-      return `<div class="card" style="margin-top:14px">
-        <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)} <span class="muted" style="font-weight:500">· this month</span></h2>
-          ${proj > c.included_credits ? `<span class="pill bad">On pace for ${int(proj - c.included_credits)} excess credits</span>` : `<span class="pill ok">Within allowance</span>`}</div>
-        <div class="grid g2" style="margin-top:12px">
-          <div>
-            <div class="row" style="justify-content:space-between"><span class="num" style="font-size:22px;font-weight:700">${int(u.credits)} <span class="muted" style="font-size:14px;font-weight:500">/ ${int(c.included_credits)} credits</span></span>
-              <span class="muted">${int(u.messages)} msgs · ${int(u.failed)} failed</span></div>
-            ${usageBar(u.credits, c.included_credits)}
-            <div class="muted" style="font-size:12.5px">Projected month-end: <b class="num">${int(proj)}</b> credits · Fee ${peso(c.monthly_fee)}</div>
-            <div class="chart" style="margin-top:12px">${chart(u.daily)}</div>
-          </div>
-          <div><table><thead><tr><th>System</th><th class="r">Msgs</th><th class="r">Credits</th></tr></thead><tbody>
-            ${u.bySystem.map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${int(s.messages)}</td><td class="r num">${int(s.credits)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No systems yet — add one in Systems</td></tr>`}
-          </tbody></table></div>
-        </div></div>`;
-    }).join("")}
-    <div class="card" style="margin-top:14px"><h2>Latest messages</h2><div class="table-wrap"><table>
-      <thead><tr><th>Time</th><th>System</th><th>Type</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
-      ${d.recent.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.system)}</td><td>${r.event ? esc(r.event) : `<span class="mono">${esc(r.recipient)}</span>`}</td><td class="r num">${r.credits}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No messages yet</td></tr>`}
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)} <span class="muted" style="font-weight:500">· this month</span></h2>
+        ${proj > c.included_credits ? `<span class="pill bad">On pace for ${int(proj - c.included_credits)} excess SMS</span>` : `<span class="pill ok">Within the ${int(c.included_credits)} SMS</span>`}</div>
+      <div class="grid g2" style="margin-top:12px">
+        <div>
+          <div class="row" style="justify-content:space-between"><span class="num" style="font-size:22px;font-weight:700">${int(u.credits)} <span class="muted" style="font-size:14px;font-weight:500">/ ${int(c.included_credits)} SMS</span></span>
+            <span class="muted">${int(u.messages)} texts · ${int(u.failed)} failed</span></div>
+          ${usageBar(u.credits, c.included_credits)}
+          <div class="muted" style="font-size:12.5px">Projected month-end: <b class="num">${int(proj)}</b> SMS · Fee ${peso(c.monthly_fee)}</div>
+          <div class="chart" style="margin-top:12px">${chart(u.daily)}</div>
+        </div>
+        <div><table><thead><tr><th>System</th><th class="r">Texts</th><th class="r">SMS</th></tr></thead><tbody>
+          ${u.bySystem.map((s) => `<tr><td>${esc(s.name)}</td><td class="r num">${int(s.messages)}</td><td class="r num">${int(s.credits)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No SMS yet this month</td></tr>`}
+        </tbody></table></div>
+      </div></div>
+    <div class="card" style="margin-top:14px"><h2>Latest SMS</h2><div class="table-wrap"><table>
+      <thead><tr><th>Time</th><th>System</th><th>Type</th><th class="r">SMS</th><th>Status</th></tr></thead><tbody>
+      ${d.recent.map((r) => `<tr><td>${dt(r.sent_at)}</td><td>${esc(r.name)}</td><td>${esc(r.event || "—")}</td><td class="r num">${r.credits}</td><td>${r.failed ? statusPill("failed") : statusPill(r.status || "Sent")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No SMS yet</td></tr>`}
       </tbody></table></div></div>`;
   $("#rf").onclick = async () => {
     $("#rf").disabled = true;
@@ -441,111 +459,42 @@ async function overview(v, refresh = false) {
   };
 }
 
-/* ---------- Messages ---------- */
-let msgFilter = { page: 1 };
-async function messages(v) {
-  if (!cache.systems.length) await loadRefs();
-  const d = await api("messages", { ...msgFilter, size: 50 });
+/* ---------- Usage ---------- */
+let useFilter = { page: 1 };
+async function usageTab(v) {
+  const d = await api("usage_log", { ...useFilter, size: 50 });
   const pages = Math.max(1, Math.ceil(d.total / d.size));
   v.innerHTML = `
-    <div class="page-head"><div><h1>Messages</h1><div class="muted">${int(d.total)} messages · ${int(d.credits)} credits · TDMH message text and numbers stay in tdmh-core (see SMS Ledger)</div></div></div>
-    <form class="card row" id="mf" style="margin-bottom:14px;align-items:flex-end">
-      <label class="f">System<select class="i" name="system_id"><option value="">All</option>
-        ${cache.systems.map((s) => `<option value="${s.id}" ${msgFilter.system_id === s.id ? "selected" : ""}>${esc(s.client_code)} · ${esc(s.name)}</option>`).join("")}</select></label>
+    <div class="page-head"><div><h1>Usage</h1><div class="muted">${int(d.total)} texts · ${int(d.credits)} SMS · message text and numbers are in the SMS Ledger (tdmhcore.io/sms)</div></div></div>
+    <form class="card row" id="uf" style="margin-bottom:14px;align-items:flex-end">
+      <label class="f">System<select class="i" name="system"><option value="">All</option>
+        ${d.systems.map((s) => `<option value="${esc(s.code)}" ${useFilter.system === s.code ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="f">Status<select class="i" name="status">
-        <option value="">All</option><option value="ok" ${msgFilter.status === "ok" ? "selected" : ""}>Sent</option><option value="failed" ${msgFilter.status === "failed" ? "selected" : ""}>Failed</option></select></label>
-      <label class="f">From<input class="i" type="date" name="from" value="${esc(msgFilter.from || "")}"></label>
-      <label class="f">To<input class="i" type="date" name="to" value="${esc(msgFilter.to || "")}"></label>
-      <label class="f" style="flex:1;min-width:180px">Search<input class="i" name="q" placeholder="SMS type (e.g. trip), number or text" value="${esc(msgFilter.q || "")}"></label>
+        <option value="">All</option><option value="ok" ${useFilter.status === "ok" ? "selected" : ""}>Billable</option><option value="failed" ${useFilter.status === "failed" ? "selected" : ""}>Failed / refunded</option></select></label>
+      <label class="f">From<input class="i" type="date" name="from" value="${esc(useFilter.from || "")}"></label>
+      <label class="f">To<input class="i" type="date" name="to" value="${esc(useFilter.to || "")}"></label>
+      <label class="f" style="flex:1;min-width:180px">SMS type<input class="i" name="q" placeholder="e.g. trip, ticket" value="${esc(useFilter.q || "")}"></label>
       <button class="btn primary">Filter</button>
     </form>
     <div class="card" style="padding:6px"><div class="table-wrap"><table>
-      <thead><tr><th>Time</th><th>System</th><th>Type / message</th><th>Recipient</th><th class="r">Parts</th><th class="r">Credits</th><th>Status</th></tr></thead><tbody>
-      ${d.rows.map((r) => `<tr><td style="white-space:nowrap">${dt(r.created_at)}</td><td>${esc(r.system)}</td>
-        <td class="msg-cell">${r.source === "core" ? `<span class="pill neutral">${esc(r.event || "sms")}</span>` : esc(r.message)}${r.error ? `<div style="color:var(--bad);font-size:12px;margin-top:4px">${esc(r.error)}</div>` : ""}</td>
-        <td class="mono">${r.source === "core" ? `<span class="muted">—</span>` : esc(r.recipient)}${r.network ? `<div class="muted" style="font-size:11.5px">${esc(r.network)}</div>` : ""}</td>
-        <td class="r num">${r.segments}${r.encoding === "UNICODE" ? `<div class="muted" style="font-size:11px">unicode</div>` : ""}</td>
-        <td class="r num">${r.credits}${r.priority ? `<div class="muted" style="font-size:11px">priority</div>` : ""}</td><td>${statusPill(r.status)}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">No messages</td></tr>`}
+      <thead><tr><th>Time</th><th>System</th><th>Type</th><th class="r">SMS</th><th>Status</th></tr></thead><tbody>
+      ${d.rows.map((r) => `<tr><td style="white-space:nowrap">${dt(r.sent_at)}</td><td>${esc(r.name)}</td><td>${esc(r.event || "—")}</td>
+        <td class="r num">${r.credits}${r.failed ? "" : r.segments > 1 ? `<div class="muted" style="font-size:11px">${r.segments} parts</div>` : ""}</td>
+        <td>${r.failed ? statusPill("failed") : statusPill(r.status || "Sent")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nothing found</td></tr>`}
       </tbody></table></div></div>
     <div class="row" style="justify-content:center;margin-top:14px">
       <button class="btn sm" id="pp" ${d.page <= 1 ? "disabled" : ""}>← Prev</button>
       <span class="muted">Page ${d.page} of ${pages}</span>
       <button class="btn sm" id="pn" ${d.page >= pages ? "disabled" : ""}>Next →</button>
     </div>`;
-  $("#mf").onsubmit = (e) => {
+  $("#uf").onsubmit = (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    msgFilter = { page: 1, ...Object.fromEntries(Object.entries(f).filter(([, x]) => x)) };
-    go("messages");
+    useFilter = { page: 1, ...Object.fromEntries(Object.entries(f).filter(([, x]) => x)) };
+    go("usage");
   };
-  $("#pp").onclick = () => { msgFilter.page = d.page - 1; go("messages"); };
-  $("#pn").onclick = () => { msgFilter.page = d.page + 1; go("messages"); };
-}
-
-/* ---------- Systems ---------- */
-function showKey(name, key) {
-  modal(`<h2>API key for ${esc(name)}</h2>
-    <p class="muted" style="margin-top:0">Copy this now. It won't be shown again — if lost, use Rotate key to make a new one.</p>
-    <div class="keybox mono" id="kb">${esc(key)}</div>
-    <div class="actions"><button class="btn" id="cp">Copy</button><button class="btn primary" data-x>Done</button></div>`, (m) => {
-    $("#cp", m).onclick = () => navigator.clipboard.writeText(key).then(() => toast("Copied"));
-    $("[data-x]", m).onclick = () => { m.close(); go("systems"); };
-  });
-}
-
-async function systems(v) {
-  await loadRefs();
-  v.innerHTML = `
-    <div class="page-head"><div><h1>Systems</h1><div class="muted">TDMH systems are synced automatically from tdmh-core's SMS log. Keys are only for new clients that send through SMS Hub directly.</div></div>
-      <button class="btn primary" id="add">+ Add API system</button></div>
-    <div class="card" style="padding:6px"><div class="table-wrap"><table>
-      <thead><tr><th>Client</th><th>System</th><th>Key</th><th class="r">This month</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>
-      ${cache.systems.map((s) => `<tr><td>${esc(s.client_code)}</td><td style="font-weight:600">${esc(s.name)}</td><td class="mono muted">${s.source_code ? `<span class="pill neutral">synced · ${esc(s.source_code)}</span>` : esc(s.key_prefix) + "…"}</td>
-        <td class="r num">${int(s.month_credits)} cr<div class="muted" style="font-size:12px">${int(s.month_messages)} msgs</div></td>
-        <td>${dt(s.last_used_at)}</td><td>${s.active ? `<span class="pill ok">Active</span>` : `<span class="pill neutral">Disabled</span>`}</td>
-        <td class="r" style="white-space:nowrap">
-          <button class="btn sm" data-ren="${s.id}">Rename</button>
-          ${s.source_code ? "" : `<button class="btn sm" data-rot="${s.id}">Rotate key</button>
-          <button class="btn sm ${s.active ? "danger" : ""}" data-tog="${s.id}" data-a="${s.active ? 0 : 1}">${s.active ? "Disable" : "Enable"}</button>`}</td></tr>`).join("")
-        || `<tr><td colspan="7" class="empty">No systems yet. Add one for each app that sends SMS (VTS, Maintenance Hub, Helpdesk…).</td></tr>`}
-      </tbody></table></div></div>
-    <div class="card" style="margin-top:14px"><h2>For other clients: sending through SMS Hub</h2>
-      <p class="muted" style="margin-top:0">TDMH doesn't need this — its systems already send through tdmh-core. A new client's system would call this with its own key.</p>
-<pre class="code">await fetch("${FN}/sms-send", {
-  method: "POST",
-  headers: { "Content-Type": "application/json", "x-api-key": "smsk_…" },
-  body: JSON.stringify({
-    number: "09171234567",          // comma-separate for many
-    message: "Your ticket #123 was resolved.",
-    priority: false                 // true = priority queue, 2 credits/part
-  })
-});</pre></div>`;
-  $("#add").onclick = () => modal(`<h2>Add system</h2>
-    <form id="sf" class="grid" style="gap:12px">
-      <label class="f">Client<select class="i" name="client_id">${cache.clients.map((c) => `<option value="${c.id}">${esc(c.code)} · ${esc(c.name)}</option>`).join("")}</select></label>
-      <label class="f">System name<input class="i" name="name" placeholder="e.g. Maintenance Hub" required></label>
-      <div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Create key</button></div>
-    </form>`, (m) => {
-    $("[data-x]", m).onclick = m.close;
-    $("#sf", m).onsubmit = async (e) => {
-      e.preventDefault();
-      try { const d = await api("system_create", Object.fromEntries(new FormData(e.target))); m.close(); showKey(d.row.name, d.key); }
-      catch (err) { toast(err.message, true); }
-    };
-  });
-  v.querySelectorAll("[data-rot]").forEach((b) => b.onclick = async () => {
-    if (!confirm("Make a new key? The old key stops working immediately, so update the system right after.")) return;
-    try { const d = await api("system_rotate", { id: b.dataset.rot }); showKey(d.row.name, d.key); } catch (e) { toast(e.message, true); }
-  });
-  v.querySelectorAll("[data-tog]").forEach((b) => b.onclick = async () => {
-    try { await api("system_toggle", { id: b.dataset.tog, active: b.dataset.a === "1" }); go("systems"); } catch (e) { toast(e.message, true); }
-  });
-  v.querySelectorAll("[data-ren]").forEach((b) => b.onclick = async () => {
-    const s = cache.systems.find((x) => x.id === b.dataset.ren);
-    const name = prompt("System name", s.name);
-    if (!name) return;
-    try { await api("system_rename", { id: s.id, name }); go("systems"); } catch (e) { toast(e.message, true); }
-  });
+  $("#pp").onclick = () => { useFilter.page = d.page - 1; go("usage"); };
+  $("#pn").onclick = () => { useFilter.page = d.page + 1; go("usage"); };
 }
 
 /* ---------- Invoices ---------- */
@@ -554,7 +503,7 @@ async function invoices(v) {
   const d = await api("invoices_list");
   const lastMonth = (() => { const n = new Date(Date.now() + 8 * 3600e3); n.setUTCDate(1); n.setUTCMonth(n.getUTCMonth() - 1); return n.toISOString().slice(0, 7); })();
   v.innerHTML = `
-    <div class="page-head"><div><h1>Invoices</h1><div class="muted">Statements are made automatically on the 1st of each month for the month before.</div></div>
+    <div class="page-head"><div><h1>Invoices</h1><div class="muted">Statements are made automatically on the 1st for the month before. Usage on unpaid statements updates on its own.</div></div>
       <button class="btn primary" id="gen">Generate statement</button></div>
     <div class="card" style="padding:6px"><div class="table-wrap"><table>
       <thead><tr><th>No.</th><th>Client</th><th>Period</th><th class="r">Usage</th><th class="r">Total</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>
@@ -563,15 +512,14 @@ async function invoices(v) {
         <td class="r num" style="font-weight:600">${peso(i.total)}</td><td>${dlong(i.due_date)}</td>
         <td>${statusPill(i.status)}${i.or_number ? `<div class="muted" style="font-size:12px">OR ${esc(i.or_number)}</div>` : ""}</td>
         <td class="r" style="white-space:nowrap"><button class="btn sm" data-view="${i.id}">View</button>
-          <button class="btn sm" data-pay="${i.id}">Payment</button>
-          ${i.status === "unpaid" ? `<button class="btn sm" data-re="${i.id}" title="Recount usage">Recount</button>` : ""}</td></tr>`).join("")
+          <button class="btn sm" data-pay="${i.id}">Payment</button></td></tr>`).join("")
         || `<tr><td colspan="8" class="empty">No statements yet</td></tr>`}
       </tbody></table></div></div>`;
   $("#gen").onclick = () => modal(`<h2>Generate statement</h2>
     <form id="gf" class="grid" style="gap:12px">
       <label class="f">Client<select class="i" name="client_id">${cache.clients.map((c) => `<option value="${c.id}">${esc(c.code)} · ${esc(c.name)}</option>`).join("")}</select></label>
       <label class="f">Month<input class="i" type="month" name="month" value="${lastMonth}" required></label>
-      <p class="muted" style="margin:0;font-size:12.5px">If you pick the current month, usage is counted only up to now. Use Recount later to update it.</p>
+      <p class="muted" style="margin:0;font-size:12.5px">If you pick the current month, usage counts up to now and keeps updating until the statement is marked paid.</p>
       <div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Generate</button></div>
     </form>`, (m) => {
     $("[data-x]", m).onclick = m.close;
@@ -583,9 +531,6 @@ async function invoices(v) {
   });
   v.querySelectorAll("[data-view]").forEach((b) => b.onclick = async () => {
     try { showSOA(await api("invoice_get", { id: b.dataset.view }), true); } catch (e) { toast(e.message, true); }
-  });
-  v.querySelectorAll("[data-re]").forEach((b) => b.onclick = async () => {
-    try { await api("invoice_recompute", { id: b.dataset.re }); toast("Usage recounted"); go("invoices"); } catch (e) { toast(e.message, true); }
   });
   v.querySelectorAll("[data-pay]").forEach((b) => b.onclick = () => {
     const i = d.rows.find((x) => x.id === b.dataset.pay);
@@ -710,25 +655,14 @@ async function settings(v) {
           <label class="f">Payment instructions<textarea class="i" name="payment_instructions" rows="3">${esc(s.payment_instructions || "")}</textarea></label>
           <label class="row" style="gap:8px;font-size:13.5px"><input type="checkbox" name="vat_registered" value="1" ${s.vat_registered ? "checked" : ""}>
             VAT-registered (show Amount + 12% VAT breakdown on statements)</label>
-          <label class="f">SMS sender name<input class="i" name="sender_name" value="${esc(s.sender_name)}" required></label>
           <div class="row"><button class="btn primary">Save</button></div>
         </form></div>
       <div class="grid" style="align-content:start">
         <div class="card"><h2>Semaphore connection</h2>
           ${d.semaphore_key_set ? `<span class="pill ok">API key set</span>` : `<span class="pill bad">API key not set</span>`}
-          <p class="muted" style="font-size:13px;margin-bottom:0">The key lives only in the Edge Function secret <span class="mono">SEMAPHORE_API_KEY</span> (Supabase → Edge Functions → Secrets). It's never sent to the browser.</p></div>
-        <div class="card"><h2>Send a test SMS</h2>
-          <form id="tsf" class="grid" style="gap:12px">
-            <label class="f">Number<input class="i" name="number" placeholder="09xxxxxxxxx" required></label>
-            <label class="f">Message<input class="i" name="message" value="SMS Hub test message" required></label>
-            <div class="row"><button class="btn">Send</button><span class="muted" style="font-size:12.5px">Not billed to any client</span></div>
-          </form></div>
-        <div class="card"><h2>Change password</h2>
-          <form id="cpf" class="grid" style="gap:12px">
-            <label class="f">Current password<input class="i" type="password" name="current" required></label>
-            <label class="f">New password (10+ characters)<input class="i" type="password" name="next" minlength="10" required></label>
-            <div class="row"><button class="btn">Change</button></div>
-          </form></div>
+          <p class="muted" style="font-size:13px;margin-bottom:0">Uses the same <span class="mono">SEMAPHORE_API_KEY</span> secret as tdmh-core's send-sms. It never reaches the browser.</p></div>
+        <div class="card"><h2>Login</h2>
+          <p class="muted" style="font-size:13px;margin:0">You log in with your tdmhcore account. Only the SMS admin account can open this page. Change your password in tdmhcore.</p></div>
       </div>
     </div>`;
   $("#bf").onsubmit = async (e) => {
@@ -737,22 +671,11 @@ async function settings(v) {
     f.vat_registered = !!f.vat_registered;
     try { await api("settings_save", { settings: f }); toast("Saved"); } catch (err) { toast(err.message, true); }
   };
-  $("#tsf").onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = e.target.querySelector("button"); btn.disabled = true;
-    try { await api("send_test", Object.fromEntries(new FormData(e.target))); toast("Sent"); } catch (err) { toast(err.message, true); }
-    btn.disabled = false;
-  };
-  $("#cpf").onsubmit = async (e) => {
-    e.preventDefault();
-    try { await api("change_password", Object.fromEntries(new FormData(e.target))); toast("Password changed"); e.target.reset(); } catch (err) { toast(err.message, true); }
-  };
 }
 
 /* ================= boot ================= */
 if (CLIENT_TOKEN) clientView();
-else if (TOKEN) shell();
-else loginView();
+else start();
 </script>
 </body>
 </html>
