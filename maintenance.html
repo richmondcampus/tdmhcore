@@ -1727,7 +1727,7 @@ async function reopenTicket(ticketId) {
     showToast('warning','Reopened ↩', ticketId + ' has been reopened.')
     // Blast SMS to maintenance team
     const maintStaff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.maintenance_role) && u.phone && u.sms_maintenance !== false)
-    sendSMS(maintStaff.map(u=>u.phone), '[TDMH MNT] ⚠️ REOPENED: ' + ticketId + ' — "' + (t?t.title:'') + '" needs attention again.', 'ticket_reopened', ticketId)
+    sendSMS(maintStaff.map(u=>u.phone), '[TDMH MNT] REOPENED ' + ticketId + '\n' + smsCut(t ? t.title : '', 80) + '\nNeeds attention again.', 'ticket_reopened', ticketId)
     if (['all_tickets','open_tickets','my_tickets','dashboard'].includes(S.page)) showPage(S.page)
   })
 }
@@ -1952,7 +1952,8 @@ async function submitTicket() {
 
     // SMS blast to all maintenance technicians
     const maintStaff = S.users.filter(u => ['technician','supervisor','admin'].includes(u.maintenance_role) && u.phone && u.sms_maintenance !== false)
-    const smsMsg = '[TDMH MNT] NEW TICKET ' + ticketId + ' — ' + (priority === 'emergency' ? '🚨 EMERGENCY ' : priority === 'urgent' ? '⚠️ URGENT ' : '') + '"' + title + '" at ' + location + ' (' + (deptName||'—') + ')'
+    const smsPri = priority === 'emergency' ? ' EMERGENCY' : priority === 'urgent' ? ' URGENT' : ''
+    const smsMsg = '[TDMH MNT] NEW TICKET ' + ticketId + smsPri + '\n' + smsCut(title, 55) + '\n' + smsCut(location || '-', 24) + ' (' + smsCut(deptName || '-', 28) + ')'
     if (maintStaff.length > 0) sendSMS(maintStaff.map(u=>u.phone), smsMsg, 'ticket_new', ticketId)
 
     invalidateTicketCache()
@@ -2002,7 +2003,7 @@ async function openTeamModal(ticketId) {
     const newMembers = selected.filter(uid => !teamIds.includes(uid))
     newMembers.forEach(uid => {
       const u = S.users.find(u => u.id === uid)
-      if (u && u.phone && u.sms_maintenance !== false) sendSMS([u.phone], '[TDMH MNT] Na-tag ka ni ' + S.user.full_name + ' sa ticket ' + ticketId + ' para tumulong. Pakitingnan ang Maintenance Hub.', 'team_added', ticketId)
+      if (u && u.phone && u.sms_maintenance !== false) sendSMS([u.phone], '[TDMH MNT] Na-tag ka ni ' + smsCut(S.user.full_name, 30) + ' sa ticket ' + ticketId + ' para tumulong. Pakitingnan ang Maintenance Hub.', 'team_added', ticketId)
       try { SB.from('notifications').insert({ user_id: uid, title: '🏷️ Na-tag ka sa ' + ticketId, body: S.user.full_name + ' ay humihingi ng tulong.', type: 'info', source_system: 'maintenance', source_ref_type: 'ticket', source_ref_id: ticketId }).then(() => {}) } catch (_) {}
     })
     closeModal('confirmModal')
@@ -2756,7 +2757,7 @@ async function submitPartsRequest(ticketId, ticketTitle) {
       })
       // SMS to supply officer
       if (officer.phone) {
-        sendSMS([officer.phone], '[TDMH] Parts request ' + requestNo + ' from Maintenance Ticket ' + ticketId + ' submitted for approval.', 'parts_request', ticketId)
+        sendSMS([officer.phone], '[TDMH] Parts request ' + smsCut(requestNo, 24) + ' from Maintenance Ticket ' + ticketId + ' submitted for approval.', 'parts_request', ticketId)
       }
     }
 
@@ -3272,6 +3273,15 @@ async function sendEmail(to, type, ticket, claimer) {
   } catch(e) { console.warn('[Email]', e.message) }
 }
 
+// Keep each SMS within 160 characters (1 Semaphore credit): long fields are cut and end with "."
+function smsCut(v, n) {
+  const s = String(v ?? '')
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}]/gu, '')
+    .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ').trim()
+  return s.length <= n ? s : s.slice(0, n - 1).trimEnd() + '.'
+}
+
 async function sendSMS(phones, message, eventType = 'general', ticketNo = null) {
   const list = (phones || []).filter(Boolean)
   if (list.length === 0) return
@@ -3404,7 +3414,7 @@ function subscribeNotifications() {
       loadNotifications()
       // SMS tech if it's a parts-available notification
       if (n.source_system === 'maintenance' && n.title?.includes('Parts Available') && S.user.phone) {
-        sendSMS([S.user.phone], '[TDMH MNT] ' + n.title + ' — ' + (n.body || '') + ' Open your ticket to continue.', 'parts_available', null)
+        sendSMS([S.user.phone], '[TDMH MNT] ' + smsCut(n.title, 40) + ': ' + smsCut(n.body || '', 80) + ' Open your ticket.', 'parts_available', null)
       }
     }).subscribe()
 }
