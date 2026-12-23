@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Billing — TDMH Core</title>
+<script src="core-theme.js?v=6"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+/* Colours, type and "chart paper" components come from core.css (loaded after this block). */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-size:14px;line-height:1.55}
+button{font:inherit;color:inherit}
+.num,td,.cx-n{font-variant-numeric:lining-nums tabular-nums}
+
+.topbar{display:flex;align-items:center;gap:14px;padding:0 24px;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:34px;height:34px;display:grid;place-items:center;background:var(--ink);color:var(--on-ink)}
+.brand-mark .ic{width:18px;height:18px}
+.brand h1{font-size:20px;line-height:1.1}
+.brand p{font-size:12px;color:var(--txt3)}
+.topbar .sp{flex:1}
+.who{font-size:13px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 12px;border:1px solid var(--bdr2);background:var(--surf1);color:var(--txt);cursor:pointer;border-radius:2px;font-weight:700;font-size:13px;white-space:nowrap;text-decoration:none;
+  transition:transform .18s cubic-bezier(.3,.7,.4,1.5),box-shadow .18s ease,border-color .2s}
+.tbtn:hover{transform:translate(-2px,-2px);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.tbtn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+.tbtn .ic{width:16px;height:16px}
+.tbtn.go{background:var(--accent);color:var(--on-accent);border-color:var(--ink)}
+.tbtn.sm{height:34px;padding:0 10px}
+.tx-swatch{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 72px}
+
+.cx-main{padding-bottom:22px!important}
+.cx-head{max-width:none!important}
+.cx-head .amt{font-style:italic;color:var(--accent)}
+.cx-cell{cursor:default!important}
+.cx-cell .cx-n{font-size:34px}
+.hx-tile{background:var(--surf1);min-width:0;margin-bottom:20px}
+.hx-tile-hd{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.hx-tile-hd p{font-size:13px;color:var(--txt3)}
+.hx-tile-hd .acts{display:flex;gap:10px;flex-wrap:wrap}
+
+.ledger{overflow-x:auto;padding:4px 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;padding:10px 8px;white-space:nowrap}
+td{padding:11px 8px;border-bottom:1px solid var(--bdr);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.money{font-family:'Source Serif 4',Georgia,serif;font-size:16px;white-space:nowrap}
+.muted{color:var(--txt3)}
+.sub2{display:block;font-size:12.5px;color:var(--txt3)}
+.nowrap{white-space:nowrap}
+.badge{display:inline-block;animation:none!important;white-space:nowrap}
+.badge.paid{color:var(--green)} .badge.unpaid{color:var(--amber)} .badge.overdue{color:var(--red)} .badge.void{color:var(--txt3)}
+
+/* Month by month */
+.months td:first-child{font-family:'Source Serif 4',Georgia,serif;font-size:18px;white-space:nowrap}
+.cellbtn{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:128px;padding:9px 11px;border:1px solid var(--bdr2);background:var(--surf1);cursor:pointer;text-align:left;border-radius:2px;transition:transform .18s,box-shadow .18s}
+.cellbtn:hover{transform:translate(-2px,-2px);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.cellbtn+.cellbtn{margin-top:6px}
+.cellbtn.paid{background:var(--green-a)} .cellbtn.overdue{background:var(--red-a)} .cellbtn.unpaid{background:var(--amber-a)}
+.cellbtn.void .money{text-decoration:line-through;color:var(--txt3)}
+
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--surf1);border:1px solid var(--bdr2);max-width:100%;overflow-x:auto}
+.seg button{white-space:nowrap;border:0;background:transparent;color:var(--txt2);height:32px;padding:0 12px;cursor:pointer;font-weight:700;font-size:13px}
+.seg button:hover{color:var(--txt)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.selbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-top:12px;background:var(--accent-a);border:1px solid var(--accent)}
+.selbar span{flex:1}
+.rowacts{display:flex;gap:6px;justify-content:flex-end}
+.empty{padding:28px 8px;color:var(--txt3);text-align:center}
+.fineprint{max-width:80ch;font-size:13px;line-height:1.65;color:var(--txt3)}
+
+/* Dialogs */
+dialog{margin:auto;width:min(560px,calc(100vw - 28px));max-height:90vh;overflow:auto;background:var(--surf1);color:var(--txt);border:1.5px solid var(--ink);box-shadow:8px 8px 0 rgba(13,15,30,.35);padding:22px 24px}
+dialog::backdrop{background:rgba(13,15,30,.55)}
+dialog h2{font-size:22px;line-height:1.2;margin-bottom:4px}
+dialog .lead{color:var(--txt2);margin-bottom:14px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fgrid .full{grid-column:1/-1}
+.fl{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--txt2);font-weight:700}
+.fl.check{flex-direction:row;align-items:center;gap:9px;font-weight:400;font-size:14px;color:var(--txt)}
+.inp,.login-card input{width:100%;height:42px;padding:0 10px;border:1px solid var(--bdr2);background:var(--surf1);color:var(--txt);border-radius:2px;font:inherit;font-weight:400;font-size:14.5px;outline:none}
+textarea.inp{height:auto;padding:9px 10px;line-height:1.5;resize:vertical}
+.inp:focus,.login-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-a)}
+.dacts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.derr{color:var(--red);font-size:13.5px;min-height:20px;margin-top:8px}
+.note{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;z-index:60}
+
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:380px;background:var(--surf1);padding:32px}
+.login-card h2{margin:14px 0 4px}
+.login-card .sub{color:var(--txt2);margin-bottom:20px}
+.login-card label{display:block;margin:12px 0 6px}
+.login-card .tbtn{width:100%;margin-top:18px;height:44px}
+.login-err{color:var(--red);font-size:13px;min-height:20px;margin-top:10px}
+.loading{min-height:60vh;display:grid;place-items:center;color:var(--txt3)}
+[hidden]{display:none!important}
+
+/* Statement / payment received: same receipt layout as the SMS statements. Always light, for printing. */
+.soa-wrap{position:fixed;inset:0;background:#e9ebef;z-index:50;overflow:auto;padding:24px;font-family:Inter,Arial,sans-serif!important;color-scheme:light}
+.soa-wrap *{font-family:inherit!important}
+.soa-tools{max-width:600px;margin:0 auto 14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.soa-tools button{border:1px solid #c9cfdf;background:#fff;color:#14171f;padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+.soa-tools button.p{background:#2f4bd8;border-color:#2f4bd8;color:#fff}
+.soa{max-width:600px;margin:0 auto;background:#f6f6f7;padding:30px 28px 26px;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.08);color:#2b2f36;text-align:center}
+.soa-mark{width:86px;height:86px;margin:0 auto;border-radius:50%;background:#14171f;border:5px solid #2f4bd8;display:grid;place-items:center;color:#fff;font-weight:700;font-size:23px;letter-spacing:.04em}
+.soa-h1{font-size:29px;font-weight:800;margin:20px 0 16px;line-height:1.15}
+.soa-h1 .a{color:#2f4bd8}.soa-h1 mark{background:#dfe5fc;color:#14171f;padding:0 6px;border-radius:3px}
+.soa-h1.ok .a{color:#16794a}.soa-h1.ok mark{background:#e3f4ea}
+.soa-card{background:#fff;border:1px solid #dedfe3;border-radius:6px;padding:24px}
+.soa-card h2{font-size:24px;font-weight:500;color:#5f6570;margin:0 0 10px}
+.soa-card .lead{font-size:14px;color:#5f6570;margin:0 auto 16px;max-width:430px}
+.soa-lines{display:grid;gap:3px;font-size:15px;color:#4b5059}
+.soa-lines b{color:#2b2f36}
+.soa-lines .big,.soa-lines .big b{font-size:17px;color:#14171f;font-weight:700}
+.soa-sep{border:0;border-top:1px solid #e6e7ea;margin:14px auto;width:70%}
+.soa-items{width:min(340px,100%);margin:0 auto;font-size:13.5px;color:#4b5059;display:grid;gap:2px}
+.soa-items div{display:flex;justify-content:space-between;gap:16px}
+.soa-p{margin-top:16px;font-size:14px;color:#4b5059}
+.soa-foot{margin-top:16px;font-size:12px;color:#6b7078;line-height:1.6}
+
+@media (max-width:760px){
+  .topbar{padding:0 14px}.wrap{padding:16px 14px 60px}
+  .who,.topbar .brand p{display:none}
+  .fgrid{grid-template-columns:1fr}
+  .cx-cell .cx-n{font-size:28px}
+  #services table{min-width:640px}
+  #bills thead{display:none}
+  #bills table,#bills tbody{display:block}
+  #bills tr{display:grid;grid-template-columns:30px 1fr auto;gap:4px 8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bdr)}
+  #bills tr:last-child{border-bottom:0}
+  #bills td{border:0;padding:0;text-align:left}
+  #bills td:nth-child(2){grid-column:2}#bills td:nth-child(5){grid-column:3;grid-row:1}
+  #bills td:nth-child(3){grid-column:2;grid-row:2}#bills td:nth-child(4){grid-column:3;grid-row:2;text-align:right}
+  #bills td:nth-child(4)::before{content:"Due "}
+  #bills td:nth-child(6){grid-column:2;grid-row:3}#bills td:nth-child(7){grid-column:2/-1;grid-row:4;margin-top:6px}
+  .rowacts{justify-content:flex-start}
+  .soa-wrap{padding:12px}.soa{padding:22px 12px}.soa-card{padding:18px 12px}.soa-h1{font-size:23px}
+}
+@media print{
+  #app,.soa-tools,.note{display:none!important}
+  html,body{background:#fff!important}
+  .soa-wrap{position:static;background:#fff;padding:0;overflow:visible}
+  .soa{box-shadow:none;zoom:.88;break-inside:avoid}
+  .soa,.soa *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:10mm}
+}
+</style>
+<link rel="stylesheet" href="core.css?v=6">
+</head>
+<body>
+
+<div id="loginScreen" hidden>
+  <svg class="tx-login-trace" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points="0,60 120,60 130,54 140,60 160,60 166,68 174,12 182,76 190,60 214,60 230,48 246,60 400,60 410,54 420,60 440,60 446,68 454,12 462,76 470,60 494,60 510,48 526,60 680,60 690,54 700,60 720,60 726,68 734,12 742,76 750,60 774,60 790,48 806,60 960,60 970,54 980,60 1000,60 1006,68 1014,12 1022,76 1030,60 1054,60 1070,48 1086,60 1200,60"></polyline></svg>
+  <form class="login-card" id="gate" hidden>
+    <div class="brand"><span class="brand-mark" data-ic="scroll"></span><div><h1>Billing</h1><p>TDMH Core</p></div></div>
+    <h2>Sign in</h2>
+    <p class="sub">Use your TDMH Core account.</p>
+    <label for="gEmail">Email</label><input type="email" id="gEmail" autocomplete="username" required>
+    <label for="gPass">Password</label><input type="password" id="gPass" autocomplete="current-password" required>
+    <button class="tbtn go" type="submit">Sign in</button>
+    <div class="login-err" id="gErr" role="alert"></div>
+  </form>
+  <div class="login-card" id="denied" hidden>
+    <div class="brand"><span class="brand-mark" data-ic="key"></span><div><h1>Billing</h1><p>TDMH Core</p></div></div>
+    <h2>This page is private</h2>
+    <p class="sub">Sign in with the billing account to continue.</p>
+    <button class="tbtn go" id="dOut" type="button">Sign out</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" data-ic="scroll"></span><div><h1>Billing</h1><p>SMS, hosting and maintenance in one place</p></div></div>
+    <span class="sp"></span>
+    <span class="who" id="who"></span>
+    <button class="tbtn" id="themeBtn" type="button"><span class="tx-swatch"></span>Display</button>
+    <button class="tbtn" id="outBtn" type="button" aria-label="Sign out" title="Sign out"><span data-ic="logout"></span></button>
+  </header>
+  <main class="wrap">
+    <section class="cx-strip ecg-paper">
+      <div class="cx-main"><div><h2 class="cx-head" id="head"></h2><p class="cx-sub" id="sub"></p></div></div>
+      <div class="cx-read" id="read"></div>
+    </section>
+
+    <article class="hx-tile">
+      <header class="hx-tile-hd"><h3>Month by month</h3><p>Click a bill to open its statement or receipt.</p></header>
+      <div class="ledger" id="months"></div>
+    </article>
+
+    <article class="hx-tile">
+      <header class="hx-tile-hd"><h3>All bills</h3>
+        <div class="acts"><div class="seg" id="filters" role="group" aria-label="Filter by status"></div>
+          <button class="tbtn" id="addBtn" type="button"><span data-ic="plus"></span>One-time bill</button></div></header>
+      <div class="selbar" id="selbar" hidden></div>
+      <div class="ledger" id="bills"></div>
+    </article>
+
+    <article class="hx-tile">
+      <header class="hx-tile-hd"><h3>Monthly services</h3><p>Bills are created from these on the 1st.</p></header>
+      <div class="ledger" id="services"></div>
+    </article>
+    <p class="fineprint">SMS bills here are the same records as in <a href="sms-hub.html" style="color:var(--accent)">SMS Billing</a>. Marking one paid in either page updates both.</p>
+  </main>
+</div>
+<div class="loading" id="loading">Opening billing…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SUPA_URL = 'https://zcyhwdulizorgngayxya.supabase.co'
+const SUPA_KEY = 'sb_publishable_OLvJELZuF2pTxE-ihM25Hg_5Ywq7ylq'
+// Same session storage as the TDMH Core hub, so a signed-in user is not asked again.
+const SB = supabase.createClient(SUPA_URL, SUPA_KEY)
+
+const $ = (s, el = document) => el.querySelector(s)
+const $$ = (s, el = document) => [...el.querySelectorAll(s)]
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const peso = n => '₱' + (Number(n)||0).toLocaleString('en-PH', { minimumFractionDigits:2, maximumFractionDigits:2 })
+const int = n => (Number(n)||0).toLocaleString('en-PH')
+const ymd = s => String(s ?? '').slice(0, 10)
+const fmt = (s, o) => new Date(ymd(s) + 'T00:00:00+08:00').toLocaleDateString('en-PH', { timeZone:'Asia/Manila', ...o })
+const dLong = s => fmt(s, { year:'numeric', month:'long', day:'numeric' })
+const dShort = s => fmt(s, { year:'numeric', month:'short', day:'numeric' })
+const mon = s => fmt(s, { year:'numeric', month:'long' })
+const today = () => new Date(Date.now() + 8*3600e3).toISOString().slice(0, 10)
+const addMonth = (m, n = 1) => { const d = new Date(m + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10) }
+const sum = a => a.reduce((t, b) => t + Number(b.total), 0)
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+
+let D = null, filter = 'open', sel = new Set()
+const key = b => b.src + ':' + b.id
+const stateOf = b => b.status === 'unpaid' && ymd(b.due_date) < today() ? 'overdue' : b.status
+const LABEL = { paid:'Paid', unpaid:'Unpaid', overdue:'Overdue', void:'Void' }
+const badge = b => `<span class="badge ${stateOf(b)}">${LABEL[stateOf(b)]}</span>`
+
+function note(msg) { $$('.note').forEach(n => n.remove()); const t = document.createElement('div'); t.className = 'note'; t.setAttribute('role','status'); t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3000) }
+
+async function api(action, body = {}) {
+  const { data: { session } } = await SB.auth.getSession()
+  const r = await fetch(SUPA_URL + '/functions/v1/billing-tracker', { method:'POST',
+    headers: { 'Content-Type':'application/json', apikey: SUPA_KEY, Authorization: 'Bearer ' + (session?.access_token || '') },
+    body: JSON.stringify({ action, ...body }) })
+  const d = await r.json().catch(() => ({ error:'The server sent an unreadable answer. Try again.' }))
+  if (!r.ok) throw new Error(d.error || 'Request failed')
+  return d
+}
+async function load() { D = await api('list'); sel.clear(); render() }
+
+/* ---------- page ---------- */
+function render() { renderTop(); renderMonths(); renderBills(); renderServices() }
+
+function renderTop() {
+  const live = D.bills.filter(b => b.status !== 'void')
+  const open = live.filter(b => b.status === 'unpaid'), late = open.filter(b => stateOf(b) === 'overdue')
+  const yr = today().slice(0, 4), got = live.filter(b => b.status === 'paid' && ymd(b.paid_at).startsWith(yr))
+  const monthly = Number(D.sms?.monthly_fee || 0) + D.services.filter(s => s.active).reduce((t, s) => t + Number(s.amount), 0)
+  $('#head').innerHTML = open.length ? `<span class="amt num">${peso(sum(open))}</span> still to collect` : 'Everything is paid'
+  $('#sub').textContent = open.length ? `${plural(open.length, 'unpaid bill')} for Taytay Doctors Multispecialty Hospital.` : 'No unpaid bills for Taytay Doctors Multispecialty Hospital.'
+  const cell = (l, n, s, c = '') => `<div class="cx-cell"><span class="cx-l">${l}</span><span class="cx-n">${n}</span><span class="cx-s ${c}">${s}</span></div>`
+  $('#read').innerHTML =
+    cell('Overdue', peso(sum(late)), late.length ? plural(late.length, 'bill') + ' past due' : 'Nothing past due', late.length ? 'warn' : 'ok') +
+    cell('Not yet due', peso(sum(open) - sum(late)), plural(open.length - late.length, 'bill')) +
+    cell('Collected in ' + yr, peso(sum(got)), plural(got.length, 'bill') + ' paid') +
+    cell('Regular monthly billing', peso(monthly), 'before any excess SMS')
+}
+
+function renderMonths() {
+  const cols = [{ code:'SMS', name:'SMS', arrears:true, start:'2026-11-01' }, ...D.services.map(s => ({ code:s.code, name:s.name, arrears:s.timing === 'arrears', start:ymd(s.start_month), active:s.active }))]
+  const one = D.bills.some(b => b.service_code === 'ONE')
+  const m0 = b => ymd(b.period_start).slice(0, 7) + '-01', cur = today().slice(0, 7) + '-01'
+  const months = [...new Set([cur, ...D.bills.map(m0)])].sort().reverse()
+  const btn = b => `<button type="button" class="cellbtn ${stateOf(b)}" data-open="${key(b)}" aria-label="${esc(b.title)}, ${mon(b.period_start)}, ${peso(b.total)}, ${LABEL[stateOf(b)]}"><span class="money">${peso(b.total)}</span>${badge(b)}</button>`
+  $('#months').innerHTML = `<table class="months"><thead><tr><th>Month</th>${cols.map(c => `<th>${esc(c.name)}</th>`).join('')}${one ? '<th>One-time</th>' : ''}<th class="r">Month total</th><th class="r">Still unpaid</th></tr></thead><tbody>${months.map(m => {
+    const inM = D.bills.filter(b => m0(b) === m), live = inM.filter(b => b.status !== 'void')
+    return `<tr><td>${mon(m)}</td>${cols.map(c => {
+      const b = inM.find(x => x.service_code === c.code)
+      return `<td>${b ? btn(b) : c.arrears && c.active !== false && m >= c.start && m >= cur ? `<span class="muted">Billed ${dShort(addMonth(m))}</span>` : '<span class="muted">No bill</span>'}</td>`
+    }).join('')}${one ? `<td>${inM.filter(b => b.service_code === 'ONE').map(btn).join('')}</td>` : ''}
+    <td class="r money">${peso(sum(live))}</td><td class="r money">${peso(sum(live.filter(b => b.status === 'unpaid')))}</td></tr>`
+  }).join('')}</tbody></table>`
+}
+
+const FILTERS = { open:['Unpaid', b => b.status === 'unpaid'], overdue:['Overdue', b => stateOf(b) === 'overdue'], paid:['Paid', b => b.status === 'paid'], all:['All', () => true] }
+function renderBills() {
+  $('#filters').innerHTML = Object.entries(FILTERS).map(([k, [l, f]]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l} (${D.bills.filter(f).length})</button>`).join('')
+  const rows = D.bills.filter(FILTERS[filter][1])
+  $('#bills').innerHTML = rows.length ? `<table><thead><tr><th><span class="muted">Select</span></th><th>Bill</th><th>For</th><th>Due</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(b => `<tr>
+    <td>${b.status === 'unpaid' ? `<input type="checkbox" data-sel="${key(b)}" aria-label="Select ${esc(b.bill_no)}" ${sel.has(key(b)) ? 'checked' : ''}>` : ''}</td>
+    <td><b>${esc(b.title)}</b><span class="sub2">${esc(b.bill_no)}</span></td>
+    <td class="nowrap">${b.service_code === 'ONE' ? 'One-time' : mon(b.period_start)}</td>
+    <td class="nowrap">${dShort(b.due_date)}</td>
+    <td class="r money">${peso(b.total)}</td>
+    <td>${badge(b)}${b.status === 'paid' ? `<span class="sub2">${dShort(b.paid_at)}${b.payment_method ? ' · ' + esc(b.payment_method) : ''}${b.payment_ref ? ' · ' + esc(b.payment_ref) : ''}</span>` : ''}</td>
+    <td><div class="rowacts"><button type="button" class="tbtn sm" data-open="${key(b)}">${b.status === 'paid' ? 'Receipt' : 'Statement'}</button>
+      <button type="button" class="tbtn sm ${b.status === 'unpaid' ? 'go' : ''}" data-edit="${key(b)}">${b.status === 'unpaid' ? 'Mark paid' : 'Edit'}</button></div></td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${filter === 'paid' ? 'No payments recorded yet.' : filter === 'all' ? 'No bills yet.' : 'Nothing here. All caught up.'}</div>`
+  renderSel()
+}
+const find = k => D.bills.find(b => key(b) === k)
+function renderSel() {
+  const list = [...sel].map(find).filter(Boolean)
+  $('#selbar').hidden = !list.length
+  $('#selbar').innerHTML = `<span><b>${plural(list.length, 'bill')}</b> selected, ${peso(sum(list))}</span><button type="button" class="tbtn sm" id="selClear">Clear</button><button type="button" class="tbtn sm go" id="selPay">Mark paid together</button>`
+  $('#selClear').onclick = () => { sel.clear(); renderBills() }
+  $('#selPay').onclick = () => statusDialog(list)
+}
+
+const dayName = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th')
+function renderServices() {
+  $('#services').innerHTML = `<table><thead><tr><th>Service</th><th>Billed by</th><th>Schedule</th><th class="r">Monthly</th><th></th></tr></thead><tbody>
+    <tr><td><b>SMS Service</b><span class="sub2">Up to ${int(D.sms.included_credits)} SMS, then ${peso(D.sms.overage_rate)} each</span></td><td>${esc(D.business.business_name)}</td>
+      <td>After the month ends<span class="sub2">Due ${D.sms.due_days} days after the bill date</span></td><td class="r money">${peso(D.sms.monthly_fee)}</td><td class="r"><a class="tbtn sm" href="sms-hub.html#clients">Open SMS</a></td></tr>
+    ${D.services.map(s => `<tr><td><b>${esc(s.name)}</b><span class="sub2">${s.items.length ? plural(s.items.length, 'system') : esc(s.description || '')}${s.active ? '' : ' · Stopped'}</span></td><td>${esc(s.issuer_name)}</td>
+      <td>${s.timing === 'advance' ? 'Same month' : 'After the month ends'}<span class="sub2">Due on the ${dayName(s.due_day)}</span></td><td class="r money">${peso(s.amount)}</td>
+      <td class="r"><button type="button" class="tbtn sm" data-svc="${s.id}">Edit</button></td></tr>`).join('')}</tbody></table>`
+}
+
+/* ---------- dialogs ---------- */
+function dialog(html, onSave) {
+  const d = document.createElement('dialog')
+  d.innerHTML = `<form>${html}<div class="derr" role="alert"></div><div class="dacts"><button type="button" class="tbtn" data-x>Cancel</button><button type="submit" class="tbtn go">Save</button></div></form>`
+  document.body.append(d)
+  d.addEventListener('close', () => d.remove())
+  $('[data-x]', d).onclick = () => d.close()
+  $('form', d).onsubmit = async e => {
+    e.preventDefault()
+    const b = $('[type=submit]', d); b.disabled = true; $('.derr', d).textContent = ''
+    try { const msg = await onSave(Object.fromEntries(new FormData(e.target)), d); d.close(); await load(); note(msg) }
+    catch (err) { if (d.isConnected) { $('.derr', d).textContent = err.message; b.disabled = false } else note(err.message) }
+  }
+  d.showModal()
+  return d
+}
+const field = (l, name, v = '', attr = '', cls = '') => `<label class="fl ${cls}">${l}<input class="inp" name="${name}" value="${esc(v)}" ${attr}></label>`
+
+function statusDialog(list) {
+  const b = list.length === 1 ? list[0] : null
+  const cur = b && b.status !== 'unpaid' ? b.status : 'paid'
+  const d = dialog(`<h2>${b ? esc(b.title) : plural(list.length, 'bill') + ', one payment'}</h2>
+    <p class="lead">${b ? esc(b.bill_no) : list.map(x => esc(x.bill_no)).join(', ')} · <b>${peso(sum(list))}</b></p>
+    <div class="fgrid">
+      <label class="fl full">Status<select class="inp" name="status">${['paid','unpaid','void'].map(s => `<option value="${s}" ${s === cur ? 'selected' : ''}>${s === 'void' ? 'Void (cancelled, not payable)' : LABEL[s]}</option>`).join('')}</select></label>
+      <div class="fgrid full" id="payf">
+        ${field('Date paid', 'paid_at', b?.paid_at ? ymd(b.paid_at) : today(), 'type="date"')}
+        ${field('Method', 'payment_method', b?.payment_method, 'list="methods" placeholder="Bank transfer, check, GCash"')}
+        ${field('Reference or check no.', 'payment_ref', b?.payment_ref)}
+        ${field('OR / invoice no.', 'or_number', b?.or_number, 'placeholder="Once BIR-registered"')}
+      </div>
+      ${b ? `<label class="fl full">Notes (printed on the statement)<textarea class="inp" name="notes" rows="2">${esc(b.notes || '')}</textarea></label>` : ''}
+    </div><datalist id="methods"><option>Bank transfer</option><option>Check</option><option>GCash</option><option>Cash</option></datalist>`,
+    async f => {
+      await api('set_status', { ...f, bills: list.map(x => ({ src: x.src, id: x.id })) })
+      return f.status === 'paid' ? `${plural(list.length, 'bill')} marked paid` : `Changed to ${f.status}`
+    })
+  const s = $('[name=status]', d), sync = () => { $('#payf', d).hidden = s.value !== 'paid'; $('[name=paid_at]', d).required = s.value === 'paid' }
+  s.onchange = sync; sync()
+}
+
+$('#addBtn').onclick = () => dialog(`<h2>One-time bill</h2><p class="lead">For anything outside the monthly services, such as back-pay or a new system.</p><div class="fgrid">
+    ${field('What is it for', 'title', '', 'required maxlength="120"', 'full')}
+    ${field('Amount (₱)', 'total', '', 'type="number" step="0.01" min="0.01" required')}
+    ${field('Billed by', 'issuer_name', D.business.business_owner || 'Richmond Campus', 'required')}
+    ${field('Bill date', 'issue_date', today(), 'type="date" required')}
+    ${field('Due date', 'due_date', new Date(Date.now() + 8*3600e3 + 15*864e5).toISOString().slice(0, 10), 'type="date" required')}
+    <label class="fl full">Details (optional)<textarea class="inp" name="description" rows="2"></textarea></label></div>`,
+  async f => { const r = await api('bill_add', f); filter = 'open'; return r.row.bill_no + ' created' })
+
+function serviceDialog(s) {
+  dialog(`<h2>${esc(s.name)}</h2><p class="lead">New bills use these details.</p><div class="fgrid">
+    ${field('Name on the bill', 'name', s.name, 'required', 'full')}
+    ${field('Billed by', 'issuer_name', s.issuer_name, 'required')}
+    ${field('Due day (1 to 28)', 'due_day', s.due_day, 'type="number" min="1" max="28" required')}
+    <label class="fl full">Description<textarea class="inp" name="description" rows="2">${esc(s.description || '')}</textarea></label>
+    ${s.items.length ? `<label class="fl full">Systems, one per line: name | amount<textarea class="inp" name="items" rows="9">${esc(s.items.map(i => `${i.name} | ${i.amount}`).join('\n'))}</textarea></label>`
+      : field('Monthly amount (₱)', 'amount', s.amount, 'type="number" step="0.01" min="0" required', 'full')}
+    <label class="fl check full"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}>Keep billing this every month</label>
+    <label class="fl check full"><input type="checkbox" name="apply">Also update bills that are still unpaid</label></div>`,
+  async f => {
+    const items = f.items == null ? [] : f.items.split('\n').map(x => x.trim()).filter(Boolean).map(x => {
+      const i = x.lastIndexOf('|'), amount = Number(x.slice(i + 1).replace(/[₱,\s]/g, ''))
+      if (i < 1 || !x.slice(i + 1).trim() || !isFinite(amount)) throw new Error(`Write this line as name | amount: ${x}`)
+      return { name: x.slice(0, i).trim(), amount }
+    })
+    if (f.items != null && !items.length) throw new Error('List at least one system')
+    await api('service_save', { service: { id: s.id, name: f.name, issuer_name: f.issuer_name, description: f.description, due_day: f.due_day, amount: f.amount, items, active: !!f.active }, apply_unpaid: !!f.apply })
+    return 'Service saved'
+  })
+}
+
+/* ---------- statement / receipt ---------- */
+function initials(name) {
+  const w = String(name || '').split(/\s+/).filter(Boolean)
+  return w[0] && w[0].length >= 3 && w[0] === w[0].toUpperCase() ? w[0].slice(0, 4) : w.slice(0, 3).map(x => x[0]).join('').toUpperCase()
+}
+function showSOA(b) {
+  const z = D.business, paid = b.status === 'paid', isVoid = b.status === 'void', sms = b.src === 'sms', once = b.service_code === 'ONE'
+  const issuer = b.issuer_name || z.business_name, isBiz = issuer === z.business_name
+  const line = (k, v, c = '') => `<div class="${c}"><b>${k}:</b> ${v}</div>`
+  const total = Number(b.total), vat = z.vat_registered && isBiz, net = Math.round(total / 1.12 * 100) / 100
+  const what = once ? esc(b.title) : `${mon(b.period_start)} ${esc(b.title)}`
+  const lead = isVoid ? 'This statement has been cancelled and is not payable.'
+    : paid ? `Your payment for ${what} has been received. Thank you!`
+    : sms ? `Your SMS service for ${mon(b.period_start)}. The ${esc(D.sms.plan_name)} covers up to ${int(b.included_credits)} SMS a month for a fixed ${peso(b.monthly_fee)}. You only pay extra for SMS beyond ${int(b.included_credits)}, at ${peso(b.overage_rate)} each.`
+    : esc(b.description || '')
+  const w = document.createElement('div')
+  w.className = 'soa-wrap'
+  w.innerHTML = `<div class="soa-tools"><button type="button" data-x>Back</button><span><button type="button" data-e>${paid ? 'Edit payment' : isVoid ? 'Change status' : 'Mark paid'}</button> <button type="button" class="p" data-p>Print or save as PDF</button></span></div>
+  <div class="soa"><div class="soa-mark">${esc(initials(issuer))}</div>
+    <div class="soa-h1 ${paid ? 'ok' : ''}">${paid ? '<span class="a">PAYMENT</span> <mark>RECEIVED</mark>' : '<span class="a">STATEMENT OF</span> <mark>ACCOUNT</mark>'}</div>
+    <div class="soa-card"><h2>${isVoid ? 'Voided Statement' : esc(sms ? D.sms.plan_name : b.title)}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}
+      <div class="soa-lines">
+        ${line('SOA No.', esc(b.bill_no))}${line('Billed to', esc(b.client_name))}
+        ${once ? '' : line('Service period', `${dLong(b.period_start)} – ${dLong(b.period_end)}`)}
+        ${line('Date issued', dLong(b.issue_date))}${paid ? line('Date paid', dLong(b.paid_at)) : line('Due date', dLong(b.due_date))}
+        ${paid && b.payment_method ? line('Payment method', esc(b.payment_method)) : ''}${paid && b.payment_ref ? line('Reference no.', esc(b.payment_ref)) : ''}${paid && b.or_number ? line('OR / invoice no.', esc(b.or_number)) : ''}
+        <hr class="soa-sep">
+        ${b.items.length ? `<div class="soa-items">${b.items.map(i => `<div><span>${esc(i.name)}</span><span>${peso(i.amount)}</span></div>`).join('')}</div><hr class="soa-sep">` : ''}
+        ${vat ? line('Amount', peso(net)) + line('VAT (12%)', peso(total - net)) : sms ? line('Monthly fee', peso(b.monthly_fee)) + (b.overage_credits > 0 ? line('Excess SMS', `${peso(b.overage_amount)} (${int(b.overage_credits)} × ${peso(b.overage_rate)})`) : '') : ''}
+        ${line(paid ? 'Total paid' : 'Total due', peso(total), 'big')}
+      </div>
+      ${b.notes ? `<p class="soa-p">${esc(b.notes)}</p>` : ''}
+      <p class="soa-p">Thank you for your business!<br>${isBiz && z.business_owner ? esc(z.business_owner) + ' · ' : ''}${esc(issuer)}</p>
+      ${!paid && !isVoid && z.payment_instructions ? `<p class="soa-p">P.S. ${esc(z.payment_instructions)}</p>` : ''}
+    </div>
+    <div class="soa-foot">${esc(issuer)}${z.business_address ? ' · ' + esc(z.business_address) : ''}${z.business_tin ? `<br>TIN ${esc(z.business_tin)}` : ''}${z.business_contact ? `<br>${esc(z.business_contact)}` : ''}${vat ? '' : '<br>Non-VAT'}${b.or_number ? '' : '<br>This is not a BIR invoice or official receipt.'}</div></div>`
+  const esckey = e => { if (e.key === 'Escape') close() }
+  const close = () => { w.remove(); document.removeEventListener('keydown', esckey) }
+  document.addEventListener('keydown', esckey)
+  $('[data-x]', w).onclick = close
+  $('[data-p]', w).onclick = () => { const t = document.title; document.title = b.bill_no + (paid ? ' Paid' : ''); window.print(); document.title = t }
+  $('[data-e]', w).onclick = () => { close(); statusDialog([b]) }
+  document.body.append(w)
+  $('[data-x]', w).focus()
+}
+
+/* ---------- events, sign-in ---------- */
+$('#app').addEventListener('click', e => {
+  const t = e.target.closest('[data-open],[data-edit],[data-svc],[data-f]')
+  if (!t) return
+  if (t.dataset.open) showSOA(find(t.dataset.open))
+  else if (t.dataset.edit) statusDialog([find(t.dataset.edit)])
+  else if (t.dataset.svc) serviceDialog(D.services.find(s => s.id === t.dataset.svc))
+  else { filter = t.dataset.f; sel.clear(); renderBills() }
+})
+$('#bills').addEventListener('change', e => { const k = e.target.dataset.sel; if (k) { e.target.checked ? sel.add(k) : sel.delete(k); renderSel() } })
+
+async function boot() {
+  try { TDMHTheme.useSupabase(SB) } catch (_) {}
+  TDMHIcons.hydrate(document)
+  $('#themeBtn').onclick = e => TDMHTheme.open(e.currentTarget)
+  const { data: { session } } = await SB.auth.getSession()
+  const gate = id => { $('#loading').hidden = true; $('#loginScreen').hidden = false; $(id).hidden = false }
+  if (!session) { gate('#gate'); $('#gEmail').focus(); return }
+  const { data: ok, error } = await SB.rpc('is_sms_admin')
+  if (error) { $('#loading').textContent = 'Could not reach the server. Check the internet connection and reload.'; return }
+  if (ok !== true) return gate('#denied')
+  $('#who').textContent = session.user.email
+  try { await load(); $('#loading').hidden = true; $('#app').hidden = false }
+  catch (e) { $('#loading').textContent = e.message }
+}
+$('#gate').onsubmit = async e => {
+  e.preventDefault(); $('#gErr').textContent = ''
+  const { error } = await SB.auth.signInWithPassword({ email: $('#gEmail').value.trim(), password: $('#gPass').value })
+  if (error) { $('#gErr').textContent = /invalid login/i.test(error.message) ? 'That email and password do not match. Check both and try again.' : error.message; return }
+  location.reload()
+}
+$('#outBtn').onclick = $('#dOut').onclick = () => SB.auth.signOut().then(() => location.reload())
+boot()
+</script>
+</body>
+</html>
