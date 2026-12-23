@@ -1227,14 +1227,33 @@ function sC(icon, label, val, sub, color) {
   return '<div class="stat-card"><div class="stat-label">' + icon + ' ' + label + '</div><div class="stat-value" style="color:' + color + ';">' + val + '</div><div class="stat-sub">' + sub + '</div></div>'
 }
 
+// ═══ TICKET TIME ═══
+// "2m", "4h 12m", "3d 5h"
+function fmtSpan(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000))
+  if (m < 60) return m + 'm'
+  const h = Math.floor(m / 60)
+  if (h < 24) return h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '')
+  return Math.floor(h / 24) + 'd' + (h % 24 ? ' ' + (h % 24) + 'h' : '')
+}
+function agoText(iso) {
+  const ms = Date.now() - new Date(iso)
+  return ms < 60000 ? 'just now' : fmtSpan(ms) + ' ago'
+}
+// Real time since the ticket was filed; finished tickets also show how long they took.
+function ticketTime(t) {
+  const done = ['resolved','closed'].includes(t.status) && t.resolved_at
+  return '<span class="js-ago" data-ts="' + t.created_at + '" title="Filed ' + new Date(t.created_at).toLocaleString('en-PH') + '">' + agoText(t.created_at) + '</span>' +
+    (done ? ' · done in ' + (new Date(t.resolved_at) - new Date(t.created_at) < 60000 ? '<1m' : fmtSpan(new Date(t.resolved_at) - new Date(t.created_at))) : '')
+}
+// Keep the times on screen moving without a reload
+setInterval(() => document.querySelectorAll('.js-ago').forEach(el => { el.textContent = agoText(el.dataset.ts) }), 30000)
+
 function ticketRow(t) {
   const cat = S.categories.find(c => c.id === t.category_id)
   const requester = S.users.find(u => u.id === t.requester_id)
   const assigned = S.users.find(u => u.id === t.assigned_to)
   const _isDone = ['resolved','closed'].includes(t.status)
-  // Age counts up to resolution time (frozen once resolved), not "now".
-  const _endTime = _isDone && t.resolved_at ? new Date(t.resolved_at) : new Date()
-  const age = Math.floor((_endTime - new Date(t.created_at)) / 3600000)
   // SLA is only "breached" (red) while the ticket is still OPEN. Resolved = clock stops.
   const slaColor = (!_isDone && t.sla_resolution_due && new Date(t.sla_resolution_due) < new Date()) ? 'var(--red)' : 'var(--txt3)'
   const isIT = ['technician','supervisor','admin'].includes(S.user.it_role)
@@ -1260,7 +1279,7 @@ function ticketRow(t) {
     '<div style="font-size:12px;color:var(--txt2);margin-top:2px;display:flex;gap:12px;">' +
     '<span>👤 ' + (requester ? requester.full_name.split(' ')[0] : '—') + '</span>' +
     (assigned ? '<span>🔧 ' + assigned.full_name.split(' ')[0] + '</span>' : '') +
-    '<span style="color:' + slaColor + ';">' + age + 'h ago</span>' +
+    '<span style="color:' + slaColor + ';">' + ticketTime(t) + '</span>' +
     '</div>' +
     (t.asset_no ? '<div style="font-size:11px;color:var(--txt2);margin-top:3px;">🏷️ ' + t.asset_no + '</div>' : '') +
     quickBtn +
@@ -1319,8 +1338,6 @@ function buildTicketTable(tickets) {
     const asgn = S.users.find(u => u.id === t.assigned_to)
     const slaDue = t.sla_resolution_due ? new Date(t.sla_resolution_due) : null
     const slaBreached = slaDue && slaDue < new Date() && !['resolved','closed','cancelled','on_hold'].includes(t.status)
-    const _done2 = ['resolved','closed'].includes(t.status)
-    const age = Math.floor(((_done2 && t.resolved_at ? new Date(t.resolved_at) : new Date()) - new Date(t.created_at)) / 3600000)
     tableHTML += '<tr onclick="viewTicket(\'' + t.id + '\')" style="cursor:pointer;">'
     tableHTML += '<td class="td-mono">' + t.id + '</td>'
     tableHTML += '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>' + t.subject + '</strong></td>'
@@ -1357,7 +1374,7 @@ function buildTicketTable(tickets) {
     cardsHTML += (cat ? '<span>' + cat.icon + ' ' + cat.name + '</span>' : '')
     cardsHTML += '<span>👤 ' + (req ? req.full_name.split(' ')[0] : '—') + '</span>'
     if (asgn) cardsHTML += '<span>🔧 ' + asgn.full_name.split(' ')[0] + '</span>'
-    cardsHTML += '<span style="color:' + (slaBreached?'var(--red)':'var(--txt3)') + ';">' + age + 'h ago</span>'
+    cardsHTML += '<span style="color:' + (slaBreached?'var(--red)':'var(--txt3)') + ';">' + ticketTime(t) + '</span>'
     if (t.asset_no) cardsHTML += '<span>🏷️ ' + t.asset_no + '</span>'
     cardsHTML += '</div>'
     // Quick actions (IT staff only)
@@ -1939,7 +1956,6 @@ async function renderKanban() {
     colTickets.forEach(t => {
       const cat = S.categories.find(c => c.id === t.category_id)
       const _done3 = ['resolved','closed'].includes(t.status)
-      const age = Math.floor(((_done3 && t.resolved_at ? new Date(t.resolved_at) : new Date()) - new Date(t.created_at)) / 3600000)
       const slaBreached = !_done3 && t.sla_resolution_due && new Date(t.sla_resolution_due) < new Date()
       const isMe = t.assigned_to === S.user.id
       const isIT = ['technician','supervisor','admin'].includes(S.user.it_role)
@@ -1958,7 +1974,7 @@ async function renderKanban() {
         html += '<div style="font-size:11px;color:var(--txt2);margin-bottom:6px;">⏸️ ' + (HOLD[t.hold_reason] || t.hold_reason || 'On hold') + ' · ' + since + ' days' + (asg ? ' · ' + asg.full_name.split(' ')[0] : '') + '</div>'
       }
       html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">'
-      html += '<span style="font-size:10px;color:' + (slaBreached?'var(--red)':'var(--txt3)') + ';">' + (slaBreached?'⚠️ ':'')+age+'h</span>'
+      html += '<span style="font-size:10px;color:' + (slaBreached?'var(--red)':'var(--txt3)') + ';">' + (slaBreached?'⚠️ ':'')+ticketTime(t)+'</span>'
       html += '<div style="display:flex;gap:4px;">'
       if (t.status === 'open' && isIT)
         html += '<button class="btn btn-primary btn-sm" style="padding:3px 9px;font-size:11px;" onclick="event.stopPropagation();quickClaimStartIT(\'' + t.id + '\')">⚡ Claim & Start</button>'
