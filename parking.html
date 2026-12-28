@@ -230,11 +230,16 @@ async function oqSync(){
   return{saved,conflicts};
 }
 
+// ─── DEVICE ICON (galing sa database, binabasa sa bawat request) ─────────────
+const DEVS={pc:["🖥️","PC"],apk:["📟","APK"],phone:["📱","Phone browser"]};
+const Dev=({d,label})=>DEVS[d]?<span title={DEVS[d][1]} role="img" aria-label={DEVS[d][1]} style={{marginLeft:4,fontSize:12,whiteSpace:"nowrap"}}>{DEVS[d][0]}{label?" "+DEVS[d][1]:""}</span>:null;
+const DevLegend=()=><div style={{fontSize:12.5,color:"var(--mu)",margin:"0 0 8px"}}>Device: 🖥️ PC · 📟 APK · 📱 Phone browser</div>;
+
 // ─── SLOT MAPPER ────────────────────────────────────────────────────────────
 function mapSlot(s){
   return{
     id:s.id,locId:s.loc_id,type:s.type,number:s.number,occupied:s.occupied,
-    vehicle:s.occupied?{plate:s.v_plate,name:s.v_name,vtype:s.v_vtype,checkin:s.v_checkin,ticketNo:s.v_ticket,checkinBy:s.v_checkin_by}:null
+    vehicle:s.occupied?{plate:s.v_plate,name:s.v_name,vtype:s.v_vtype,checkin:s.v_checkin,ticketNo:s.v_ticket,checkinBy:s.v_checkin_by,device:s.v_device}:null
   };
 }
 
@@ -733,7 +738,7 @@ function ReportsPanel({currentUser,onFix}){
   const [to,setTo]=useState(todayStr());
 
   function exportCSV(){
-    const rows=[['Date/Time','Ticket','Plate','Vehicle','Location','Duration','Type','Checked In By','Checked Out By','Fee']];
+    const rows=[['Date/Time','Ticket','Plate','Vehicle','Location','Duration','Type','Checked In By','Checked Out By','Fee','Check-in Device','Check-out Device']];
     [...filtered].sort((a,b)=>new Date(b.checkout_at||b.checkout_time||b.checkin_at)-new Date(a.checkout_at||a.checkout_time||a.checkin_at)).forEach(e=>{
       rows.push([
         fmtDT(e.checkout_at||e.checkout_time||e.checkin_at),
@@ -745,7 +750,9 @@ function ReportsPanel({currentUser,onFix}){
         e.overnight?'Overnight':'Regular',
         e.checkin_by||'',
         e.cashier||'',
-        e.fee||0
+        e.fee||0,
+        (DEVS[e.checkin_device]||[])[1]||'',
+        (DEVS[e.checkout_device]||[])[1]||''
       ]);
     });
     const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -948,7 +955,7 @@ function ReportsPanel({currentUser,onFix}){
             </div>
           </div>
           {fetching?<div className="nod"><div className="ni">⏳</div>Loading transactions…</div>:filtered.length===0?<div className="nod"><div className="ni">📭</div>No transactions found</div>:(
-            <div style={{overflowX:"auto",maxHeight:400,overflowY:"auto"}}><table className="rtbl">
+            <div style={{overflowX:"auto",maxHeight:400,overflowY:"auto"}}><DevLegend/><table className="rtbl">
               <thead><tr><th>Date/Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Dur</th><th>Type</th><th>Checked In By</th><th>Checked Out By</th><th>Notes</th><th>Amount</th>{currentUser?.role==="admin"&&<th></th>}</tr></thead>
               <tbody>{[...filtered].sort((a,b)=>new Date(b.checkout_at||b.checkout_time||b.checkin_at)-new Date(a.checkout_at||a.checkout_time||a.checkin_at)).map((e,i)=>(
                 <tr key={i}>
@@ -959,8 +966,8 @@ function ReportsPanel({currentUser,onFix}){
                   <td style={{fontSize:12.5}}>{LOCS.find(l=>l.id===e.loc_id)?.short||e.loc_id}</td>
                   <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{e.dur||e.duration||"—"}</td>
                   <td>{e.overnight?<span style={{background:"#F0EAFA",color:"#4A2A8C",padding:"1px 5px",borderRadius:100,fontSize:11.5,fontWeight:700}}>🌙</span>:<span style={{background:"#EEF0F9",color:"#303F9F",padding:"1px 5px",borderRadius:100,fontSize:11.5,fontWeight:700}}>REG</span>}</td>
-                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.checkin_by||"—").split(" ")[0]}</td>
-                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}</td>
+                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.checkin_by||"—").split(" ")[0]}<Dev d={e.checkin_device}/></td>
+                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}<Dev d={e.checkout_device}/></td>
                   <td>{e.notes?<span style={{fontSize:11.5,background:(e.notes.includes("LOST_TICKET")||e.notes.includes("Lost Parking"))?"#FBF3DE":e.notes.includes("MANUAL")?"#EEF0F9":"#EFF1F6",color:(e.notes.includes("LOST_TICKET")||e.notes.includes("Lost Parking"))?"#9A6700":e.notes.includes("MANUAL")?"#303F9F":"#5A6175",padding:"2px 6px",borderRadius:100,fontWeight:700,whiteSpace:"nowrap"}}>{(e.notes.includes("LOST_TICKET")||e.notes.includes("Lost Parking"))?"🎫 Lost Ticket":(e.notes.includes("MANUAL")||e.notes.includes("Manual"))?"🧾 Manual":"📝 "+e.notes.substring(0,15)}</span>:"—"}</td>
                   <td><span className="eam">{P(e.fee||0)}</span></td>
                   {currentUser?.role==="admin"&&<td><button className="btn bg" title="Fix transaction — revert / PWD / delete" style={{padding:"3px 7px",fontSize:13,background:"#F6F2FB",color:"#5E35B1",border:"1px solid #DCCFF2"}} onClick={()=>onFix&&onFix(e)}>↩️</button></td>}
@@ -983,7 +990,7 @@ function ReportsPanel({currentUser,onFix}){
                     <td>{VT[e.vtype]?.icon} {VT[e.vtype]?.label||e.vtype}</td>
                     <td style={{fontSize:12.5}}>{LOCS.find(l=>l.id===e.loc_id)?.short||e.loc_id}</td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{e.dur||e.duration||"—"}</td>
-                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}</td>
+                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}<Dev d={e.checkout_device}/></td>
                     <td><span style={{color:"#C62828",fontFamily:"'Atkinson Hyperlegible',sans-serif",fontWeight:700}}>{P(e.fee||0)}</span></td>
                   </tr>
                 ))}</tbody>
@@ -1008,7 +1015,7 @@ function ReportsPanel({currentUser,onFix}){
                     <td>{VT[e.vtype]?.icon} {VT[e.vtype]?.label||e.vtype}</td>
                     <td style={{fontSize:12.5}}>{LOCS.find(l=>l.id===e.loc_id)?.short||e.loc_id}</td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{e.dur||e.duration||"—"}</td>
-                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}</td>
+                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}<Dev d={e.checkout_device}/></td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{P(parkFee)}</td>
                     <td><span style={{background:"#F8EFD8",color:"#9A6700",padding:"2px 6px",borderRadius:100,fontSize:12.5,fontWeight:700}}>+₱50</span></td>
                     <td><span className="eam">{P(e.fee||0)}</span></td>
@@ -1036,7 +1043,7 @@ function ReportsPanel({currentUser,onFix}){
                     <td>{VT[e.vtype]?.icon} {VT[e.vtype]?.label||e.vtype}</td>
                     <td style={{fontSize:12.5}}>{LOCS.find(l=>l.id===e.loc_id)?.short||e.loc_id}</td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{e.dur||e.duration||"—"}</td>
-                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}</td>
+                    <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}<Dev d={e.checkout_device}/></td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{P(pc.normal)}</td>
                     <td><span style={{background:"#E8EAF6",color:"#303F9F",padding:"2px 6px",borderRadius:100,fontSize:12.5,fontWeight:700}}>-{P(pc.disc)}</span></td>
                     <td><span className="eam">{P(e.fee||0)}</span></td>
@@ -1465,12 +1472,13 @@ function TDMHParking(){
         v_vtype:t.vtype,
         v_checkin:t.checkin_at||t.checkin_time,
         v_ticket:t.ticket_no,
-        v_checkin_by:t.checkin_by||null
+        v_checkin_by:t.checkin_by||null,
+        ...("checkin_device" in t?{v_device:t.checkin_device||"unknown"}:{})
       }).eq("id",target.id);
       if(slErr){toast("⚠️ Transaction removed pero slot restore failed: "+slErr.message,"err");setReverting(false);return;}
       // 3. Local state
       setTxns(p=>p.filter(x=>x.id!==t.id));
-      setSlots(p=>{const c={...p};c[t.loc_id]=c[t.loc_id].map(s=>s.id===target.id?{...s,occupied:true,vehicle:{plate:t.plate,name:(t.name&&t.name!=="—")?t.name:null,vtype:t.vtype,checkin:t.checkin_at||t.checkin_time,ticketNo:t.ticket_no,checkinBy:t.checkin_by}}:s);return c;});
+      setSlots(p=>{const c={...p};c[t.loc_id]=c[t.loc_id].map(s=>s.id===target.id?{...s,occupied:true,vehicle:{plate:t.plate,name:(t.name&&t.name!=="—")?t.name:null,vtype:t.vtype,checkin:t.checkin_at||t.checkin_time,ticketNo:t.ticket_no,checkinBy:t.checkin_by,device:t.checkin_device}}:s);return c;});
       const locName2=LOCS.find(l=>l.id===t.loc_id)?.name||t.loc_id;
       addLog(`↩️ REVERT CHECKOUT: ${t.plate} · ${locName2} Slot #${target.number}${moved?" (moved from #"+t.slot_number+")":""} · ${t.ticket_no} · ${P(t.fee||0)} removed · by ${user.name}`,"#5E35B1");
       toast("↩️ "+t.plate+" ibinalik sa "+locName2+" Slot #"+target.number+(moved?" (orig slot occupied)":"")+" — transaction removed.","ok");
@@ -1614,6 +1622,7 @@ function TDMHParking(){
         plate:v.plate,name:v.name,driver_name:v.name,vtype:v.vtype,loc_id:l,
         slot_number:sel.number,fee,dur,duration:dur,overnight,cashier:user.name,
         checkin_by:v.checkinBy||"—",
+        ...(v.device?{checkin_device:v.device}:{}),
         checkin_time:v.checkin,checkin_at:v.checkin,
         checkout_time:new Date().toISOString(),checkout_at:new Date().toISOString(),
         status:"completed",
@@ -1668,6 +1677,7 @@ function TDMHParking(){
       ticket_no:tix,plate:v.plate,name:v.name,driver_name:v.name,vtype:v.vtype,loc_id:l,
       slot_number:sel.number,fee,dur,duration:dur,overnight,cashier:user.name,
       checkin_by:v.checkinBy||"—",
+      ...(v.device?{checkin_device:v.device}:{}),
       checkin_time:v.checkin,checkin_at:v.checkin,
       checkout_time:new Date().toISOString(),checkout_at:new Date().toISOString(),
       status:"voided"
@@ -2066,7 +2076,7 @@ function TDMHParking(){
             );})}
           </div>
           {todayE.length===0?<div className="emp"><div className="ei">💸</div><p>No transactions today yet</p></div>:(
-            <div style={{overflowX:"auto"}}><table className="etbl">
+            <div style={{overflowX:"auto"}}><DevLegend/><table className="etbl">
               <thead><tr><th>Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Duration</th><th>Checked In By</th><th>Checked Out By</th><th>Amount</th>{user?.role==="admin"&&<th></th>}</tr></thead>
               <tbody>{[...todayE].sort((a,b)=>new Date(b.checkout_at||b.checkout_time||b.checkin_at)-new Date(a.checkout_at||a.checkout_time||a.checkin_at)).map((e,i)=>(
                 <tr key={i}>
@@ -2076,8 +2086,8 @@ function TDMHParking(){
                   <td>{VT[e.vtype]?.icon} {VT[e.vtype]?.label}</td>
                   <td style={{fontSize:12.5}}>{LOCS.find(l=>l.id===e.loc_id)?.short}</td>
                   <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5}}>{e.dur||e.duration||"—"}</td>
-                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.checkin_by||"—").split(" ")[0]}</td>
-                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}</td>
+                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.checkin_by||"—").split(" ")[0]}<Dev d={e.checkin_device}/></td>
+                  <td style={{fontSize:12.5,color:"var(--mu)"}}>{(e.cashier||"—").split(" ")[0]}<Dev d={e.checkout_device}/></td>
                   <td><span className="eam">{P(e.fee||0)}</span>{e.overnight&&<span style={{fontSize:11.5,color:"#5E35B1",marginLeft:3}}>🌙</span>}</td>
                   {user?.role==="admin"&&<td>{e.status!=="voided"&&!e.pending&&<button className="btn bg" title="Revert checkout — ibalik sa slot" style={{padding:"4px 8px",fontSize:13,background:"#F6F2FB",color:"#5E35B1",border:"1px solid #DCCFF2"}} onClick={()=>{setRevertTxn(e);setDelArm(false);}}>↩️</button>}</td>}
                 </tr>
@@ -2194,7 +2204,7 @@ function TDMHParking(){
                 <div className="ir"><span className="ik">Plate</span><span className="iv">{sel.vehicle.plate}</span></div>
                 <div className="ir"><span className="ik">Name</span><span className="iv">{sel.vehicle.name}</span></div>
                 <div className="ir"><span className="ik">Type</span><span className="iv">{vt?.icon} {vt?.label}</span></div>
-                <div className="ir"><span className="ik">Checked In By</span><span className="iv" style={{color:"#5E35B1"}}>{sel.vehicle.checkinBy||"—"}</span></div>
+                <div className="ir"><span className="ik">Checked In By</span><span className="iv" style={{color:"#5E35B1"}}>{sel.vehicle.checkinBy||"—"}<Dev d={sel.vehicle.device} label/></span></div>
                 <div className="ir"><span className="ik">Check-in Time</span><span className="iv">{fmtDT(sel.vehicle.checkin)}</span></div>
                 <div className="ir"><span className="ik">Duration</span><span className="iv">{dur}</span></div>
                 <div className="fg" style={{marginTop:8}}>
