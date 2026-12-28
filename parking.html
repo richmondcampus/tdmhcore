@@ -733,7 +733,27 @@ function DonutChart({data,size=110}){
 
 // ─── REPORTS PANEL ───────────────────────────────────────────────────────────
 // Fetches its own data directly from Supabase — always shows latest records
-function ReportsPanel({currentUser,onFix}){
+// 50 rows lang ang iginuguhit kada page — nagka-crash ang iPhone Safari sa libo-libong rows
+const ROWS_PER_PAGE=50;
+function usePage(list){
+  const [pg,setPg]=useState(0);
+  const pages=Math.max(1,Math.ceil(list.length/ROWS_PER_PAGE));
+  const cur=Math.min(pg,pages-1);
+  useEffect(()=>{setPg(0);},[list]);
+  return{rows:list.slice(cur*ROWS_PER_PAGE,(cur+1)*ROWS_PER_PAGE),pager:pages>1?<Pager cur={cur} pages={pages} total={list.length} go={setPg}/>:null};
+}
+function Pager({cur,pages,total,go}){
+  const b=(label,to,off,al)=><button className="btn bg" aria-label={al} style={{padding:"6px 12px",minHeight:40,fontSize:13.5,flex:"none"}} onClick={()=>go(to)} disabled={off}>{label}</button>;
+  return(
+    <div className="rpg" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,marginTop:12,flexWrap:"wrap"}}>
+      {b("«",0,cur===0,"Unang page")}{b("‹",cur-1,cur===0,"Nakaraang page")}
+      <span style={{fontSize:13.5,fontWeight:700,color:"var(--mu)",padding:"0 6px"}}>{cur*ROWS_PER_PAGE+1}–{Math.min(total,(cur+1)*ROWS_PER_PAGE)} of {total}</span>
+      {b("›",cur+1,cur===pages-1,"Susunod na page")}{b("»",pages-1,cur===pages-1,"Huling page")}
+    </div>
+  );
+}
+
+const ReportsPanel=React.memo(function ReportsPanel({currentUser,onFix}){
   const [from,setFrom]=useState(todayStr());
   const [to,setTo]=useState(todayStr());
 
@@ -834,6 +854,8 @@ function ReportsPanel({currentUser,onFix}){
       return{normal:rc.fee||0,disc:Math.max(0,(rc.fee||0)-(rc.pwdFee||0))};
     }catch(err){return{normal:0,disc:0};}
   };
+  const sorted=useMemo(()=>[...filtered].sort((a,b)=>new Date(b.checkout_at||b.checkout_time||b.checkin_at)-new Date(a.checkout_at||a.checkout_time||a.checkin_at)),[filtered]);
+  const logPg=usePage(sorted),voidPg=usePage(voided),lostPg=usePage(lostTxns),pwdPg=usePage(pwdTxns);
   const pwdDiscTotal=useMemo(()=>pwdTxns.reduce((s,e)=>s+pwdCalc(e).disc,0),[pwdTxns]);
 
   const total=filtered.reduce((s,e)=>s+Number(e.fee||0),0);
@@ -955,9 +977,9 @@ function ReportsPanel({currentUser,onFix}){
             </div>
           </div>
           {fetching?<div className="nod"><div className="ni">⏳</div>Loading transactions…</div>:filtered.length===0?<div className="nod"><div className="ni">📭</div>No transactions found</div>:(
-            <div style={{overflowX:"auto",maxHeight:400,overflowY:"auto"}}><DevLegend/><table className="rtbl">
+            <><div style={{overflowX:"auto",maxHeight:400,overflowY:"auto"}}><DevLegend/><table className="rtbl">
               <thead><tr><th>Date/Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Dur</th><th>Type</th><th>Checked In By</th><th>Checked Out By</th><th>Notes</th><th>Amount</th>{currentUser?.role==="admin"&&<th></th>}</tr></thead>
-              <tbody>{[...filtered].sort((a,b)=>new Date(b.checkout_at||b.checkout_time||b.checkin_at)-new Date(a.checkout_at||a.checkout_time||a.checkin_at)).map((e,i)=>(
+              <tbody>{logPg.rows.map((e,i)=>(
                 <tr key={i}>
                   <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5,whiteSpace:"nowrap"}}>{fmtDT(e.checkout_at||e.checkout_time||e.checkin_at)}</td>
                   <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5,color:"#5E35B1"}}>{e.ticket_no||"—"}</td>
@@ -973,7 +995,7 @@ function ReportsPanel({currentUser,onFix}){
                   {currentUser?.role==="admin"&&<td><button className="btn bg" title="Fix transaction — revert / PWD / delete" style={{padding:"3px 7px",fontSize:13,background:"#F6F2FB",color:"#5E35B1",border:"1px solid #DCCFF2"}} onClick={()=>onFix&&onFix(e)}>↩️</button></td>}
                 </tr>
               ))}</tbody>
-            </table></div>
+            </table></div>{logPg.pager}</>
           )}
           {voided.length>0&&currentUser?.role!=="cashier"&&(
             <div className="rc" style={{marginTop:12}}>
@@ -982,7 +1004,7 @@ function ReportsPanel({currentUser,onFix}){
               </div>
               <div style={{overflowX:"auto",maxHeight:300,overflowY:"auto"}}><table className="rtbl">
                 <thead><tr><th>Date/Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Duration</th><th>Voided By</th><th>Expected Fee</th></tr></thead>
-                <tbody>{voided.map((e,i)=>(
+                <tbody>{voidPg.rows.map((e,i)=>(
                   <tr key={i} style={{background:"#FCF0F0"}}>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5,whiteSpace:"nowrap"}}>{fmtDT(e.checkout_at||e.checkout_time||e.checkin_at)}</td>
                     <td style={{fontFamily:"'Atkinson Hyperlegible',sans-serif",fontSize:12.5,color:"#5E35B1"}}>{e.ticket_no||"—"}</td>
@@ -994,7 +1016,7 @@ function ReportsPanel({currentUser,onFix}){
                     <td><span style={{color:"#C62828",fontFamily:"'Atkinson Hyperlegible',sans-serif",fontWeight:700}}>{P(e.fee||0)}</span></td>
                   </tr>
                 ))}</tbody>
-              </table></div>
+              </table></div>{voidPg.pager}
             </div>
           )}
           {lostTxns.length>0&&(
@@ -1005,7 +1027,7 @@ function ReportsPanel({currentUser,onFix}){
               </div>
               <div style={{overflowX:"auto",maxHeight:300,overflowY:"auto"}}><table className="rtbl">
                 <thead><tr><th>Date/Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Duration</th><th>Cashier</th><th>Parking Fee</th><th>Lost Fee</th><th>Total</th></tr></thead>
-                <tbody>{lostTxns.map((e,i)=>{
+                <tbody>{lostPg.rows.map((e,i)=>{
                   const parkFee=Number(e.fee||0)-50;
                   return(
                   <tr key={i} style={{background:"#FDF8EC"}}>
@@ -1022,7 +1044,7 @@ function ReportsPanel({currentUser,onFix}){
                   </tr>
                 );})}
                 </tbody>
-              </table></div>
+              </table></div>{lostPg.pager}
             </div>
           )}
           {pwdTxns.length>0&&(
@@ -1033,7 +1055,7 @@ function ReportsPanel({currentUser,onFix}){
               </div>
               <div style={{overflowX:"auto",maxHeight:300,overflowY:"auto"}}><table className="rtbl">
                 <thead><tr><th>Date/Time</th><th>Ticket</th><th>Plate</th><th>Vehicle</th><th>Location</th><th>Duration</th><th>Cashier</th><th>Normal Fee</th><th>Discount</th><th>Paid</th></tr></thead>
-                <tbody>{pwdTxns.map((e,i)=>{
+                <tbody>{pwdPg.rows.map((e,i)=>{
                   const pc=pwdCalc(e);
                   return(
                   <tr key={i} style={{background:"#EEF0F9"}}>
@@ -1050,14 +1072,14 @@ function ReportsPanel({currentUser,onFix}){
                   </tr>
                   );
                 })}</tbody>
-              </table></div>
+              </table></div>{pwdPg.pager}
             </div>
           )}
         </div>
       </div>
     </div>
   );
-}
+});
 
 // ─── USER MANAGEMENT PANEL ───────────────────────────────────────────────────
 function UserManagement({currentUser,toast}){
@@ -1243,6 +1265,7 @@ function TDMHParking(){
   const [revertTxn,setRevertTxn] = useState(null);
   const [reverting,setReverting] = useState(false);
   const [delArm,setDelArm] = useState(false);
+  const openFix = useCallback(e=>{setRevertTxn(e);setDelArm(false);},[]);
   const [lf,setLf]           = useState({username:"",password:"",err:"",loading:false});
   const [dbReady,setDbReady] = useState(false);
   const [rtConnected,setRtConnected] = useState(false);
@@ -2098,7 +2121,7 @@ function TDMHParking(){
       )}
 
       {/* REPORTS — no props needed, fetches own data */}
-      {tab==="reports"&&perms.rep&&<ReportsPanel currentUser={user} onFix={e=>{setRevertTxn(e);setDelArm(false);}}/>}
+      {tab==="reports"&&perms.rep&&<ReportsPanel currentUser={user} onFix={openFix}/>}
 
       {/* ACTIVITY */}
       {tab==="activity"&&<ActivityLog actLog={actLog}/>}
