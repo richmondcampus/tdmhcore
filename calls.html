@@ -255,7 +255,7 @@ async function start(auto){
 function soundHint(){show('mute',started&&ac.state!=='running'&&!(isPhone&&standWant))}
 for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume();if(e!=='keydown'&&standWant&&quiet0&&!holding()&&!open().length)standOn()},true)
 const up={lobby:false,inbox:false}
-function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox))}
+function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox));tellExt()}
 function connect(){
   inbox=SB.channel('call:user:'+me.id,{config:{private:true}})
   inbox.on('broadcast',{event:'*'},m=>{Promise.resolve(onSignal(m.event,m.payload)).catch(x=>{console.error(x)})})
@@ -488,7 +488,7 @@ async function onSignal(ev,p){
     if(full()){quiet(send(p.from,'busy',{call:p.call,toDevice:p.device}));log('miss',u.full_name);return}
     const c={id:p.call,role:'in',state:'ringing',early:[],peer:p.from,peerDevice:p.device,label:u.full_name,
       sub:(depts.get(u.dept_id)||'')+(p.to?' is calling '+p.to:' is calling you')+(p.via?', transferred by '+String(p.via).slice(0,80):'')}
-    legs.push(c);tone(convs().length?'wait':'ring');notify('Call from '+c.label,c.sub);refresh()
+    legs.push(c);tone(convs().length?'wait':'ring');if(!extOn)notify('Call from '+c.label,c.sub);refresh()
     c.timer=setTimeout(()=>{if(c.state==='ringing'){log('miss',c.label);finish(c,'')}},RING_MS+5000)
     return
   }
@@ -632,11 +632,28 @@ function dock(){
   d.replaceChildren(...cards);show('dock',!!cards.length)
   if(k){const b=[...d.querySelectorAll('[data-k]')].find(x=>x.dataset.k===k);if(b)b.focus()}
   document.title=r?'☎ '+r.label:vs.length?'In a call · TDMH Calls':'TDMH Calls'
+  tellExt()
 }
 setInterval(()=>{for(const t of document.querySelectorAll('.st'))t.textContent=convText(t.dataset.v)},500)
 $('bAccept').onclick=answer
 $('bEnd').onclick=()=>{const r=ringing();if(r)drop(r)}
 addEventListener('beforeunload',e=>{if(open().some(l=>l.state==='live'))e.preventDefault()})
+
+/* ── TDMH Calls Chrome extension: shows the ringing call over other programs ── */
+let extOn=false
+function tellExt(){
+  if(!extOn)return
+  const r=ringing()
+  postMessage({tdmhCalls:'state',online:!!(up.lobby&&up.inbox),name:me?me.full_name:'',busy:talking().length>0,
+    ring:r?{id:r.id,label:r.label,sub:r.sub,waiting:convs().length>0,audible:!!ac&&ac.state==='running'}:null},location.origin)
+}
+addEventListener('message',e=>{
+  if(e.source!==window||e.origin!==location.origin||!e.data)return
+  const d=e.data,r=ringing()
+  if(d.tdmhCalls==='hello'){extOn=true;tellExt()}
+  else if(d.tdmhCalls==='answer'&&r&&r.id===d.id)answer()
+  else if(d.tdmhCalls==='decline'&&r&&r.id===d.id)drop(r)
+})
 
 /* ── Sound and notification ── */
 let ac=null,toneT=0,gain=null
