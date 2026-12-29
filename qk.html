@@ -430,7 +430,7 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
 .live{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:20px;
       background:var(--green-wash);color:#166434;font-size:12px;font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--green-2);position:relative}
-.dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;background:var(--green-2);
+.dot::after{content:'';position:absolute;top:-3px;right:-3px;bottom:-3px;left:-3px;border-radius:50%;background:var(--green-2);
             opacity:.35;animation:pl 1.8s ease infinite}
 .dot.off{background:var(--faint)} .dot.off::after{display:none}
 @keyframes pl{0%,100%{transform:scale(1);opacity:.35}50%{transform:scale(1.7);opacity:0}}
@@ -444,7 +444,7 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
 .tb tbody tr:hover td{background:#fafafd}
 
 /* ═══ modal ═══ */
-.ov{position:fixed;inset:0;background:rgba(21,24,58,.42);backdrop-filter:blur(3px);display:flex;
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(21,24,58,.42);backdrop-filter:blur(3px);display:flex;
     align-items:center;justify-content:center;z-index:200;padding:16px;animation:fi .14s}
 .md{background:#fff;border-radius:18px;box-shadow:var(--sh-lg);width:100%;max-width:460px;
     max-height:88vh;overflow-y:auto;animation:su .18s}
@@ -490,7 +490,7 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
       justify-content:center;padding:2vh 2.4vw;position:relative;overflow:hidden;min-height:0;
       transition:background .3s,border-color .3s}
 .hero.ring{background:var(--green);border-color:var(--green);border-left-color:var(--gold-2);color:#fff}
-.hero::after{content:'';position:absolute;inset:0;opacity:0;
+.hero::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;opacity:0;
       background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.14) 50%,transparent 68%)}
 .hero.ring::after{opacity:1;animation:sweep 2.2s ease-in-out infinite}
 @keyframes sweep{0%{transform:translateX(-62%)}100%{transform:translateX(62%)}}
@@ -676,7 +676,7 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
 .svc-bar{position:absolute;top:16px;left:16px;width:30px;height:4px;border-radius:2px}
 .svc-n{font-size:16.5px;font-weight:700;letter-spacing:-.01em}
 .svc-f{font-size:12.5px;color:var(--dim)}
-.ticket{position:fixed;inset:0;background:rgba(21,24,58,.55);backdrop-filter:blur(6px);z-index:300;
+.ticket{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(21,24,58,.55);backdrop-filter:blur(6px);z-index:300;
         display:grid;place-items:center;padding:20px;animation:fi .16s}
 .ticket-c{background:#fff;color:var(--text);border-radius:22px;padding:38px 32px;text-align:center;
           max-width:360px;width:100%;animation:su .22s}
@@ -792,7 +792,7 @@ html[data-theme="dark"] .kx-logo img{background:#fff;padding:4px 7px;border-radi
 .kx-item{display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:0 12px;
   border-radius:3px;color:var(--muted);font-size:13.5px;font-weight:600;text-align:left;
   position:relative;overflow:hidden;isolation:isolate;white-space:nowrap}
-.kx-item::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--c-s3);
+.kx-item::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;background:var(--c-s3);
   transform:scaleX(0);transform-origin:left;transition:transform .26s cubic-bezier(.4,0,.2,1)}
 .kx-item:hover{color:var(--text)} .kx-item:hover::before{transform:scaleX(1)}
 .kx-item.on{background:var(--c-acc);color:var(--c-on-acc)} .kx-item.on::before{display:none}
@@ -2466,6 +2466,30 @@ function TV({
 /* ════════════════════════════════════════════════════════════
    KIOSK
    ════════════════════════════════════════════════════════════ */
+/* The SUNMI terminal's printer is an Android service that no web page can
+   reach; the kiosk app exposes it as window.TDMHKiosk. In an ordinary
+   browser this does nothing at all. */
+const printSlip = (t, svc) => {
+  const k = window.TDMHKiosk;
+  if (!k || typeof k.printTicket !== 'function') return;
+  try {
+    const err = k.printTicket(JSON.stringify({
+      number: t.number,
+      service: svc.name_fil || svc.name,
+      issued: new Date(t.created_at || Date.now()).toLocaleString('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      })
+    }));
+    if (err) console.warn('printer: ' + err);
+  } catch (e) {
+    console.warn('printer: ' + e);
+  }
+};
 function Kiosk() {
   var _tk$service, _tk$service2, _tk$service3;
   const [svcs, setSvcs] = useState([]);
@@ -2504,6 +2528,7 @@ function Kiosk() {
       ...data,
       service: svc
     });
+    printSlip(data, svc);
     setTimeout(() => setTk(null), 14000);
   };
   return /*#__PURE__*/React.createElement("div", {
