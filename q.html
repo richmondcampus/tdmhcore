@@ -2169,7 +2169,6 @@ function Counter({me}) {
     if (mine && t.served_by !== me.id) return false
     const v = q.trim().toLowerCase()
     return !v || t.number.toLowerCase().includes(v)
-      || (t.patient_name||'').toLowerCase().includes(v)
       || (t.tags||[]).some(g=>g.toLowerCase().includes(v))
   })
 
@@ -2397,11 +2396,6 @@ function Counter({me}) {
                           multiple serving</span>
                       )}</div>
                   </div>
-                  {sel.patient_name && (
-                    <><div className="tkcard-rule"/>
-                    <div className="fld"><div className="fld-k">PATIENT</div>
-                      <div className="fld-v">{sel.patient_name}</div></div></>
-                  )}
                   <div className="tkcard-rule"/>
                   <div className="fld row">
                     <div className="fld-k">Date / Time Queued</div>
@@ -2646,7 +2640,6 @@ function History({rows, onClose}) {
   const shown = rows.filter(t=>{
     const v = q.trim().toLowerCase()
     return !v || t.number.toLowerCase().includes(v)
-      || (t.patient_name||'').toLowerCase().includes(v)
   })
   return (
     <div className="ov" onClick={onClose}>
@@ -2663,7 +2656,7 @@ function History({rows, onClose}) {
             <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',
                           color:'var(--faint)'}}><Ico n="search" s={13}/></span>
             <input className="inp" style={{paddingLeft:30}} value={q}
-                   onChange={e=>setQ(e.target.value)} placeholder="Number or patient name…"/>
+                   onChange={e=>setQ(e.target.value)} placeholder="Number…"/>
           </div>
           {shown.length===0 ? (
             <div className="empty" style={{padding:30}}>
@@ -2741,7 +2734,6 @@ function TagEditor({ticket, onSaved, onError}) {
 function AddQueue({windowId, onClose, onDone}) {
   const [svcs,setSvcs] = useState([])
   const [svc,setSvc]   = useState('')
-  const [name,setName] = useState('')
   const [note,setNote] = useState('')
   const [tags,setTags] = useState([])
   const [draft,setDraft] = useState('')
@@ -2769,7 +2761,7 @@ function AddQueue({windowId, onClose, onDone}) {
     if (!svc) { setErr('Choose a service first.'); return }
     setBusy(true); setErr('')
     const {data,error} = await sb.rpc('issue_ticket',{
-      p_service_id:svc, p_patient_name:name||null, p_tags:tags, p_note:note||null
+      p_service_id:svc, p_tags:tags, p_note:note||null
     })
     setBusy(false)
     if (error) return setErr(error.message)
@@ -2794,10 +2786,6 @@ function AddQueue({windowId, onClose, onDone}) {
                 <option value="">Choose a service</option>
                 {svcs.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-            </div>
-            <div>
-              <label className="lbl">Patient name <span style={{fontWeight:500,color:'var(--faint)'}}>(optional)</span></label>
-              <input className="inp" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Maria Santos"/>
             </div>
             <div>
               <label className="lbl">Note <span style={{fontWeight:500,color:'var(--faint)'}}>(optional)</span></label>

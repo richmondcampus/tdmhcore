@@ -2972,7 +2972,7 @@ function Counter({
     if (svcFilter && t.service_id !== svcFilter) return false;
     if (mine && t.served_by !== me.id) return false;
     const v = q.trim().toLowerCase();
-    return !v || t.number.toLowerCase().includes(v) || (t.patient_name || '').toLowerCase().includes(v) || (t.tags || []).some(g => g.toLowerCase().includes(v));
+    return !v || t.number.toLowerCase().includes(v) || (t.tags || []).some(g => g.toLowerCase().includes(v));
   });
 
   /* keep a sensible selection: follow the serving ticket, else first in list */
@@ -3358,15 +3358,7 @@ function Counter({
       marginLeft: 8,
       fontWeight: 600
     }
-  }, "multiple serving"))), sel.patient_name && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "tkcard-rule"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "fld"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "fld-k"
-  }, "PATIENT"), /*#__PURE__*/React.createElement("div", {
-    className: "fld-v"
-  }, sel.patient_name))), /*#__PURE__*/React.createElement("div", {
+  }, "multiple serving"))), /*#__PURE__*/React.createElement("div", {
     className: "tkcard-rule"
   }), /*#__PURE__*/React.createElement("div", {
     className: "fld row"
@@ -3819,7 +3811,7 @@ function History({
   const [q, setQ] = useState('');
   const shown = rows.filter(t => {
     const v = q.trim().toLowerCase();
-    return !v || t.number.toLowerCase().includes(v) || (t.patient_name || '').toLowerCase().includes(v);
+    return !v || t.number.toLowerCase().includes(v);
   });
   return /*#__PURE__*/React.createElement("div", {
     className: "ov",
@@ -3867,7 +3859,7 @@ function History({
     },
     value: q,
     onChange: e => setQ(e.target.value),
-    placeholder: "Number or patient name\u2026"
+    placeholder: "Number\u2026"
   })), shown.length === 0 ? /*#__PURE__*/React.createElement("div", {
     className: "empty",
     style: {
@@ -4008,7 +4000,6 @@ function AddQueue({
 }) {
   const [svcs, setSvcs] = useState([]);
   const [svc, setSvc] = useState('');
-  const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [tags, setTags] = useState([]);
   const [draft, setDraft] = useState('');
@@ -4042,7 +4033,6 @@ function AddQueue({
       error
     } = await sb.rpc('issue_ticket', {
       p_service_id: svc,
-      p_patient_name: name || null,
       p_tags: tags,
       p_note: note || null
     });
@@ -4090,18 +4080,6 @@ function AddQueue({
     key: s.id,
     value: s.id
   }, s.name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-    className: "lbl"
-  }, "Patient name ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 500,
-      color: 'var(--faint)'
-    }
-  }, "(optional)")), /*#__PURE__*/React.createElement("input", {
-    className: "inp",
-    value: name,
-    onChange: e => setName(e.target.value),
-    placeholder: "e.g. Maria Santos"
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     className: "lbl"
   }, "Note ", /*#__PURE__*/React.createElement("span", {
     style: {
