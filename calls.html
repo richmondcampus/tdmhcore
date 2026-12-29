@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TDMH Calls</title>
+<link rel="manifest" href="calls.webmanifest">
+<link rel="icon" type="image/png" href="calls-icon-192.png">
+<link rel="apple-touch-icon" href="calls-icon-180.png">
+<meta name="apple-mobile-web-app-title" content="TDMH Calls">
+<meta name="theme-color" content="#2B22AE">
 <script src="core-theme.js?v=6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,6 +75,9 @@ aside h2{font-size:18px;margin-bottom:10px}
 .acts2 .stop{margin-left:auto}
 .say,.pick{padding:10px 14px;background:var(--accent-a);border:1px solid var(--accent-b)}
 .pick{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-weight:700}
+.phone{padding:16px 18px;margin-bottom:16px;background:var(--surf1);border:1.5px solid var(--accent)}
+.phone p{margin:4px 0 0;color:var(--txt2)}
+.phone .b{margin-top:12px}
 #backs{margin-bottom:20px}
 #backs h2{font-size:18px;margin-bottom:8px}
 .acts{display:flex;gap:12px}
@@ -86,6 +94,8 @@ aside h2{font-size:18px;margin-bottom:10px}
   <button class="b" id="bOut" type="button">Sign out</button>
 </header>
 <div class="net" id="net" role="status" hidden>Connection lost. Calls will not come in until it reconnects.</div>
+
+<div class="net" id="mute" role="status" hidden>Ring sound is off. Click or tap anywhere on this page to turn it on.</div>
 
 <section class="gate" id="gLogin" hidden>
   <h2>TDMH Calls</h2>
@@ -108,6 +118,10 @@ aside h2{font-size:18px;margin-bottom:10px}
 
 <main id="app" hidden>
   <section>
+    <div class="phone" id="phone" hidden>
+      <b id="phT"></b><p id="phB"></p>
+      <button class="b pri" id="phGo" type="button">Turn on call notifications</button>
+    </div>
     <div id="dock" hidden></div>
     <div id="backs" hidden>
       <h2>Call-back requests</h2>
@@ -146,7 +160,8 @@ const SUPA_KEY='sb_publishable_OLvJELZuF2pTxE-ihM25Hg_5Ywq7ylq'
 // put the name of an Edge Function that returns {iceServers:[...]} here. Never paste TURN secrets in this file.
 const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]
 const TURN_FUNCTION=''
-const RING_MS=35000
+const RING_MS=60000
+const PUSH_EVERY=9000   // phones are notified again this often while the call rings
 
 // Same session as the Core hub, so staff already signed in to Core do not sign in twice.
 const SB=supabase.createClient(SUPA_URL,SUPA_KEY,{realtime:{worker:true}})
@@ -179,7 +194,9 @@ async function enter(user){
   users=new Map(u.data.map(x=>[x.id,x]));depts=new Map(d.data.map(x=>[x.id,x.dept_name]))
   TDMHTheme.useSupabase(SB);TDMHTheme.adopt(p.ui_prefs)
   $('meName').textContent=p.full_name;$('meDept').textContent=depts.get(p.dept_id)||'No department'
-  show('gLogin',false);show('top',true);show('gStart',true)
+  show('gLogin',false);show('top',true)
+  // Microphone already allowed on this device: go online without asking again.
+  if(readyBefore()||await micAllowed())await start(true);else show('gStart',true)
 }
 $('fLogin').onsubmit=async e=>{
   e.preventDefault();loginError('');$('lBtn').disabled=true
@@ -192,7 +209,7 @@ $('fLogin').onsubmit=async e=>{
   }catch(x){console.error(x);loginError('Could not sign in. Check the connection and try again.')}
   $('lBtn').disabled=false
 }
-$('bOut').onclick=async()=>{open().forEach(drop);await sendQ;await SB.auth.signOut();location.reload()}
+$('bOut').onclick=async()=>{open().forEach(drop);await sendQ;await pushOff();await SB.auth.signOut();location.reload()}
 $('bDisplay').onclick=e=>{e.stopPropagation();TDMHTheme.open($('bDisplay'))}
 
 /* ── Go online ── */
@@ -208,20 +225,31 @@ function claimTab(){   // only one Calls tab per browser, or every tab would rin
   return new Promise(res=>navigator.locks.request('tdmh-calls',{ifAvailable:true},l=>{res(!!l);return l?new Promise(()=>{}):undefined}))
 }
 let claimed=false
-$('bStart').onclick=async()=>{
+const readyBefore=()=>{try{return localStorage.getItem('tdmh_calls_ready')==='1'}catch{return false}}
+async function micAllowed(){try{return (await navigator.permissions.query({name:'microphone'})).state==='granted'}catch{return false}}
+$('bStart').onclick=()=>start(false)
+async function start(auto){
   if(started)return
   startError('');$('bStart').disabled=true
   try{
-    ac=ac||new AudioContext();ac.resume()
-    try{(await getMic()).getTracks().forEach(t=>t.stop())}catch(x){startError(micMessage(x));return}
+    if(!ac){ac=new AudioContext();ac.onstatechange=soundHint}
+    ac.resume()
+    if(!auto){
+      try{(await getMic()).getTracks().forEach(t=>t.stop())}catch(x){startError(micMessage(x));return}
+      if('Notification'in window&&Notification.permission==='default')try{await Notification.requestPermission()}catch{}
+    }
     if(!claimed&&!(claimed=await claimTab())){startError('Calls is already open in another tab of this browser. Use that tab.');return}
-    if('Notification'in window&&Notification.permission==='default')try{await Notification.requestPermission()}catch{}
     await SB.realtime.setAuth()
     connect();started=true
-    show('gStart',false);show('app',true);render();renderRecent();loadBacks()
+    try{localStorage.setItem('tdmh_calls_ready','1')}catch{}
+    loadReach();setInterval(loadReach,60000);phoneSetup()
+    show('gStart',false);show('app',true);render();renderRecent();loadBacks();setTimeout(soundHint,600)
   }catch(x){console.error(x);startError('Could not connect. Check the internet and try again.')}
-  finally{$('bStart').disabled=false}
+  finally{$('bStart').disabled=false;if(!started)show('gStart',true)}
 }
+// Browsers keep a page silent until it is touched once after loading.
+function soundHint(){show('mute',started&&ac.state!=='running')}
+for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume()},true)
 const up={lobby:false,inbox:false}
 function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox))}
 function connect(){
@@ -234,7 +262,7 @@ function connect(){
     for(const[dev,metas]of Object.entries(lobby.presenceState())){
       const m=metas[metas.length-1];if(m&&users.has(m.uid))online.set(dev,m)
     }
-    render()
+    lateInvites();render()
   })
   lobby.subscribe((s,x)=>{if(x)console.error(x);setUp('lobby',s==='SUBSCRIBED');track()})
 }
@@ -257,9 +285,10 @@ function refresh(){if(pick&&!inConv(pick.conv).some(l=>l.state==='live'))pick=nu
 const deptOf=id=>(users.get(id)||{}).dept_id
 const devices=(kind,id)=>[...online].filter(([d,m])=>d!==DEVICE&&(kind==='dept'?deptOf(m.uid)===id:m.uid===id))
 const asked=new Map()
-function status(on){
+const phones=(kind,id)=>[...reach].filter(u=>u!==me.id&&(kind==='dept'?deptOf(u)===id:u===id))
+function status(on,ph){
   const free=on.filter(([,m])=>!m.busy).length,wait=on.filter(([,m])=>!m.full).length
-  return{on:on.length,free,wait,text:!on.length?'Offline':free?(free>1?free+' online':'Online'):'On another call'}
+  return{on:on.length,free,wait,can:wait||ph.length,text:!on.length?(ph.length?'Phone only, will be notified':'Offline'):free?(free>1?free+' online':'Online'):'On another call'}
 }
 function button(text,cls,fn,label,key){
   const b=document.createElement('button');b.type='button';b.className='b '+(cls||'');b.textContent=text;b.onclick=fn
@@ -270,23 +299,23 @@ function render(){
   const q=$('find').value.trim().toLowerCase(),rows=[]
   for(const[id,name]of depts){
     if(q&&!name.toLowerCase().includes(q))continue
-    const s=status(devices('dept',id));rows.push({kind:'dept',id,name,...s,sub:!s.on&&id===me.dept_id?'No one else online':s.text})
+    const s=status(devices('dept',id),phones('dept',id));rows.push({kind:'dept',id,name,...s,sub:!s.on&&id===me.dept_id?'No one else online':s.text})
   }
-  rows.sort((a,b)=>(b.on>0)-(a.on>0)||a.name.localeCompare(b.name))
+  rows.sort((a,b)=>(b.on>0)-(a.on>0)||(b.can>0)-(a.can>0)||a.name.localeCompare(b.name))
   if(q)for(const u of [...users.values()].filter(u=>u.id!==me.id&&(u.full_name||'').toLowerCase().includes(q)).sort((a,b)=>a.full_name.localeCompare(b.full_name)).slice(0,20)){
-    const s=status(devices('user',u.id));rows.push({kind:'user',id:u.id,name:u.full_name,...s,sub:(depts.get(u.dept_id)||'No department')+' · '+s.text})
+    const s=status(devices('user',u.id),phones('user',u.id));rows.push({kind:'user',id:u.id,name:u.full_name,...s,sub:(depts.get(u.dept_id)||'No department')+' · '+s.text})
   }
   show('pick',!!pick)
   if(pick)$('pickText').textContent=pick.mode==='transfer'?'Choose who to transfer '+pick.name+' to.':'Choose who to add to your call with '+pick.name+'.'
   const word=pick?(pick.mode==='transfer'?'Transfer':'Add'):'Call',blocked=pick?false:full()
   $('list').replaceChildren(...rows.map(r=>{
     const li=document.createElement('li'),nm=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span')
-    li.className=r.on?'':'off';nm.className='nm';b.textContent=r.name;s.textContent=r.sub;if(r.free)s.className='ok'
+    li.className=r.on||r.can?'':'off';nm.className='nm';b.textContent=r.name;s.textContent=r.sub;if(r.free)s.className='ok'
     nm.append(b,s);li.append(nm)
     if(r.on&&!r.free&&!pick){
       const done=asked.has(r.id),cb=button(done?'Request sent':'Call me back','',()=>askBack(r),'Ask '+r.name+' to call me back');cb.disabled=done;li.append(cb)
     }
-    const btn=button(word,r.free?'go':'',()=>choose(r),word+' '+r.name);btn.disabled=!r.wait||blocked;li.append(btn);return li
+    const btn=button(word,r.free?'go':'',()=>choose(r),word+' '+r.name);btn.disabled=!r.can||blocked;li.append(btn);return li
   }))
   if(!rows.length){const li=document.createElement('li');li.textContent='Nothing matches that search.';$('list').append(li)}
 }
@@ -337,19 +366,32 @@ function activate(v){active=v;route()}
 async function dial(kind,id,label,o={}){
   if(full())return
   const all=devices(kind,id),free=all.filter(([,m])=>!m.busy),devs=free.length?free:all.filter(([,m])=>!m.full)
-  if(!devs.length){say(label+' is not available right now.');refresh();return}
+  const ph=phones(kind,id)
+  if(!devs.length&&!ph.length){say(label+' is not available right now.');refresh();return}
   const c={id:crypto.randomUUID(),role:'out',state:'dialing',conv:crypto.randomUUID(),prev:active,addTo:o.addTo,early:[],
-    targets:[...new Set(devs.map(([,m])=>m.uid))],waiting:new Set(devs.map(([d])=>d)),
+    targets:[...new Set([...devs.map(([,m])=>m.uid),...ph])],waiting:new Set(devs.map(([d])=>d)),phones:new Set(ph),known:new Set(all.map(([d])=>d)),kind,to:id,
+    invite:{to:kind==='dept'?label:'',via:o.via||''},
     label,sub:o.via?'Transferred by '+o.via:kind==='dept'?'Department':depts.get(deptOf(id))||''}
   if(!convs().length)muted=false
   legs.push(c);activate(c.conv);refresh()
   try{await openMic()}catch(x){finish(c,micMessage(x));return}
   if(c.state==='over')return
-  try{await send(c.targets,'invite',{call:c.id,to:kind==='dept'?label:'',via:o.via||''})}
+  try{await send(c.targets,'invite',{call:c.id,...c.invite})}
   catch{finish(c,'The call could not be sent. Check the connection.');return}
   if(c.state!=='dialing')return
+  c.rung=true;lateInvites()
+  const ring=()=>push('ring',c.id,[...c.phones])
+  ring();c.again=setInterval(ring,PUSH_EVERY)
   tone('back')
   c.timer=setTimeout(()=>{if(c.state==='dialing'){quiet(send(c.targets,'cancel',{call:c.id}));finish(c,'No answer')}},RING_MS)
+}
+// A phone that opens the page from its notification comes online late: ring it then.
+function lateInvites(){
+  const c=legs.find(l=>l.state==='dialing'&&l.rung);if(!c)return
+  for(const[d,m]of devices(c.kind,c.to))if(!c.known.has(d)&&!m.full){
+    c.known.add(d);c.waiting.add(d);if(!c.targets.includes(m.uid))c.targets.push(m.uid)
+    quiet(send(m.uid,'invite',{call:c.id,toDevice:d,...c.invite}))
+  }
 }
 async function answer(){
   const c=ringing();if(!c)return
@@ -438,6 +480,7 @@ async function onSignal(ev,p){
   if(ev==='callback'){addBack(p,u);return}
   if(ev==='cbdone'){if(deptOf(p.from)===me.dept_id)removeBack(p.id);return}
   if(ev==='invite'){
+    if(byId(p.call))return
     if(full()){quiet(send(p.from,'busy',{call:p.call,toDevice:p.device}));log('miss',u.full_name);return}
     const c={id:p.call,role:'in',state:'ringing',early:[],peer:p.from,peerDevice:p.device,label:u.full_name,
       sub:(depts.get(u.dept_id)||'')+(p.to?' is calling '+p.to:' is calling you')+(p.via?', transferred by '+String(p.via).slice(0,80):'')}
@@ -454,13 +497,14 @@ async function onSignal(ev,p){
   // Before an answer, only invited people may respond. After it, only the connected device may.
   if(c.peerDevice?(p.device!==c.peerDevice||p.from!==c.peer):!c.targets.includes(p.from))return
   if(ev==='accept'){
-    c.peer=p.from;c.peerDevice=p.device;c.state='connecting';tone()
+    c.peer=p.from;c.peerDevice=p.device;c.state='connecting';tone();clearInterval(c.again)
+    push('taken',c.id,[...c.phones].filter(x=>x!==p.from))
     if(c.label!==u.full_name){c.sub=c.label+(c.sub.startsWith('Transferred')?' · '+c.sub:'');c.label=u.full_name}
     quiet(send(c.targets,'taken',{call:c.id,winner:p.device}));watchConnect(c);refresh()
     if(await makePc(c))await sendOffer(c)
   }else if((ev==='decline'||ev==='busy')&&c.state==='dialing'){
-    c.waiting.delete(p.device);if(ev==='busy')c.busy=true
-    if(!c.waiting.size){quiet(send(c.targets,'cancel',{call:c.id}));finish(c,c.busy?c.label+' is busy.':c.label+' declined the call.')}
+    c.waiting.delete(p.device);if(ev==='busy')c.busy=true;else c.phones.delete(p.from)
+    if(!c.waiting.size&&!c.phones.size){quiet(send(c.targets,'cancel',{call:c.id}));finish(c,c.busy?c.label+' is busy.':c.label+' declined the call.')}
   }else if(ev==='cancel'&&c.state==='ringing'){log('miss',c.label);finish(c,'')
   }else if(ev==='taken'&&c.role==='in'&&p.winner!==DEVICE&&c.state!=='live'){c.logged=true;finish(c,'Answered by someone else.')
   }else if(ev==='offer'&&c.role==='in'&&c.state!=='ringing')await takeOffer(c,p.sdp)
@@ -485,7 +529,8 @@ async function onSignal(ev,p){
 function finish(c,msg){
   if(c.state==='over')return
   const was=c.state,dur=c.t0?Date.now()-c.t0:0
-  c.state='over';clearTimeout(c.timer);clearTimeout(c.lost)
+  c.state='over';clearTimeout(c.timer);clearTimeout(c.lost);clearInterval(c.again)
+  if(was==='dialing'&&c.rung)push('missed',c.id,[...c.phones])
   if(was==='dialing'||was==='ringing'){tone();closeNote()}
   if(c.out)c.out.stop();if(c.pc)c.pc.close();if(c.el)c.el.srcObject=null
   legs=legs.filter(l=>l!==c)
@@ -527,7 +572,7 @@ function renderBacks(){
     nm.append(n,s)
     li.append(nm,button('Done','',()=>doneBack(b),'Mark '+u.full_name+' as done'),button('Call back','go',()=>{
       if(full()){say('Finish or join your current calls first.');return}
-      if(!devices('user',b.uid).some(([,m])=>!m.full)){say(u.full_name+' is offline or busy right now.');return}
+      if(!devices('user',b.uid).some(([,m])=>!m.full)&&!phones('user',b.uid).length){say(u.full_name+' is offline or busy right now.');return}
       doneBack(b);dial('user',b.uid,u.full_name)
     },'Call back '+u.full_name));return li
   }))
@@ -596,21 +641,91 @@ function beep(freqs,len,vol){
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len)
   freqs.forEach(f=>{const o=ac.createOscillator();o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+len)})
 }
-const TONES={ring:[[660,880],1,.22,2000],back:[[425],1,.15,4000],wait:[[520],.25,.1,3500],wait1:[[520,660],.35,.15,0]}
+// Loud two-tone bell in the range small speakers play best, about 2 seconds on and 0.8 off.
+function bell(ctx,out){
+  const t=ctx.currentTime,g=ctx.createGain(),c=ctx.createDynamicsCompressor();g.connect(c);c.connect(out)
+  c.threshold.value=-10;c.ratio.value=12;c.attack.value=.002
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.95,t+.01);g.gain.setValueAtTime(.95,t+2);g.gain.linearRampToValueAtTime(0,t+2.05)
+  for(const[type,mul,vol]of[['square',1,.55],['sine',2,.45]]){
+    const o=ctx.createOscillator(),v=ctx.createGain();o.type=type;v.gain.value=vol
+    for(let i=0;i<20;i++)o.frequency.setValueAtTime((i%2?1318:1047)*mul,t+i*.1025)
+    o.connect(v);v.connect(g);o.start(t);o.stop(t+2.06)
+  }
+  return c
+}
+const TONES={back:[[425],1,.15,4000],wait:[[520],.25,.1,3500],wait1:[[880,1100],.6,.3,0]}
 function tone(kind){
-  clearInterval(toneT);toneT=0
+  clearInterval(toneT);toneT=0;if(navigator.vibrate)try{navigator.vibrate(0)}catch{}
   if(gain){try{gain.disconnect()}catch{}gain=null}
   if(!kind||!ac)return
-  ac.resume();const[f,len,vol,every]=TONES[kind],go=()=>beep(f,len,vol)
+  ac.resume()
+  const[f,len,vol,every]=TONES[kind]||[0,0,0,2850]
+  const go=()=>{
+    if(kind==='ring'&&navigator.vibrate)try{navigator.vibrate([800,250,800])}catch{}
+    if(ac.state!=='running')return
+    if(kind==='ring')gain=bell(ac,ac.destination);else beep(f,len,vol)
+  }
   go();if(every)toneT=setInterval(go,every)
 }
-$('bTest').onclick=()=>{if(open().length)return;tone('ring');setTimeout(()=>{if(!open().length)tone()},1200)}
+$('bTest').onclick=async()=>{if(open().length)return;await ac.resume();tone('ring');setTimeout(()=>{if(!open().length)tone()},2300)}
 let noteN=null
 function notify(title,body){
   if(!('Notification'in window)||Notification.permission!=='granted')return
   try{noteN=new Notification(title,{body,tag:'tdmh-call',requireInteraction:true});noteN.onclick=()=>{window.focus();closeNote()}}catch{}
 }
-function closeNote(){if(noteN){noteN.close();noteN=null}}
+function closeNote(){
+  if(noteN){noteN.close();noteN=null}
+  if(sw)sw.getNotifications({tag:'tdmh-call'}).then(l=>l.forEach(n=>n.close())).catch(()=>{})
+}
+
+/* ── Phone notifications ── */
+let sw=null,reach=new Set()
+const isPhone=matchMedia('(pointer:coarse)').matches
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+const installed=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true
+async function loadReach(){
+  const{data,error}=await SB.rpc('call_reachable');if(error){console.error(error);return}
+  reach=new Set((data||[]).filter(u=>users.has(u)));render()
+}
+function push(kind,id,to){if(to.length)SB.functions.invoke('call-push',{body:{kind,call:id,to}}).then(r=>{if(r.error)console.error('push',r.error)})}
+function phoneBox(title,body,button){$('phT').textContent=title;$('phB').textContent=body;show('phGo',!!button);show('phone',true)}
+async function phoneSetup(){
+  if(!isPhone)return
+  if(isIOS&&!installed()){
+    phoneBox('Get calls while this iPhone is locked','Tap Share, then Add to Home Screen. Open TDMH Calls from the new icon, sign in there, and turn on notifications. Needs iOS 16.4 or later.');return
+  }
+  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
+    phoneBox('This browser cannot show calls while locked','Open this page in Chrome on Android, or update the iPhone to iOS 16.4 or later.');return
+  }
+  try{
+    sw=await navigator.serviceWorker.register('calls-sw.js',{scope:'calls'})
+    closeNote()
+    if(Notification.permission==='granted'){if(await pushOn())show('phone',false);else phoneBox('Call notifications are off','They could not be turned on. Check the internet, then try again.',true)}
+    else if(Notification.permission==='denied')phoneBox('Call notifications are blocked','Allow notifications for TDMH Calls in the phone settings, then open this page again.')
+    else phoneBox('Get calls while this phone is locked','A notification will show who is calling. Tap it to open this page and answer.',true)
+  }catch(x){console.error(x);phoneBox('Call notifications are off','They could not be turned on. Check the internet, then try again.',true)}
+}
+async function pushOn(){
+  try{
+    if(!sw.active)await new Promise(r=>{const w=sw.installing||sw.waiting;if(!w)return r();w.addEventListener('statechange',()=>{if(w.state==='activated')r()})})
+    const{data,error}=await SB.functions.invoke('call-push',{body:{kind:'key'}});if(error)throw error
+    const key=Uint8Array.from(atob(data.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+    const sub=await sw.pushManager.getSubscription()||await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+    const j=sub.toJSON(),r=await SB.rpc('call_push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})
+    if(r.error)throw r.error
+    return true
+  }catch(x){console.error(x);return false}
+}
+async function pushOff(){   // signing out stops this phone from ringing for the old account
+  try{const s=sw&&await sw.pushManager.getSubscription();if(s){await SB.rpc('call_push_remove',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch(x){console.error(x)}
+}
+$('phGo').onclick=async()=>{$('phGo').disabled=true;try{await Notification.requestPermission();await phoneSetup()}finally{$('phGo').disabled=false}}
+// Phones freeze a hidden page and its connection. Start fresh when it is opened again, unless in a call.
+let hidAt=0
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hidAt=Date.now();return}
+  if(isPhone&&started&&hidAt&&Date.now()-hidAt>10000&&!open().length)location.reload()
+})
 
 /* ── Recent calls: kept in this browser only ── */
 const recKey=()=>'tdmh_calls_recent_'+me.id
