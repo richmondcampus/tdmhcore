@@ -29,4 +29,13 @@ dependencies {
   // model it is running on, which hand-copied AIDL files do not.
   implementation 'com.sunmi:printerlibrary:1.0.24'
   implementation 'androidx.appcompat:appcompat:1.7.0'
+
+  // The SUNMI library asks for Kotlin 1.6, appcompat for 1.8. From Kotlin 1.8
+  // the jdk7/jdk8 pieces live inside kotlin-stdlib itself, so holding the two
+  // old artifacts at 1.8.22 — where they are empty shims — is what clears the
+  // duplicate classes.
+  constraints {
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+  }
 }
