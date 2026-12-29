@@ -6,6 +6,9 @@ on:
     paths: [ 'android-kiosk/**', '.github/workflows/android-kiosk.yml' ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,9 +29,10 @@ jobs:
       - name: Build the APK
         run: gradle --no-daemon assembleRelease
 
-      - name: Name it after the run
+      - name: Collect the APK
         run: |
           mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/tdmh-queue-kiosk.apk
           cp app/build/outputs/apk/release/app-release.apk \
              "out/tdmh-queue-kiosk-${GITHUB_RUN_NUMBER}.apk"
 
@@ -36,5 +40,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tdmh-queue-kiosk-apk
-          path: android-kiosk/out/*.apk
+          path: android-kiosk/out/tdmh-queue-kiosk-*.apk
           if-no-files-found: error
+
+      # A fixed download address, so the terminal's own browser can fetch the
+      # APK straight from the device — no unzipping, no USB stick.
+      - name: Publish it at a fixed address
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete kiosk-latest --yes --cleanup-tag || true
+          gh release create kiosk-latest out/tdmh-queue-kiosk.apk \
+            --title "TDMH Queue Kiosk (latest build)" \
+            --notes "Build ${GITHUB_RUN_NUMBER}, from ${GITHUB_SHA}. Open this page on the SUNMI terminal and tap the .apk to install."
+
