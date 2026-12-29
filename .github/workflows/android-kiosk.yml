@@ -1,0 +1,40 @@
+name: Kiosk APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths: [ 'android-kiosk/**', '.github/workflows/android-kiosk.yml' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-kiosk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Name it after the run
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk \
+             "out/tdmh-queue-kiosk-${GITHUB_RUN_NUMBER}.apk"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tdmh-queue-kiosk-apk
+          path: android-kiosk/out/*.apk
+          if-no-files-found: error

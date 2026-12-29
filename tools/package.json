@@ -1,0 +1,11 @@
+{
+  "name": "tdmh-q-precompile",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "build": "node precompile.js ../q.src.html ../q.html" },
+  "dependencies": {
+    "@babel/core": "7.26.0",
+    "@babel/preset-env": "7.26.0",
+    "@babel/preset-react": "7.26.3"
+  }
+}

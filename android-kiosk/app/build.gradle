@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+
+android {
+  namespace 'io.tdmhcore.kiosk'
+  compileSdk 34
+
+  defaultConfig {
+    applicationId "io.tdmhcore.kiosk"
+    minSdk 24                 // SUNMI T2s runs Android 9 (API 28)
+    targetSdk 34
+    versionCode 1
+    versionName "1.0"
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled false
+      signingConfig signingConfigs.debug   // sideloaded in-house; no Play Store
+    }
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+dependencies {
+  // SUNMI's own printer library. It picks the right AIDL interface for the
+  // model it is running on, which hand-copied AIDL files do not.
+  implementation 'com.sunmi:printerlibrary:1.0.24'
+  implementation 'androidx.appcompat:appcompat:1.7.0'
+}
