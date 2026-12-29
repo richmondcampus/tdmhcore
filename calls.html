@@ -639,8 +639,8 @@ $('bAccept').onclick=answer
 $('bEnd').onclick=()=>{const r=ringing();if(r)drop(r)}
 addEventListener('beforeunload',e=>{if(open().some(l=>l.state==='live'))e.preventDefault()})
 
-/* ── TDMH Calls Chrome extension: shows the ringing call over other programs ── */
-let extOn=false
+/* ── TDMH Calls desktop app or Chrome extension: shows the ringing call over other programs ── */
+let extOn=false,extRings=false   // extRings: the desktop app plays the ring itself, on the speaker chosen there
 function tellExt(){
   if(!extOn)return
   const r=ringing()
@@ -650,7 +650,7 @@ function tellExt(){
 addEventListener('message',e=>{
   if(e.source!==window||e.origin!==location.origin||!e.data)return
   const d=e.data,r=ringing()
-  if(d.tdmhCalls==='hello'){extOn=true;tellExt()}
+  if(d.tdmhCalls==='hello'){extOn=true;extRings=!!d.rings;tellExt()}
   else if(d.tdmhCalls==='answer'&&r&&r.id===d.id)answer()
   else if(d.tdmhCalls==='decline'&&r&&r.id===d.id)drop(r)
 })
@@ -679,7 +679,7 @@ function tone(kind){
   clearInterval(toneT);toneT=0;if(navigator.vibrate)try{navigator.vibrate(0)}catch{}
   if(gain){try{gain.disconnect()}catch{}gain=null}
   if(ringEl){ringEl.pause();ringEl.currentTime=0}
-  if(!kind||!ac)return
+  if(!kind||!ac||kind==='ring'&&extRings)return
   if(kind==='ring'&&ringEl&&standWant&&standing()){ringEl.play().catch(x=>console.error(x));toneT=setInterval(()=>{if(navigator.vibrate)try{navigator.vibrate([800,250,800])}catch{}},2850);return}
   ac.resume()
   const[f,len,vol,every]=TONES[kind]||[0,0,0,2850]
@@ -694,7 +694,7 @@ $('bTest').onclick=async()=>{if(open().length)return;await ac.resume();tone('rin
 let noteN=null
 function notify(title,body){
   if(!('Notification'in window)||Notification.permission!=='granted')return
-  try{noteN=new Notification(title,{body,tag:'tdmh-call',requireInteraction:true});noteN.onclick=()=>{window.focus();closeNote()}}catch{}
+  try{noteN=new Notification(title,{body,tag:'tdmh-call',requireInteraction:true});noteN.onclick=()=>{window.focus();if(extOn)postMessage({tdmhCalls:'show'},location.origin);closeNote()}}catch{}
 }
 function closeNote(){
   if(noteN){noteN.close();noteN=null}
