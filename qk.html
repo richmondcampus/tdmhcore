@@ -683,6 +683,23 @@ html[data-theme="dark"] .kio-logo{filter:brightness(0) invert(1)}
 .ticket-n{font-family:Archivo;font-weight:900;font-size:76px;line-height:1;letter-spacing:-.035em;
           margin:10px 0 4px}
 
+/* kiosk — the on-screen number pad (the terminal has no keyboard) */
+.kp-num{font-family:Archivo;font-weight:800;font-size:31px;letter-spacing:.02em;text-align:center;
+        padding:13px 10px;margin:13px 0 11px;background:var(--paper);border-radius:12px;min-height:60px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kp-k{font-size:25px;font-weight:700;padding:15px 0;border-radius:12px;border:1.5px solid var(--line);
+      background:var(--surf-2);color:var(--text)}
+.kp-k:active{background:var(--indigo-wash);border-color:var(--indigo);transform:scale(.97)}
+.kp-x{font-size:20px;color:var(--muted)}
+.kp-ok{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;margin-top:13px;
+       padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--surf-2);
+       color:var(--muted);font-size:12.2px;line-height:1.45}
+.kp-ok.on{border-color:var(--green,#13802a);background:var(--green-wash,#e6f4e9);color:var(--text)}
+.kp-box{flex:none;width:21px;height:21px;border-radius:6px;border:2px solid var(--line);
+        display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;
+        color:var(--green,#13802a);background:#fff}
+.kp-ok.on .kp-box{border-color:var(--green,#13802a)}
+
 @media(max-width:860px){
   .rail{width:60px}.rail-name,.rail-sub,.nav span,.who-n,.who-r,.nav-head{display:none}
   .nav{justify-content:center;padding:11px}.who{justify-content:center;padding:6px}
@@ -2492,22 +2509,61 @@ const printSlip = (t, svc) => {
 };
 function Kiosk() {
   var _tk$service, _tk$service2, _tk$service3;
+  const code = new URLSearchParams(location.search).get('kiosk') || '1';
+  const [kiosk, setKiosk] = useState(null);
   const [svcs, setSvcs] = useState([]);
   const [tk, setTk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [now, setNow] = useState(new Date());
+
+  /* the optional "text me" step, after the number is already printed */
+  const [step, setStep] = useState(''); // '' | 'ask' | 'keys' | 'sent'
+  const [mob, setMob] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [sending, setSending] = useState(false);
+  const closeT = useRef(null);
   useEffect(() => {
-    sb.from('services').select('id,code,name,name_fil,color').eq('is_active', true).eq('show_on_kiosk', true).order('sort_order').then(({
-      data
-    }) => setSvcs(data || []));
+    ;
+    (async () => {
+      // a kiosk may be set up to show only some of the services
+      const {
+        data: k
+      } = await sb.from('kiosks').select('id,name,all_services,ask_mobile').eq('code', code).eq('is_active', true).maybeSingle();
+      setKiosk(k || null);
+      let q = sb.from('services').select('id,code,name,name_fil,color').eq('is_active', true).eq('show_on_kiosk', true).order('sort_order');
+      if (k && !k.all_services) {
+        const {
+          data: picks
+        } = await sb.from('kiosk_services').select('service_id').eq('kiosk_id', k.id);
+        const ids = (picks || []).map(p => p.service_id);
+        if (!ids.length) {
+          setSvcs([]);
+          return;
+        }
+        q = q.in('id', ids);
+      }
+      const {
+        data
+      } = await q;
+      setSvcs(data || []);
+    })();
     sb.from('settings').select('kiosk_note').eq('id', 1).maybeSingle().then(({
       data
     }) => setNote((data === null || data === void 0 ? void 0 : data.kiosk_note) || ''));
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [code]);
+  const closeTicket = () => {
+    clearTimeout(closeT.current);
+    setTk(null);
+    setStep('');
+    setMob('');
+    setAgree(false);
+  };
+  const holdOpen = () => clearTimeout(closeT.current); // they are typing; stop the countdown
+
   const take = async svc => {
     if (busy) return;
     setBusy(true);
@@ -2529,8 +2585,36 @@ function Kiosk() {
       service: svc
     });
     printSlip(data, svc);
-    setTimeout(() => setTk(null), 14000);
+    setStep(kiosk && kiosk.ask_mobile === false ? '' : 'ask');
+    setMob('');
+    setAgree(false);
+    clearTimeout(closeT.current);
+    closeT.current = setTimeout(closeTicket, 20000);
   };
+  const key = d => {
+    holdOpen();
+    if (d === 'del') return setMob(m => m.slice(0, -1));
+    setMob(m => m.length >= 11 ? m : m + d);
+  };
+  const sendMobile = async () => {
+    if (!agree || mob.length < 11 || sending) return;
+    setSending(true);
+    const {
+      data,
+      error
+    } = await sb.rpc('attach_mobile', {
+      p_ticket_id: tk.id,
+      p_mobile: mob
+    });
+    setSending(false);
+    if (error || data === false) {
+      setStep('bad');
+      return;
+    }
+    setStep('sent');
+    closeT.current = setTimeout(closeTicket, 7000);
+  };
+  const pretty = m => m.replace(/^(\d{0,4})(\d{0,3})(\d{0,4}).*$/, (_, a, b, c) => [a, b, c].filter(Boolean).join(' '));
   return /*#__PURE__*/React.createElement("div", {
     className: "kio"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2589,11 +2673,17 @@ function Kiosk() {
     onClick: () => setMsg('')
   }, "OK"))), tk && /*#__PURE__*/React.createElement("div", {
     className: "ticket",
-    onClick: () => setTk(null)
+    onClick: closeTicket
   }, /*#__PURE__*/React.createElement("div", {
     className: "ticket-c",
-    onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("div", {
+    onClick: e => {
+      e.stopPropagation();
+      holdOpen();
+    },
+    style: step === 'keys' ? {
+      maxWidth: 430
+    } : null
+  }, step !== 'keys' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 12.5,
       fontWeight: 700,
@@ -2618,7 +2708,117 @@ function Kiosk() {
       fontSize: 13,
       color: 'var(--muted)'
     }
-  }, note), /*#__PURE__*/React.createElement("div", {
+  }, note)), step === 'ask' && /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-lg b-full",
+    style: {
+      marginTop: 14
+    },
+    onClick: () => {
+      holdOpen();
+      setStep('keys');
+    }
+  }, "Gusto n'yo bang ma-text kapag malapit na?"), step === 'keys' && /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: 'left'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 17,
+      fontWeight: 800,
+      textAlign: 'center'
+    }
+  }, "Numero ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: 'var(--indigo)'
+    }
+  }, tk.number)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: 'var(--muted)',
+      textAlign: 'center',
+      marginTop: 2
+    }
+  }, "Tetext namin kayo kapag wala nang tatlong nauuna."), /*#__PURE__*/React.createElement("div", {
+    className: "kp-num"
+  }, pretty(mob) || /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: 'var(--faint)'
+    }
+  }, "0917 123 4567")), /*#__PURE__*/React.createElement("div", {
+    className: "kp"
+  }, ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => /*#__PURE__*/React.createElement("button", {
+    key: d,
+    className: "kp-k",
+    onClick: () => key(d)
+  }, d)), /*#__PURE__*/React.createElement("button", {
+    className: "kp-k kp-x",
+    onClick: () => {
+      holdOpen();
+      setMob('');
+    }
+  }, "C"), /*#__PURE__*/React.createElement("button", {
+    className: "kp-k",
+    onClick: () => key('0')
+  }, "0"), /*#__PURE__*/React.createElement("button", {
+    className: "kp-k kp-x",
+    onClick: () => key('del')
+  }, "\u2190")), /*#__PURE__*/React.createElement("button", {
+    className: 'kp-ok ' + (agree ? 'on' : ''),
+    onClick: () => {
+      holdOpen();
+      setAgree(a => !a);
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "kp-box"
+  }, agree ? '✓' : ''), /*#__PURE__*/React.createElement("span", null, "Pumapayag ako na gamitin ng Taytay Doctors Multispecialty Hospital ang aking numero ", /*#__PURE__*/React.createElement("b", null, "para lamang sa abiso ng pilang ito"), ". Buburahin ito kasabay ng tala ng pila at hindi ibibigay kaninuman. (RA 10173 \u2014 Data Privacy Act)")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 9,
+      marginTop: 14
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-lg",
+    style: {
+      flex: 1
+    },
+    onClick: closeTicket
+  }, "Huwag na"), /*#__PURE__*/React.createElement("button", {
+    className: "btn b-pri b-lg",
+    style: {
+      flex: 1.3
+    },
+    disabled: !agree || mob.length < 11 || sending,
+    onClick: sendMobile
+  }, sending ? 'Sandali…' : 'Ipadala'))), step === 'sent' && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 15,
+      padding: '13px 14px',
+      background: 'var(--green-wash,#e6f4e9)',
+      borderRadius: 11,
+      fontSize: 14,
+      fontWeight: 600,
+      color: 'var(--green,#13802a)'
+    }
+  }, "Salamat! Tetext namin kayo sa ", pretty(mob), " kapag malapit na."), step === 'bad' && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 15,
+      padding: '13px 14px',
+      background: '#fdf4d8',
+      borderRadius: 11,
+      fontSize: 14,
+      fontWeight: 600,
+      color: '#9a7510'
+    }
+  }, "Hindi tanggap ang numero. Mangyaring magsimula sa 09 at 11 ang bilang.", /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-sm b-full",
+    style: {
+      marginTop: 10
+    },
+    onClick: () => {
+      holdOpen();
+      setStep('keys');
+    }
+  }, "Subukan ulit")), step !== 'keys' && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 12,
       color: 'var(--faint)',
@@ -2630,12 +2830,12 @@ function Kiosk() {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true
-  })), /*#__PURE__*/React.createElement("button", {
+  })), step !== 'keys' && /*#__PURE__*/React.createElement("button", {
     className: "btn b-pri b-lg b-full",
     style: {
       marginTop: 17
     },
-    onClick: () => setTk(null)
+    onClick: closeTicket
   }, "Thank you"))));
 }
 
@@ -5484,6 +5684,466 @@ function Windows() {
 }
 
 /* ════════════════════════════════════════════════════════════
+   ADMIN — kiosks
+   ════════════════════════════════════════════════════════════ */
+function Kiosks() {
+  var _ed$name, _ed$code;
+  const toast = useToast();
+  const [rows, setRows] = useState([]);
+  const [svcs, setSvcs] = useState([]);
+  const [sel, setSel] = useState(null);
+  const [mine, setMine] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const [nk, setNk] = useState({
+    code: '',
+    name: ''
+  });
+  const [ed, setEd] = useState(null);
+  const load = async keep => {
+    const [{
+      data: k
+    }, {
+      data: s
+    }] = await Promise.all([sb.from('kiosks').select('*').order('sort_order'), sb.from('services').select('id,code,name,color').eq('is_active', true).order('sort_order')]);
+    setRows(k || []);
+    setSvcs(s || []);
+    const pick = keep ? (k || []).find(x => x.id === keep) : sel ? (k || []).find(x => x.id === sel.id) : k === null || k === void 0 ? void 0 : k[0];
+    setSel(pick || null);
+  };
+  useEffect(() => {
+    load();
+  }, []);
+  useEffect(() => {
+    if (!sel) return;
+    setEd(null);
+    sb.from('kiosk_services').select('service_id').eq('kiosk_id', sel.id).then(({
+      data
+    }) => setMine((data || []).map(r => r.service_id)));
+  }, [sel === null || sel === void 0 ? void 0 : sel.id]);
+  const patch = async p => {
+    const {
+      error
+    } = await sb.from('kiosks').update(p).eq('id', sel.id);
+    if (error) return toast(error.message, 'err');
+    await load(sel.id);
+  };
+  const toggleSvc = async id => {
+    const has = mine.includes(id);
+    setMine(p => has ? p.filter(x => x !== id) : [...p, id]);
+    const {
+      error
+    } = has ? await sb.from('kiosk_services').delete().eq('kiosk_id', sel.id).eq('service_id', id) : await sb.from('kiosk_services').insert({
+      kiosk_id: sel.id,
+      service_id: id
+    });
+    if (error) {
+      toast(error.message, 'err');
+      setMine(p => has ? [...p, id] : p.filter(x => x !== id));
+    }
+  };
+  const add = async e => {
+    e.preventDefault();
+    const code = nk.code.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
+    if (!code || !nk.name.trim()) return;
+    const {
+      data,
+      error
+    } = await sb.from('kiosks').insert({
+      code,
+      name: nk.name.trim(),
+      sort_order: (rows.length + 1) * 10
+    }).select().single();
+    if (error) return toast(/duplicate/i.test(error.message) ? 'That code is already used.' : error.message, 'err');
+    setNk({
+      code: '',
+      name: ''
+    });
+    setAdding(false);
+    await load(data.id);
+    toast('Added', 'ok');
+  };
+  const url = k => location.origin + location.pathname + '?kiosk=' + k.code;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      height: '100vh',
+      overflow: 'hidden'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 278,
+      flexShrink: 0,
+      background: 'var(--card)',
+      borderRight: '1px solid var(--line)',
+      display: 'flex',
+      flexDirection: 'column'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: '15px 16px',
+      borderBottom: '1px solid var(--line-2)'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 800,
+      fontSize: 14.5
+    }
+  }, "Kiosks"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: 'var(--muted)'
+    }
+  }, rows.length, " total")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      overflowY: 'auto',
+      padding: 5
+    }
+  }, rows.map(k => /*#__PURE__*/React.createElement("button", {
+    key: k.id,
+    onClick: () => setSel(k),
+    style: {
+      display: 'block',
+      width: '100%',
+      padding: '9px 11px',
+      borderRadius: 9,
+      textAlign: 'left',
+      background: (sel === null || sel === void 0 ? void 0 : sel.id) === k.id ? 'var(--indigo-wash)' : 'transparent',
+      color: (sel === null || sel === void 0 ? void 0 : sel.id) === k.id ? 'var(--indigo)' : 'var(--text)',
+      fontWeight: (sel === null || sel === void 0 ? void 0 : sel.id) === k.id ? 600 : 500,
+      fontSize: 13.5,
+      opacity: k.is_active ? 1 : .45
+    }
+  }, k.name, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: 'var(--muted)',
+      fontWeight: 500
+    }
+  }, "?kiosk=", k.code)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 10,
+      borderTop: '1px solid var(--line-2)'
+    }
+  }, adding ? /*#__PURE__*/React.createElement("form", {
+    onSubmit: add,
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 6
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "inp",
+    style: {
+      fontSize: 13
+    },
+    autoFocus: true,
+    placeholder: "Name, e.g. OPD lobby",
+    value: nk.name,
+    onChange: e => setNk(v => ({
+      ...v,
+      name: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "inp",
+    style: {
+      fontSize: 13
+    },
+    placeholder: "Code for the address, e.g. opd",
+    value: nk.code,
+    onChange: e => setNk(v => ({
+      ...v,
+      code: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 5
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn b-pri b-sm",
+    style: {
+      flex: 1
+    }
+  }, "Add"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "btn b-out b-sm b-ico",
+    onClick: () => setAdding(false)
+  }, /*#__PURE__*/React.createElement(Ico, {
+    n: "x",
+    s: 14
+  })))) : /*#__PURE__*/React.createElement("button", {
+    className: "btn b-pri b-full b-sm",
+    onClick: () => setAdding(true)
+  }, /*#__PURE__*/React.createElement(Ico, {
+    n: "plus",
+    s: 14
+  }), "New kiosk"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      overflowY: 'auto',
+      padding: 24
+    }
+  }, !sel ? /*#__PURE__*/React.createElement("div", {
+    className: "empty",
+    style: {
+      paddingTop: 80
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "empty-t"
+  }, "Choose a kiosk")) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 620,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 13
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "h1",
+    style: {
+      fontSize: 18
+    }
+  }, sel.name), /*#__PURE__*/React.createElement("p", {
+    className: "sub"
+  }, "Open this address on that terminal")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 7
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-sm",
+    onClick: () => patch({
+      is_active: !sel.is_active
+    })
+  }, sel.is_active ? 'Turn off' : 'Turn on'), /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-sm",
+    style: {
+      color: 'var(--red)'
+    },
+    onClick: async () => {
+      if (!confirm(`Delete "${sel.name}"?`)) return;
+      const {
+        error
+      } = await sb.from('kiosks').delete().eq('id', sel.id);
+      if (error) return toast(error.message, 'err');
+      setSel(null);
+      load();
+      toast('Deleted', 'ok');
+    }
+  }, /*#__PURE__*/React.createElement(Ico, {
+    n: "trash",
+    s: 14
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      padding: 17
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "lbl"
+  }, "Address for this kiosk"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 8,
+      alignItems: 'center'
+    }
+  }, /*#__PURE__*/React.createElement("code", {
+    style: {
+      flex: 1,
+      fontSize: 13,
+      background: 'var(--paper)',
+      padding: '10px 12px',
+      borderRadius: 9,
+      overflowX: 'auto',
+      whiteSpace: 'nowrap'
+    }
+  }, url(sel)), /*#__PURE__*/React.createElement("button", {
+    className: "btn b-out b-sm",
+    onClick: () => {
+      var _navigator$clipboard;
+      (_navigator$clipboard = navigator.clipboard) === null || _navigator$clipboard === void 0 || _navigator$clipboard.writeText(url(sel));
+      toast('Copied', 'ok');
+    }
+  }, "Copy")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr',
+      gap: 12,
+      marginTop: 13
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "lbl"
+  }, "Name"), /*#__PURE__*/React.createElement("input", {
+    className: "inp",
+    value: (_ed$name = ed === null || ed === void 0 ? void 0 : ed.name) !== null && _ed$name !== void 0 ? _ed$name : sel.name,
+    onChange: e => setEd(v => {
+      var _v$code;
+      return {
+        name: e.target.value,
+        code: (_v$code = v === null || v === void 0 ? void 0 : v.code) !== null && _v$code !== void 0 ? _v$code : sel.code
+      };
+    })
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "lbl"
+  }, "Code"), /*#__PURE__*/React.createElement("input", {
+    className: "inp",
+    value: (_ed$code = ed === null || ed === void 0 ? void 0 : ed.code) !== null && _ed$code !== void 0 ? _ed$code : sel.code,
+    onChange: e => setEd(v => {
+      var _v$name;
+      return {
+        name: (_v$name = v === null || v === void 0 ? void 0 : v.name) !== null && _v$name !== void 0 ? _v$name : sel.name,
+        code: e.target.value
+      };
+    })
+  }))), ed && /*#__PURE__*/React.createElement("button", {
+    className: "btn b-pri b-sm",
+    style: {
+      marginTop: 12
+    },
+    onClick: async () => {
+      const code = ed.code.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
+      if (!code || !ed.name.trim()) return;
+      const {
+        error
+      } = await sb.from('kiosks').update({
+        name: ed.name.trim(),
+        code
+      }).eq('id', sel.id);
+      if (error) return toast(/duplicate/i.test(error.message) ? 'That code is already used.' : error.message, 'err');
+      setEd(null);
+      await load(sel.id);
+      toast('Saved', 'ok');
+    }
+  }, /*#__PURE__*/React.createElement(Ico, {
+    n: "check",
+    s: 14
+  }), "Save")), /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      padding: 17
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: 'flex',
+      gap: 11,
+      alignItems: 'flex-start',
+      cursor: 'pointer'
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: sel.ask_mobile,
+    onChange: () => patch({
+      ask_mobile: !sel.ask_mobile
+    }),
+    style: {
+      width: 15,
+      height: 15,
+      marginTop: 2,
+      accentColor: 'var(--indigo)'
+    }
+  }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", {
+    style: {
+      fontSize: 13.5
+    }
+  }, "Offer to text the patient"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: 'var(--muted)',
+      marginTop: 2
+    }
+  }, "After the ticket prints, the patient may type a mobile number and accept the privacy notice. They are texted once, when fewer than three are still ahead.")))), /*#__PURE__*/React.createElement("div", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "card-t"
+  }, "Services on this kiosk"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: 'var(--muted)'
+    }
+  }, sel.all_services ? 'all' : mine.length + ' selected')), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: '10px 14px',
+      borderBottom: '1px solid var(--line-2)'
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: 'flex',
+      gap: 11,
+      alignItems: 'center',
+      cursor: 'pointer',
+      fontSize: 13.5
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: sel.all_services,
+    onChange: () => patch({
+      all_services: !sel.all_services
+    }),
+    style: {
+      width: 15,
+      height: 15,
+      accentColor: 'var(--indigo)'
+    }
+  }), /*#__PURE__*/React.createElement("span", null, "Show every service that is on the kiosk"))), !sel.all_services && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 7,
+      maxHeight: 300,
+      overflowY: 'auto'
+    }
+  }, svcs.map(s => /*#__PURE__*/React.createElement("label", {
+    key: s.id,
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 11,
+      padding: '8px 10px',
+      borderRadius: 9,
+      cursor: 'pointer',
+      background: mine.includes(s.id) ? 'var(--indigo-wash)' : 'transparent'
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 9,
+      fontSize: 13.5,
+      fontWeight: mine.includes(s.id) ? 600 : 500
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: '50%',
+      background: s.color
+    }
+  }), s.name), /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: mine.includes(s.id),
+    onChange: () => toggleSvc(s.id),
+    style: {
+      width: 15,
+      height: 15,
+      accentColor: 'var(--indigo)'
+    }
+  }))), mine.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: '10px 12px',
+      fontSize: 12.5,
+      color: 'var(--gold,#9a7510)'
+    }
+  }, "Nothing chosen \u2014 this kiosk will show no services at all."))))));
+}
+
+/* ════════════════════════════════════════════════════════════
    ADMIN — TV displays
    ════════════════════════════════════════════════════════════ */
 function Displays() {
@@ -5754,8 +6414,8 @@ function Displays() {
   }, url(sel.slug)), /*#__PURE__*/React.createElement("button", {
     className: "btn b-out b-sm",
     onClick: () => {
-      var _navigator$clipboard;
-      (_navigator$clipboard = navigator.clipboard) === null || _navigator$clipboard === void 0 || _navigator$clipboard.writeText(url(sel.slug));
+      var _navigator$clipboard2;
+      (_navigator$clipboard2 = navigator.clipboard) === null || _navigator$clipboard2 === void 0 || _navigator$clipboard2.writeText(url(sel.slug));
       toast('Link copied', 'ok');
     }
   }, "Copy"), /*#__PURE__*/React.createElement("button", {
@@ -9110,6 +9770,7 @@ function Shell() {
     services: /*#__PURE__*/React.createElement(Services, null),
     windows: /*#__PURE__*/React.createElement(Windows, null),
     displays: /*#__PURE__*/React.createElement(Displays, null),
+    kiosks: /*#__PURE__*/React.createElement(Kiosks, null),
     settings: /*#__PURE__*/React.createElement(Settings, null)
   } : {
     workspace: /*#__PURE__*/React.createElement(Counter, {
@@ -9123,6 +9784,7 @@ function Shell() {
     services: 'branches',
     windows: 'branches',
     displays: 'branches',
+    kiosks: 'branches',
     procedures: 'apps',
     categories: 'apps'
   }[page] || page;
@@ -9232,8 +9894,10 @@ function useBranchCounts() {
       }, {
         data: d
       }, {
+        data: k
+      }, {
         data: cfg
-      }] = await Promise.all([sb.from('profiles').select('role,is_active'), sb.from('services').select('is_active'), sb.from('windows').select('is_active'), sb.from('displays').select('id'), sb.from('settings').select('*').eq('id', 1).maybeSingle()]);
+      }] = await Promise.all([sb.from('profiles').select('role,is_active'), sb.from('services').select('is_active'), sb.from('windows').select('is_active'), sb.from('displays').select('id'), sb.from('kiosks').select('is_active'), sb.from('settings').select('*').eq('id', 1).maybeSingle()]);
       const act = x => (x || []).filter(r => r.is_active).length;
       setC({
         staff: (p || []).filter(r => r.is_active && r.role === 'staff').length,
@@ -9244,6 +9908,7 @@ function useBranchCounts() {
         winOn: act(w),
         winOff: (w || []).length - act(w),
         tvs: (d || []).length,
+        kiosks: act(k),
         cfg: cfg || {}
       });
     })();
@@ -9503,7 +10168,7 @@ function BranchDetail() {
     className: "wrap"
   }, /*#__PURE__*/React.createElement("div", {
     className: "kx-grid3"
-  }, tile('teams', 'Team', 'Manage your branch employees’ accounts', [['Staff', c.staff], ['Managers', c.mgr]], 'users'), tile('services', 'Services', 'Manage the services your branch offers', [['Active services', c.svcOn], ['Disabled services', c.svcOff]], 'board'), tile('windows', 'Windows', 'Set up windows for your services', [['Active windows', c.winOn], ['Disabled windows', c.winOff]], 'desk')), /*#__PURE__*/React.createElement("div", {
+  }, tile('teams', 'Team', 'Manage your branch employees’ accounts', [['Staff', c.staff], ['Managers', c.mgr]], 'users'), tile('services', 'Services', 'Manage the services your branch offers', [['Active services', c.svcOn], ['Disabled services', c.svcOff]], 'board'), tile('windows', 'Windows', 'Set up windows for your services', [['Active windows', c.winOn], ['Disabled windows', c.winOff]], 'desk'), tile('kiosks', 'Kiosks', 'Choose what each touchscreen offers', [['Active kiosks', c.kiosks]], 'kiosk')), /*#__PURE__*/React.createElement("div", {
     className: "kx-grid3",
     style: {
       marginTop: 14,
@@ -9805,7 +10470,8 @@ function Root() {
   if (tv !== null) return /*#__PURE__*/React.createElement(TV, {
     slug: tv || 'main'
   });
-  if (p.get('kiosk') === '1') return /*#__PURE__*/React.createElement(Kiosk, null);
+  const kio = p.get('kiosk'); // ?kiosk=1 or ?kiosk=<a kiosk's code>
+  if (kio !== null && kio !== '') return /*#__PURE__*/React.createElement(Kiosk, null);
   document.body.classList.add('core');
   return /*#__PURE__*/React.createElement(Shell, null);
 }
