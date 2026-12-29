@@ -255,11 +255,43 @@ async function start(auto){
 function soundHint(){show('mute',started&&ac.state!=='running'&&!(isPhone&&standWant))}
 for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume();if(e!=='keydown'&&standWant&&quiet0&&!holding()&&!open().length)standOn()},true)
 const up={lobby:false,inbox:false}
-function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox));tellExt()}
+let netT=0
+function setUp(k,v){
+  up[k]=v;tellExt()
+  if(up.lobby&&up.inbox){clearTimeout(netT);netT=0;show('net',false);return}
+  // A short drop repairs itself, so warn only if it lasts.
+  const warn=()=>{netT=0;$('net').textContent=up.inbox?'Reconnecting. You can call, but others may see you as offline.':'Connection lost. Calls will not come in until it reconnects.';show('net',!(up.lobby&&up.inbox))}
+  if(!$('net').hidden)warn();else netT=netT||setTimeout(warn,4000)
+}
+// Joins a channel and joins it again if the server closes it. The library does not do that by itself.
+const joins={}
+function join(k,make){
+  const j=joins[k]={make,since:Date.now(),tries:joins[k]?joins[k].tries+1:0},ch=make();j.ch=ch
+  ch.subscribe((st,x)=>{
+    if(joins[k]!==j||j.over)return
+    if(x)console.warn(k,st,x)
+    const ok=st==='SUBSCRIBED'
+    j.since=ok?0:j.since||Date.now()
+    if(ok){j.tries=0;if(k==='lobby')lastTrack=''}
+    setUp(k,ok)
+    if(ok&&k==='lobby')track()
+    if(st==='CLOSED')setTimeout(()=>rejoin(k,j),Math.min(1500*2**j.tries,20000))
+  })
+}
+async function rejoin(k,j){
+  if(joins[k]!==j||j.over)return
+  j.over=true
+  // A closed channel is already gone. One that is only stuck must be fully removed first, or the library hands it back.
+  if(SB.getChannels().includes(j.ch))try{await SB.removeChannel(j.ch)}catch(x){console.warn(x)}
+  if(joins[k]===j)join(k,j.make)
+}
+setInterval(()=>{for(const k in joins){const j=joins[k];if(j.since&&Date.now()-j.since>25000)rejoin(k,j)}},5000)
 function connect(){
+  join('inbox',()=>{
   inbox=SB.channel('call:user:'+me.id,{config:{private:true}})
   inbox.on('broadcast',{event:'*'},m=>{Promise.resolve(onSignal(m.event,m.payload)).catch(x=>{console.error(x)})})
-  inbox.subscribe((s,x)=>{if(x)console.error(x);setUp('inbox',s==='SUBSCRIBED')})
+  return inbox})
+  join('lobby',()=>{
   lobby=SB.channel('call:lobby',{config:{private:true,presence:{key:DEVICE}}})
   lobby.on('presence',{event:'sync'},()=>{
     online=new Map()
@@ -268,7 +300,7 @@ function connect(){
     }
     lateInvites();render()
   })
-  lobby.subscribe((s,x)=>{if(x)console.error(x);setUp('lobby',s==='SUBSCRIBED');track()})
+  return lobby})
 }
 
 /* ── Calls: a "leg" is one connection to one device. Legs with the same conv are heard together. ── */
@@ -281,7 +313,19 @@ const ringing=()=>legs.find(l=>l.state==='ringing')
 const pending=()=>open().some(l=>l.state==='dialing'||l.state==='ringing'||l.state==='connecting')
 const full=()=>convs().length>1||pending()
 const byId=id=>open().find(l=>l.id===id)
-function track(){if(up.lobby)lobby.track({uid:me.id,busy:open().length>0,full:full()})}
+// The server closes the lobby for anyone who updates their status more than 5 times in 30 seconds,
+// so send only real changes, joined together, at most 4 times in that period.
+let lastTrack='',trackT=0,trackAt=[]
+function track(){
+  if(trackT||!up.lobby)return
+  const now=Date.now();trackAt=trackAt.filter(t=>now-t<31000)
+  trackT=setTimeout(()=>{
+    trackT=0;if(!up.lobby)return
+    const p={uid:me.id,busy:open().length>0,full:convs().length>1},k=JSON.stringify(p)
+    if(k===lastTrack)return
+    lastTrack=k;trackAt.push(Date.now());lobby.track(p)
+  },trackAt.length>=4?31000-(now-trackAt[0]):lastTrack?700:0)
+}
 function say(m){note=m;clearTimeout(noteT);noteT=setTimeout(()=>{note='';dock()},m.length>40?7000:3500);dock()}
 function refresh(){if(pick&&!inConv(pick.conv).some(l=>l.state==='live'))pick=null;standSync();dock();render();track()}
 
