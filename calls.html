@@ -292,7 +292,7 @@ const asked=new Map()
 const phones=(kind,id)=>[...reach].filter(u=>u!==me.id&&(kind==='dept'?deptOf(u)===id:u===id))
 function status(on,ph){
   const free=on.filter(([,m])=>!m.busy).length,wait=on.filter(([,m])=>!m.full).length
-  return{on:on.length,free,wait,can:wait||ph.length,text:!on.length?(ph.length?'Phone only, will be notified':'Offline'):free?(free>1?free+' online':'Online'):'On another call'}
+  return{on:on.length,free,wait,phone:!on.length&&ph.length>0,can:wait||ph.length,text:!on.length?(ph.length?'Available, phone will ring':'Offline'):free?(free>1?free+' online':'Online'):'On another call'}
 }
 function button(text,cls,fn,label,key){
   const b=document.createElement('button');b.type='button';b.className='b '+(cls||'');b.textContent=text;b.onclick=fn
@@ -303,7 +303,7 @@ function render(){
   const q=$('find').value.trim().toLowerCase(),rows=[]
   for(const[id,name]of depts){
     if(q&&!name.toLowerCase().includes(q))continue
-    const s=status(devices('dept',id),phones('dept',id));rows.push({kind:'dept',id,name,...s,sub:!s.on&&id===me.dept_id?'No one else online':s.text})
+    const s=status(devices('dept',id),phones('dept',id));rows.push({kind:'dept',id,name,...s,sub:!s.on&&!s.can&&id===me.dept_id?'No one else online':s.text})
   }
   rows.sort((a,b)=>(b.on>0)-(a.on>0)||(b.can>0)-(a.can>0)||a.name.localeCompare(b.name))
   if(q)for(const u of [...users.values()].filter(u=>u.id!==me.id&&(u.full_name||'').toLowerCase().includes(q)).sort((a,b)=>a.full_name.localeCompare(b.full_name)).slice(0,20)){
@@ -314,12 +314,12 @@ function render(){
   const word=pick?(pick.mode==='transfer'?'Transfer':'Add'):'Call',blocked=pick?false:full()
   $('list').replaceChildren(...rows.map(r=>{
     const li=document.createElement('li'),nm=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span')
-    li.className=r.on||r.can?'':'off';nm.className='nm';b.textContent=r.name;s.textContent=r.sub;if(r.free)s.className='ok'
+    li.className=r.on||r.can?'':'off';nm.className='nm';b.textContent=r.name;s.textContent=r.sub;if(r.free||r.phone)s.className='ok'
     nm.append(b,s);li.append(nm)
     if(r.on&&!r.free&&!pick){
       const done=asked.has(r.id),cb=button(done?'Request sent':'Call me back','',()=>askBack(r),'Ask '+r.name+' to call me back');cb.disabled=done;li.append(cb)
     }
-    const btn=button(word,r.free?'go':'',()=>choose(r),word+' '+r.name);btn.disabled=!r.can||blocked;li.append(btn);return li
+    const btn=button(word,r.free||r.phone?'go':'',()=>choose(r),word+' '+r.name);btn.disabled=!r.can||blocked;li.append(btn);return li
   }))
   if(!rows.length){const li=document.createElement('li');li.textContent='Nothing matches that search.';$('list').append(li)}
 }
