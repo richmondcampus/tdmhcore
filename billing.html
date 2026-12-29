@@ -931,7 +931,7 @@ $('#bills').addEventListener('change', e => { const k = e.target.dataset.sel; if
 
 /* ---------- SMS ledger (was sms.html) ---------- */
 const Ledger = (() => {
-const SYSTEMS = ['VTS','MNT','IT','CSR','MEQ','ADM','VAX','OTHER']
+const SYSTEMS = ['VTS','MNT','IT','CSR','MEQ','ADM','VAX','QUE','OTHER']
 const SYS = {
   VTS:   { label:'Vehicle Ticketing', short:'VTS',           icon:'car' },
   MNT:   { label:'Maintenance',       short:'Maintenance',   icon:'wrench' },
@@ -940,6 +940,7 @@ const SYS = {
   MEQ:   { label:'Medical Equipment', short:'Med Equipment', icon:'medkit' },
   ADM:   { label:'Admitting',         short:'Admitting',     icon:'bed' },
   VAX:   { label:'Vaccination',       short:'Vaccination',   icon:'stethoscope' },
+  QUE:   { label:'Queuing',           short:'Queuing',       icon:'users' },
   OTHER: { label:'Other',             short:'Other',         icon:'list' }
 }
 const RATE = 0.56
@@ -1325,8 +1326,8 @@ boot()
 </script>
 <style>
 /* Series colours by system: validated categorical order (blue, orange, aqua, yellow, magenta), never cycled. */
-html[data-theme="light"]{--s-VTS:#257de0;--s-MNT:#f47230;--s-IT:#00b894;--s-CSR:#f2a600;--s-MEQ:#ee7fac;--s-ADM:#7a5fd0;--s-VAX:#7fa32b;--s-OTHER:#8a8fa3}
-html[data-theme="dark"] {--s-VTS:#338ced;--s-MNT:#e76624;--s-IT:#00a888;--s-CSR:#d28e05;--s-MEQ:#e24d8b;--s-ADM:#a08bf0;--s-VAX:#93b83c;--s-OTHER:#7d8299}
+html[data-theme="light"]{--s-VTS:#257de0;--s-MNT:#f47230;--s-IT:#00b894;--s-CSR:#f2a600;--s-MEQ:#ee7fac;--s-ADM:#7a5fd0;--s-VAX:#7fa32b;--s-QUE:#d6455d;--s-OTHER:#8a8fa3}
+html[data-theme="dark"] {--s-VTS:#338ced;--s-MNT:#e76624;--s-IT:#00a888;--s-CSR:#d28e05;--s-MEQ:#e24d8b;--s-ADM:#a08bf0;--s-VAX:#93b83c;--s-QUE:#e6627a;--s-OTHER:#7d8299}
 /* After core.css: core makes these sticky labels uppercase; keep the ones that are sentences readable. */
 .field-label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3)}
 .hx-sys .hx-chip .ic{width:22px;height:22px}
