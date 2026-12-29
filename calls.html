@@ -122,6 +122,10 @@ aside h2{font-size:18px;margin-bottom:10px}
       <b id="phT"></b><p id="phB"></p>
       <button class="b pri" id="phGo" type="button">Turn on call notifications</button>
     </div>
+    <div class="phone" id="stand" hidden>
+      <b id="stT"></b><p id="stB"></p>
+      <button class="b" id="stGo" type="button"></button>
+    </div>
     <div id="dock" hidden></div>
     <div id="backs" hidden>
       <h2>Call-back requests</h2>
@@ -249,7 +253,7 @@ async function start(auto){
 }
 // Browsers keep a page silent until it is touched once after loading.
 function soundHint(){show('mute',started&&ac.state!=='running')}
-for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume()},true)
+for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume();if(standWant&&quiet0&&!standing()&&!talking().length&&e!=='keydown')standOn()},true)
 const up={lobby:false,inbox:false}
 function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox))}
 function connect(){
@@ -279,7 +283,7 @@ const full=()=>convs().length>1||pending()
 const byId=id=>open().find(l=>l.id===id)
 function track(){if(up.lobby)lobby.track({uid:me.id,busy:open().length>0,full:full()})}
 function say(m){note=m;clearTimeout(noteT);noteT=setTimeout(()=>{note='';dock()},m.length>40?7000:3500);dock()}
-function refresh(){if(pick&&!inConv(pick.conv).some(l=>l.state==='live'))pick=null;dock();render();track()}
+function refresh(){if(pick&&!inConv(pick.conv).some(l=>l.state==='live'))pick=null;standSync();dock();render();track()}
 
 /* ── Directory ── */
 const deptOf=id=>(users.get(id)||{}).dept_id
@@ -657,7 +661,9 @@ const TONES={back:[[425],1,.15,4000],wait:[[520],.25,.1,3500],wait1:[[880,1100],
 function tone(kind){
   clearInterval(toneT);toneT=0;if(navigator.vibrate)try{navigator.vibrate(0)}catch{}
   if(gain){try{gain.disconnect()}catch{}gain=null}
+  if(ringEl){ringEl.pause();ringEl.currentTime=0}
   if(!kind||!ac)return
+  if(kind==='ring'&&standing()){ringEl.play().catch(x=>console.error(x));toneT=setInterval(()=>{if(navigator.vibrate)try{navigator.vibrate([800,250,800])}catch{}},2850);return}
   ac.resume()
   const[f,len,vol,every]=TONES[kind]||[0,0,0,2850]
   const go=()=>{
@@ -678,6 +684,41 @@ function closeNote(){
   if(sw)sw.getNotifications({tag:'tdmh-call'}).then(l=>l.forEach(n=>n.close())).catch(()=>{})
 }
 
+/* ── Standby: keeps this page awake on a phone so it can play the full ring while locked ──
+   Phones freeze hidden pages unless they are playing sound, so standby plays a tone too low and quiet to hear. */
+let quiet0=null,ringEl=null,standWant=false
+const standing=()=>!!quiet0&&!quiet0.paused
+function quietTone(){
+  const sr=8000,n=sr*10,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)))
+  w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true)
+  b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true)
+  for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.round(40*Math.sin(2*Math.PI*30*i/sr)),true)
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))
+}
+async function standOn(){
+  if(!quiet0){
+    quiet0=new Audio(quietTone());quiet0.loop=true;quiet0.onplay=quiet0.onpause=standBox
+    ringEl=new Audio('calls-ring.mp3');ringEl.loop=true;ringEl.preload='auto'
+    ringEl.muted=true;ringEl.play().then(()=>{if(!ringing())ringEl.pause()},()=>{}).finally(()=>{ringEl.muted=false})   // unlocks it for later
+  }
+  try{await quiet0.play()}catch(x){console.error(x)}
+  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:'Standby for calls',artist:'TDMH Calls',artwork:[{src:'calls-icon-512.png',sizes:'512x512',type:'image/png'}]})
+  standBox()
+}
+function standSave(v){standWant=v;try{localStorage.setItem('tdmh_calls_standby',v?'1':'0')}catch{}}
+function standBox(){
+  show('stand',isPhone&&started)
+  const on=standing(),busy=talking().length>0
+  $('stT').textContent=on||busy&&standWant?'Standby is on':standWant?'Standby has stopped':'Ring while this phone is locked'
+  $('stB').textContent=on||busy&&standWant?'Keep TDMH Calls open, then lock the phone. Music or videos in other apps will stop standby. Keep the phone charged.'
+    :standWant?'Another app or the phone stopped it. Tap to start it again.'
+    :'For phones on duty. Keeps this page awake so it can play the loud ring. Uses more battery.'
+  $('stGo').textContent=standWant&&(on||busy)?'Turn off':'Turn on standby';$('stGo').className='b'+(standWant&&(on||busy)?'':' pri')
+}
+$('stGo').onclick=()=>{if(standWant&&(standing()||talking().length)){standSave(false);if(quiet0)quiet0.pause();standBox()}else{standSave(true);standOn()}}
+// A call uses the phone's sound itself, so standby pauses during it and comes back after.
+function standSync(){if(!standWant||!quiet0)return;if(talking().length)quiet0.pause();else if(quiet0.paused)quiet0.play().catch(()=>{})}
+
 /* ── Phone notifications ── */
 let sw=null,reach=new Set()
 const isPhone=matchMedia('(pointer:coarse)').matches
@@ -691,6 +732,8 @@ function push(kind,id,to){if(to.length)SB.functions.invoke('call-push',{body:{ki
 function phoneBox(title,body,button){$('phT').textContent=title;$('phB').textContent=body;show('phGo',!!button);show('phone',true)}
 async function phoneSetup(){
   if(!isPhone)return
+  try{standWant=localStorage.getItem('tdmh_calls_standby')==='1'}catch{}
+  if(standWant)standOn();else standBox()
   if(isIOS&&!installed()){
     phoneBox('Get calls while this iPhone is locked','Tap Share, then Add to Home Screen. Open TDMH Calls from the new icon, sign in there, and turn on notifications. Needs iOS 16.4 or later.');return
   }
@@ -724,7 +767,7 @@ $('phGo').onclick=async()=>{$('phGo').disabled=true;try{await Notification.reque
 let hidAt=0
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){hidAt=Date.now();return}
-  if(isPhone&&started&&hidAt&&Date.now()-hidAt>10000&&!open().length)location.reload()
+  if(isPhone&&started&&hidAt&&Date.now()-hidAt>10000&&!open().length&&!standing())location.reload()
 })
 
 /* ── Recent calls: kept in this browser only ── */
