@@ -236,7 +236,7 @@ async function start(auto){
   if(started)return
   startError('');$('bStart').disabled=true
   try{
-    if(!ac){ac=new AudioContext();ac.onstatechange=soundHint}
+    if(!ac){ac=new AudioContext();ac.onstatechange=()=>{soundHint();if(isPhone)standBox()}}
     ac.resume()
     if(!auto){
       try{(await getMic()).getTracks().forEach(t=>t.stop())}catch(x){startError(micMessage(x));return}
@@ -252,8 +252,8 @@ async function start(auto){
   finally{$('bStart').disabled=false;if(!started)show('gStart',true)}
 }
 // Browsers keep a page silent until it is touched once after loading.
-function soundHint(){show('mute',started&&ac.state!=='running')}
-for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume();if(standWant&&quiet0&&!standing()&&!talking().length&&e!=='keydown')standOn()},true)
+function soundHint(){show('mute',started&&ac.state!=='running'&&!(isPhone&&standWant))}
+for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')ac.resume();if(e!=='keydown'&&standWant&&quiet0&&!holding()&&!open().length)standOn()},true)
 const up={lobby:false,inbox:false}
 function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox))}
 function connect(){
@@ -663,7 +663,7 @@ function tone(kind){
   if(gain){try{gain.disconnect()}catch{}gain=null}
   if(ringEl){ringEl.pause();ringEl.currentTime=0}
   if(!kind||!ac)return
-  if(kind==='ring'&&standing()){ringEl.play().catch(x=>console.error(x));toneT=setInterval(()=>{if(navigator.vibrate)try{navigator.vibrate([800,250,800])}catch{}},2850);return}
+  if(kind==='ring'&&ringEl&&standWant&&standing()){ringEl.play().catch(x=>console.error(x));toneT=setInterval(()=>{if(navigator.vibrate)try{navigator.vibrate([800,250,800])}catch{}},2850);return}
   ac.resume()
   const[f,len,vol,every]=TONES[kind]||[0,0,0,2850]
   const go=()=>{
@@ -686,8 +686,14 @@ function closeNote(){
 
 /* ── Standby: keeps this page awake on a phone so it can play the full ring while locked ──
    Phones freeze hidden pages unless they are playing sound, so standby plays a tone too low and quiet to hear. */
-let quiet0=null,ringEl=null,standWant=false
-const standing=()=>!!quiet0&&!quiet0.paused
+let quiet0=null,ringEl=null,standWant=false,humming=false
+const holding=()=>!!quiet0&&!quiet0.paused                 // has the phone's sound: the strongest way to stay awake
+const standing=()=>holding()||(humming&&ac.state==='running')   // another app has the sound, but this page is still playing too
+// Same inaudible tone through Web Audio, which other apps' music does not pause.
+function hum(){
+  if(humming||!ac)return
+  const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=30;g.gain.value=.0012;o.connect(g);g.connect(ac.destination);o.start();humming=o
+}
 function quietTone(){
   const sr=8000,n=sr*10,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)))
   w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true)
@@ -701,21 +707,23 @@ async function standOn(){
     ringEl=new Audio('calls-ring.mp3');ringEl.loop=true;ringEl.preload='auto'
     ringEl.muted=true;ringEl.play().then(()=>{if(!ringing())ringEl.pause()},()=>{}).finally(()=>{ringEl.muted=false})   // unlocks it for later
   }
-  try{await quiet0.play()}catch(x){console.error(x)}
+  hum();if(ac.state!=='running')ac.resume()
+  try{await quiet0.play()}catch(x){if(x.name!=='NotAllowedError')console.error(x)}
   if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:'Standby for calls',artist:'TDMH Calls',artwork:[{src:'calls-icon-512.png',sizes:'512x512',type:'image/png'}]})
   standBox()
 }
 function standSave(v){standWant=v;try{localStorage.setItem('tdmh_calls_standby',v?'1':'0')}catch{}}
 function standBox(){
   show('stand',isPhone&&started)
-  const on=standing(),busy=talking().length>0
-  $('stT').textContent=on||busy&&standWant?'Standby is on':standWant?'Standby has stopped':'Ring while this phone is locked'
-  $('stB').textContent=on||busy&&standWant?'Keep TDMH Calls open, then lock the phone. Music or videos in other apps will stop standby. Keep the phone charged.'
-    :standWant?'Another app or the phone stopped it. Tap to start it again.'
-    :'For phones on duty. Keeps this page awake so it can play the loud ring. Uses more battery.'
-  $('stGo').textContent=standWant&&(on||busy)?'Turn off':'Turn on standby';$('stGo').className='b'+(standWant&&(on||busy)?'':' pri')
+  const on=standing(),busy=talking().length>0,shared=on&&!holding()&&!busy
+  $('stT').textContent=!standWant?'Standby is off':on||busy?'Standby is on':'Tap anywhere to start standby'
+  $('stB').textContent=!standWant?'This phone may only show a notification when it is locked.'
+    :shared?'Another app is playing sound. Calls should still ring, but tap here after it ends to be sure.'
+    :on||busy?'Keep TDMH Calls open, then lock the phone. Calls will ring out loud.'
+    :'The phone needs one tap before this page can make sound.'
+  $('stGo').textContent=standWant?'Turn off standby':'Turn on standby';$('stGo').className='b'+(standWant?'':' pri')
 }
-$('stGo').onclick=()=>{if(standWant&&(standing()||talking().length)){standSave(false);if(quiet0)quiet0.pause();standBox()}else{standSave(true);standOn()}}
+$('stGo').onclick=()=>{if(standWant){standSave(false);if(humming){humming.stop();humming=false}if(quiet0)quiet0.pause();standBox()}else{standSave(true);standOn()}}
 // A call uses the phone's sound itself, so standby pauses during it and comes back after.
 function standSync(){if(!standWant||!quiet0)return;if(talking().length)quiet0.pause();else if(quiet0.paused)quiet0.play().catch(()=>{})}
 
@@ -732,7 +740,7 @@ function push(kind,id,to){if(to.length)SB.functions.invoke('call-push',{body:{ki
 function phoneBox(title,body,button){$('phT').textContent=title;$('phB').textContent=body;show('phGo',!!button);show('phone',true)}
 async function phoneSetup(){
   if(!isPhone)return
-  try{standWant=localStorage.getItem('tdmh_calls_standby')==='1'}catch{}
+  standWant=true;try{standWant=localStorage.getItem('tdmh_calls_standby')!=='0'}catch{}   // on unless turned off here
   if(standWant)standOn();else standBox()
   if(isIOS&&!installed()){
     phoneBox('Get calls while this iPhone is locked','Tap Share, then Add to Home Screen. Open TDMH Calls from the new icon, sign in there, and turn on notifications. Needs iOS 16.4 or later.');return
