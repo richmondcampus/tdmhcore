@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TDMH Calls</title>
+<script src="core-theme.js?v=6"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400..700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="core.css?v=6">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-size:16px;line-height:1.45;background:var(--bg);color:var(--txt)}
+h1,h2,.big{font-family:'Source Serif 4',Georgia,serif;font-stretch:normal;font-weight:600;margin:0;line-height:1.2}
+button,input{font:inherit;color:inherit}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border:1.5px solid var(--bdr2);border-radius:2px;background:var(--surf1);cursor:pointer;font-weight:700}
+.b:hover{border-color:var(--ink)}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.b.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.b.go{background:#12773A;color:#fff;border-color:#12773A}
+.b.stop{background:#B42318;color:#fff;border-color:#B42318}
+.b.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.b svg{width:20px;height:20px;flex:none}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 24px;background:var(--surf1);border-bottom:1px solid var(--bdr)}
+header h1{font-size:22px}
+.who{margin-left:auto;text-align:right;font-size:14px;color:var(--txt2);min-width:0}
+.who b{display:block;color:var(--txt);font-size:16px}
+main{max-width:1120px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
+.gate{max-width:440px;margin:9vh auto;padding:32px;background:var(--surf1);border:1.5px solid var(--ink)}
+.gate h2{font-size:28px;margin-bottom:8px}
+.gate p{color:var(--txt2);margin:0 0 18px}
+.gate label{display:block;font-weight:700;font-size:14px;margin-bottom:14px}
+.gate input,.find{width:100%;min-height:46px;padding:8px 12px;margin-top:4px;border:1.5px solid var(--bdr2);border-radius:2px;background:var(--surf1);font-weight:400;font-size:16px}
+.gate .b{width:100%}
+.gate a{display:block;margin-top:14px;text-align:center;color:var(--txt2);font-size:14px}
+.err{background:var(--red-a);color:var(--red);border:1px solid var(--red);padding:10px 12px;margin-bottom:14px}
+.bar{display:flex;gap:10px;align-items:end;margin-bottom:14px}
+.bar .find{margin:0;flex:1}
+.net{padding:10px 24px;background:var(--amber-a);color:var(--amber);font-weight:700}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--bdr);background:var(--surf1)}
+.list li{display:flex;align-items:center;gap:14px;padding:10px 14px;border-bottom:1px solid var(--bdr)}
+.list li:last-child{border:0}
+.nm{flex:1;min-width:0}
+.nm b{display:block;overflow-wrap:anywhere}
+.nm span{font-size:14px;color:var(--txt2)}
+.off b{color:var(--txt2);font-weight:400}
+.nm .ok{color:var(--green)}
+aside h2{font-size:18px;margin-bottom:10px}
+.rec{list-style:none;padding:0;margin:0 0 20px}
+.rec li{padding:8px 0;border-bottom:1px solid var(--bdr);font-size:15px}
+.rec span{display:block;font-size:14px;color:var(--txt2)}
+.rec .miss b{color:var(--red)}
+.note{font-size:14px;color:var(--txt2)}
+#call{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,12,28,.6)}
+.panel{width:100%;max-width:420px;padding:32px 28px;background:var(--surf1);border:1.5px solid var(--ink);text-align:center}
+.panel .big{font-size:32px;overflow-wrap:anywhere}
+.panel p{margin:6px 0 0;color:var(--txt2)}
+#cState{font-size:18px;font-variant-numeric:tabular-nums;margin:18px 0 24px;color:var(--txt)}
+#dock{position:sticky;top:0;z-index:20;display:grid;gap:10px;padding:12px 0;margin:-12px 0 8px;background:var(--bg)}
+.card2{padding:16px 18px;background:var(--surf1);border:1.5px solid var(--bdr2)}
+.card2.on{border-color:var(--ink)}
+.card2.wait{border-color:var(--green)}
+.card2 .big{font-size:24px;overflow-wrap:anywhere}
+.card2 p{margin:2px 0 0;color:var(--txt2);font-size:15px}
+.st{margin-top:6px;font-variant-numeric:tabular-nums}
+.acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts2 .stop{margin-left:auto}
+.say,.pick{padding:10px 14px;background:var(--accent-a);border:1px solid var(--accent-b)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-weight:700}
+#backs{margin-bottom:20px}
+#backs h2{font-size:18px;margin-bottom:8px}
+.acts{display:flex;gap:12px}
+.acts .b{flex:1;min-height:56px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:16px}.list li{flex-wrap:wrap}.list .nm{flex:1 1 150px}.acts2 .b{flex:1 1 auto;padding:8px 12px}.acts2 .stop{margin-left:0}header{padding:12px 16px}.who{margin-left:0;order:5;width:100%;text-align:left}}
+@media(max-width:480px){.list li:has(.b+.b) .nm{flex-basis:100%}.list li:has(.b+.b) .b{flex:1}}
+</style>
+</head>
+<body>
+<header id="top" hidden>
+  <h1>TDMH Calls</h1>
+  <div class="who"><b id="meName"></b><span id="meDept"></span></div>
+  <button class="b" id="bDisplay" type="button">Display</button>
+  <button class="b" id="bOut" type="button">Sign out</button>
+</header>
+<div class="net" id="net" role="status" hidden>Connection lost. Calls will not come in until it reconnects.</div>
+
+<section class="gate" id="gLogin" hidden>
+  <h2>TDMH Calls</h2>
+  <p>Sign in with your Core account.</p>
+  <div class="err" id="lErr" role="alert" hidden></div>
+  <form id="fLogin">
+    <label>Email or employee number<input id="lUser" autocomplete="username" required></label>
+    <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <button class="b pri" id="lBtn">Sign in</button>
+  </form>
+  <a href="https://tdmhcore.io/reset?from=hub">Forgot password?</a>
+</section>
+
+<section class="gate" id="gStart" hidden>
+  <h2>Ready to take calls?</h2>
+  <p>Allow the microphone and notifications when the browser asks. Keep this page open so calls can ring.</p>
+  <div class="err" id="sErr" role="alert" hidden></div>
+  <button class="b pri" id="bStart" type="button">Start receiving calls</button>
+</section>
+
+<main id="app" hidden>
+  <section>
+    <div id="dock" hidden></div>
+    <div id="backs" hidden>
+      <h2>Call-back requests</h2>
+      <ul class="list" id="backList"></ul>
+    </div>
+    <div class="pick" id="pick" role="status" hidden><span id="pickText"></span><button class="b" id="pickNo" type="button">Cancel</button></div>
+    <div class="bar">
+      <input class="find" id="find" type="search" placeholder="Find a department or person" aria-label="Find a department or person">
+    </div>
+    <ul class="list" id="list"></ul>
+  </section>
+  <aside>
+    <h2>Recent calls on this computer</h2>
+    <ul class="rec" id="rec"></ul>
+    <button class="b" id="bTest" type="button">Test ring sound</button>
+    <p class="note">For Code Blue and other emergencies, follow the hospital's usual emergency procedure. Do not rely on this page.</p>
+  </aside>
+</main>
+
+<div id="call" role="dialog" aria-modal="true" aria-labelledby="cName" hidden>
+  <div class="panel">
+    <div class="big" id="cName"></div>
+    <p id="cSub"></p>
+    <div id="cState">Incoming call</div>
+    <div class="acts">
+      <button class="b go" id="bAccept" type="button">Answer</button>
+      <button class="b stop" id="bEnd" type="button">Decline</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPA_URL='https://zcyhwdulizorgngayxya.supabase.co'
+const SUPA_KEY='sb_publishable_OLvJELZuF2pTxE-ihM25Hg_5Ywq7ylq'
+// STUN is enough inside one network. For staff on mobile data, add a TURN service:
+// put the name of an Edge Function that returns {iceServers:[...]} here. Never paste TURN secrets in this file.
+const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]
+const TURN_FUNCTION=''
+const RING_MS=35000
+
+// Same session as the Core hub, so staff already signed in to Core do not sign in twice.
+const SB=supabase.createClient(SUPA_URL,SUPA_KEY,{realtime:{worker:true}})
+const $=id=>document.getElementById(id)
+const show=(id,on)=>{$(id).hidden=!on}
+const DEVICE=crypto.randomUUID()
+let me=null,users=new Map(),depts=new Map(),online=new Map(),lobby=null,inbox=null,started=false
+
+/* ── Sign in ── */
+async function resolveProfile(authId){
+  const pick='id,full_name,dept_id,is_active,ui_prefs'
+  for(const col of ['auth_id','email_auth_id']){
+    const{data,error}=await SB.from('users').select(pick).eq(col,authId).maybeSingle()
+    if(error)throw error
+    if(data)return data
+  }
+  const{data:a}=await SB.from('user_auth_aliases').select('primary_user_id').eq('alias_auth_id',authId).maybeSingle()
+  if(!a)return null
+  return (await SB.from('users').select(pick).eq('id',a.primary_user_id).maybeSingle()).data
+}
+function loginError(m){$('lErr').textContent=m;show('lErr',!!m)}
+async function enter(user){
+  const p=await resolveProfile(user.id)
+  if(!p||!p.is_active){show('gLogin',true);loginError('This account is not active in Core. Contact IT.');return}
+  const[u,d]=await Promise.all([
+    SB.from('users').select('id,full_name,dept_id').eq('is_active',true),
+    SB.from('departments').select('id,dept_name').eq('is_active',true)])
+  if(u.error||d.error)throw(u.error||d.error)
+  me=p
+  users=new Map(u.data.map(x=>[x.id,x]));depts=new Map(d.data.map(x=>[x.id,x.dept_name]))
+  TDMHTheme.useSupabase(SB);TDMHTheme.adopt(p.ui_prefs)
+  $('meName').textContent=p.full_name;$('meDept').textContent=depts.get(p.dept_id)||'No department'
+  show('gLogin',false);show('top',true);show('gStart',true)
+}
+$('fLogin').onsubmit=async e=>{
+  e.preventDefault();loginError('');$('lBtn').disabled=true
+  try{
+    const v=$('lUser').value.trim().toLowerCase()
+    const email=v.includes('@')?v:v.replace(/[^a-z0-9]/g,'-')+'@tdmh.local'
+    const{data,error}=await SB.auth.signInWithPassword({email,password:$('lPass').value.trim()})
+    if(error)loginError(error.status===400?'Wrong email or password.':'Could not sign in. Check the connection and try again.')
+    else await enter(data.user)
+  }catch(x){console.error(x);loginError('Could not sign in. Check the connection and try again.')}
+  $('lBtn').disabled=false
+}
+$('bOut').onclick=async()=>{open().forEach(drop);await sendQ;await SB.auth.signOut();location.reload()}
+$('bDisplay').onclick=e=>{e.stopPropagation();TDMHTheme.open($('bDisplay'))}
+
+/* ── Go online ── */
+function startError(m){$('sErr').textContent=m;show('sErr',!!m)}
+function micMessage(x){
+  if(x&&x.name==='NotAllowedError')return 'The microphone is blocked. Click the icon beside the address bar, allow the microphone, then try again.'
+  if(x&&x.name==='NotFoundError')return 'No microphone found. Plug in a headset, then try again.'
+  return 'The microphone could not be opened. Close other apps that use it, then try again.'
+}
+const getMic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+function claimTab(){   // only one Calls tab per browser, or every tab would ring
+  if(!navigator.locks)return Promise.resolve(true)
+  return new Promise(res=>navigator.locks.request('tdmh-calls',{ifAvailable:true},l=>{res(!!l);return l?new Promise(()=>{}):undefined}))
+}
+let claimed=false
+$('bStart').onclick=async()=>{
+  if(started)return
+  startError('');$('bStart').disabled=true
+  try{
+    ac=ac||new AudioContext();ac.resume()
+    try{(await getMic()).getTracks().forEach(t=>t.stop())}catch(x){startError(micMessage(x));return}
+    if(!claimed&&!(claimed=await claimTab())){startError('Calls is already open in another tab of this browser. Use that tab.');return}
+    if('Notification'in window&&Notification.permission==='default')try{await Notification.requestPermission()}catch{}
+    await SB.realtime.setAuth()
+    connect();started=true
+    show('gStart',false);show('app',true);render();renderRecent();loadBacks()
+  }catch(x){console.error(x);startError('Could not connect. Check the internet and try again.')}
+  finally{$('bStart').disabled=false}
+}
+const up={lobby:false,inbox:false}
+function setUp(k,v){up[k]=v;show('net',!(up.lobby&&up.inbox))}
+function connect(){
+  inbox=SB.channel('call:user:'+me.id,{config:{private:true}})
+  inbox.on('broadcast',{event:'*'},m=>{Promise.resolve(onSignal(m.event,m.payload)).catch(x=>{console.error(x)})})
+  inbox.subscribe((s,x)=>{if(x)console.error(x);setUp('inbox',s==='SUBSCRIBED')})
+  lobby=SB.channel('call:lobby',{config:{private:true,presence:{key:DEVICE}}})
+  lobby.on('presence',{event:'sync'},()=>{
+    online=new Map()
+    for(const[dev,metas]of Object.entries(lobby.presenceState())){
+      const m=metas[metas.length-1];if(m&&users.has(m.uid))online.set(dev,m)
+    }
+    render()
+  })
+  lobby.subscribe((s,x)=>{if(x)console.error(x);setUp('lobby',s==='SUBSCRIBED');track()})
+}
+
+/* ── Calls: a "leg" is one connection to one device. Legs with the same conv are heard together. ── */
+let legs=[],active=null,pick=null,mic=null,note='',noteT=0
+const open=()=>legs.filter(l=>l.state!=='over')
+const talking=()=>open().filter(l=>l.state!=='ringing')
+const convs=()=>[...new Set(talking().map(l=>l.conv))]
+const inConv=v=>talking().filter(l=>l.conv===v)
+const ringing=()=>legs.find(l=>l.state==='ringing')
+const pending=()=>open().some(l=>l.state==='dialing'||l.state==='ringing'||l.state==='connecting')
+const full=()=>convs().length>1||pending()
+const byId=id=>open().find(l=>l.id===id)
+function track(){if(up.lobby)lobby.track({uid:me.id,busy:open().length>0,full:full()})}
+function say(m){note=m;clearTimeout(noteT);noteT=setTimeout(()=>{note='';dock()},m.length>40?7000:3500);dock()}
+function refresh(){if(pick&&!inConv(pick.conv).some(l=>l.state==='live'))pick=null;dock();render();track()}
+
+/* ── Directory ── */
+const deptOf=id=>(users.get(id)||{}).dept_id
+const devices=(kind,id)=>[...online].filter(([d,m])=>d!==DEVICE&&(kind==='dept'?deptOf(m.uid)===id:m.uid===id))
+const asked=new Map()
+function status(on){
+  const free=on.filter(([,m])=>!m.busy).length,wait=on.filter(([,m])=>!m.full).length
+  return{on:on.length,free,wait,text:!on.length?'Offline':free?(free>1?free+' online':'Online'):'On another call'}
+}
+function button(text,cls,fn,label,key){
+  const b=document.createElement('button');b.type='button';b.className='b '+(cls||'');b.textContent=text;b.onclick=fn
+  if(label)b.setAttribute('aria-label',label);if(key)b.dataset.k=key;return b
+}
+function render(){
+  if(!started&&!lobby)return
+  const q=$('find').value.trim().toLowerCase(),rows=[]
+  for(const[id,name]of depts){
+    if(q&&!name.toLowerCase().includes(q))continue
+    const s=status(devices('dept',id));rows.push({kind:'dept',id,name,...s,sub:!s.on&&id===me.dept_id?'No one else online':s.text})
+  }
+  rows.sort((a,b)=>(b.on>0)-(a.on>0)||a.name.localeCompare(b.name))
+  if(q)for(const u of [...users.values()].filter(u=>u.id!==me.id&&(u.full_name||'').toLowerCase().includes(q)).sort((a,b)=>a.full_name.localeCompare(b.full_name)).slice(0,20)){
+    const s=status(devices('user',u.id));rows.push({kind:'user',id:u.id,name:u.full_name,...s,sub:(depts.get(u.dept_id)||'No department')+' · '+s.text})
+  }
+  show('pick',!!pick)
+  if(pick)$('pickText').textContent=pick.mode==='transfer'?'Choose who to transfer '+pick.name+' to.':'Choose who to add to your call with '+pick.name+'.'
+  const word=pick?(pick.mode==='transfer'?'Transfer':'Add'):'Call',blocked=pick?false:full()
+  $('list').replaceChildren(...rows.map(r=>{
+    const li=document.createElement('li'),nm=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span')
+    li.className=r.on?'':'off';nm.className='nm';b.textContent=r.name;s.textContent=r.sub;if(r.free)s.className='ok'
+    nm.append(b,s);li.append(nm)
+    if(r.on&&!r.free&&!pick){
+      const done=asked.has(r.id),cb=button(done?'Request sent':'Call me back','',()=>askBack(r),'Ask '+r.name+' to call me back');cb.disabled=done;li.append(cb)
+    }
+    const btn=button(word,r.free?'go':'',()=>choose(r),word+' '+r.name);btn.disabled=!r.wait||blocked;li.append(btn);return li
+  }))
+  if(!rows.length){const li=document.createElement('li');li.textContent='Nothing matches that search.';$('list').append(li)}
+}
+$('find').oninput=render
+$('pickNo').onclick=()=>{pick=null;render()}
+function choose(r){
+  const p=pick;pick=null
+  if(!p){dial(r.kind,r.id,r.name);return}
+  if(p.mode==='add'){dial(r.kind,r.id,r.name,{addTo:p.conv});return}
+  const l=inConv(p.conv)[0];if(!l){render();return}
+  send(l.peer,'transfer',{call:l.id,toDevice:l.peerDevice,kind:r.kind,id:r.id})
+    .then(()=>{finish(l,'');say(l.label+' was transferred to '+r.name+'.')},()=>say('The transfer was not sent. You are still connected.'))
+}
+
+/* ── Signals: sent one at a time so a cancel never overtakes its invite ── */
+let sendQ=Promise.resolve()
+function send(to,event,payload){
+  const run=async()=>{
+    const{error}=await SB.rpc('call_signal',{p_to:[].concat(to),p_event:event,p_payload:{...payload,device:DEVICE}})
+    if(error)throw error
+  }
+  const r=sendQ.then(run);sendQ=r.catch(x=>console.error('signal',event,x));return r
+}
+const quiet=p=>p.catch(()=>{})
+const tell=(l,ev,x)=>quiet(send(l.peer,ev,{call:l.id,toDevice:l.peerDevice,...x}))
+
+/* ── Microphone: opened with the first call, closed after the last ── */
+let micP=null,muted=false
+async function openMic(){
+  if(mic)return mic
+  micP=micP||getMic().finally(()=>{micP=null})
+  const s=await micP
+  if(!talking().length){s.getTracks().forEach(t=>t.stop());return s}
+  return mic=s
+}
+function voice(l){if(!l.out)l.out=mic.getAudioTracks()[0].clone();return l.out}
+function route(){   // who hears me, and whom I hear
+  for(const l of talking()){
+    const on=l.conv===active
+    if(l.out)l.out.enabled=on&&!muted
+    if(l.el)l.el.muted=!on
+    if(l.state==='live'&&l.heldByMe!==!on){l.heldByMe=!on;tell(l,'hold',{on:!on})}
+  }
+}
+function activate(v){active=v;route()}
+
+/* ── Calling ── */
+async function dial(kind,id,label,o={}){
+  if(full())return
+  const all=devices(kind,id),free=all.filter(([,m])=>!m.busy),devs=free.length?free:all.filter(([,m])=>!m.full)
+  if(!devs.length){say(label+' is not available right now.');refresh();return}
+  const c={id:crypto.randomUUID(),role:'out',state:'dialing',conv:crypto.randomUUID(),prev:active,addTo:o.addTo,early:[],
+    targets:[...new Set(devs.map(([,m])=>m.uid))],waiting:new Set(devs.map(([d])=>d)),
+    label,sub:o.via?'Transferred by '+o.via:kind==='dept'?'Department':depts.get(deptOf(id))||''}
+  if(!convs().length)muted=false
+  legs.push(c);activate(c.conv);refresh()
+  try{await openMic()}catch(x){finish(c,micMessage(x));return}
+  if(c.state==='over')return
+  try{await send(c.targets,'invite',{call:c.id,to:kind==='dept'?label:'',via:o.via||''})}
+  catch{finish(c,'The call could not be sent. Check the connection.');return}
+  if(c.state!=='dialing')return
+  tone('back')
+  c.timer=setTimeout(()=>{if(c.state==='dialing'){quiet(send(c.targets,'cancel',{call:c.id}));finish(c,'No answer')}},RING_MS)
+}
+async function answer(){
+  const c=ringing();if(!c)return
+  if(!convs().length)muted=false
+  c.state='connecting';c.conv=crypto.randomUUID();c.prev=active;c.sub=depts.get(deptOf(c.peer))||'';clearTimeout(c.timer);tone();closeNote();activate(c.conv);refresh()
+  try{await openMic()}catch(x){tell(c,'decline');finish(c,micMessage(x));return}
+  if(c.state==='over')return
+  try{await send(c.peer,'accept',{call:c.id})}catch{finish(c,'The call could not be answered. Check the connection.');return}
+  watchConnect(c)
+}
+function watchConnect(c){
+  clearTimeout(c.timer)
+  c.timer=setTimeout(()=>{if(c.state==='connecting'){tell(c,'end');finish(c,'Could not connect to '+c.label+'. The two devices may be on networks that cannot reach each other.')}},20000)
+}
+function drop(l){
+  if(l.state==='ringing'){tell(l,'decline');finish(l,'')}
+  else if(l.state==='dialing'){quiet(send(l.targets,'cancel',{call:l.id}));finish(l,'')}
+  else if(l.state!=='over'){tell(l,'end');finish(l,'')}
+}
+const hangConv=v=>inConv(v).forEach(drop)
+function merge(a,b){   // three-way: both others also connect to each other, so any one may leave
+  const x=inConv(a),y=inConv(b)
+  if(x.length!==1||y.length!==1||x[0].state!=='live'||y[0].state!=='live')return
+  const p=x[0],q=y[0],leg=crypto.randomUUID()
+  q.conv=p.conv;activate(p.conv);refresh()
+  tell(q,'join',{leg,peer:p.peer,peerDevice:p.peerDevice,offer:false})
+  tell(p,'join',{leg,peer:q.peer,peerDevice:q.peerDevice,offer:true})
+}
+async function iceServers(){
+  if(!TURN_FUNCTION)return STUN
+  try{const{data}=await SB.functions.invoke(TURN_FUNCTION);if(data&&data.iceServers)return data.iceServers}catch(x){console.error(x)}
+  return STUN
+}
+async function makePc(c){
+  const pc=new RTCPeerConnection({iceServers:await iceServers()})
+  if(c.state==='over'){pc.close();return null}
+  c.pc=pc;pc.addTrack(voice(c),new MediaStream([c.out]))
+  c.el=new Audio();c.el.autoplay=true;route()
+  pc.ontrack=e=>{c.el.srcObject=new MediaStream([e.track]);c.el.play().catch(()=>{})}
+  // The description waits briefly for addresses; any found later are sent on their own.
+  pc.onicecandidate=e=>{if(e.candidate&&c.sdpSent)tell(c,'ice',{ice:e.candidate.toJSON()})}
+  pc.onconnectionstatechange=()=>{
+    if(c.state==='over')return
+    const s=pc.connectionState
+    if(s==='connected'){
+      clearTimeout(c.timer);clearTimeout(c.lost);c.lost=0
+      if(c.state!=='live'){
+        c.state='live';c.t0=Date.now();route()
+        if(c.addTo&&inConv(c.addTo).length)merge(c.addTo,c.conv)
+      }
+      refresh()
+    }else if((s==='disconnected'||s==='failed')&&c.state==='live'){
+      c.lost=c.lost||setTimeout(()=>finish(c,'The connection to '+c.label+' was lost.'),12000)
+      if(c.role==='out'&&s==='failed')sendOffer(c,true).catch(console.error)
+      dock()
+    }
+  }
+  return pc
+}
+const gathered=pc=>new Promise(r=>{
+  if(pc.iceGatheringState==='complete')return r()
+  const t=setTimeout(r,1200);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})
+})
+async function sendOffer(c,restart){
+  c.sdpSent=false
+  await c.pc.setLocalDescription(await c.pc.createOffer({iceRestart:!!restart}))
+  await gathered(c.pc);if(c.state==='over')return
+  const sdp=c.pc.localDescription.sdp;c.sdpSent=true
+  await send(c.peer,'offer',{call:c.id,toDevice:c.peerDevice,sdp})
+}
+async function takeOffer(c,sdp){
+  const pc=c.pc||await makePc(c);if(!pc)return
+  c.sdpSent=false
+  await pc.setRemoteDescription({type:'offer',sdp});await flushIce(c)
+  await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);if(c.state==='over')return
+  const a=pc.localDescription.sdp;c.sdpSent=true
+  await send(c.peer,'answer',{call:c.id,toDevice:c.peerDevice,sdp:a})
+}
+async function flushIce(c){for(const i of c.early.splice(0))await c.pc.addIceCandidate(i).catch(()=>{})}
+
+const stash=new Map()   // offers that arrive just before the "join" that explains them
+async function onSignal(ev,p){
+  if(!p||p.device===DEVICE||!users.has(p.from))return
+  if(p.toDevice&&p.toDevice!==DEVICE)return
+  const u=users.get(p.from)
+  if(ev==='callback'){addBack(p,u);return}
+  if(ev==='cbdone'){if(deptOf(p.from)===me.dept_id)removeBack(p.id);return}
+  if(ev==='invite'){
+    if(full()){quiet(send(p.from,'busy',{call:p.call,toDevice:p.device}));log('miss',u.full_name);return}
+    const c={id:p.call,role:'in',state:'ringing',early:[],peer:p.from,peerDevice:p.device,label:u.full_name,
+      sub:(depts.get(u.dept_id)||'')+(p.to?' is calling '+p.to:' is calling you')+(p.via?', transferred by '+String(p.via).slice(0,80):'')}
+    legs.push(c);tone(convs().length?'wait':'ring');notify('Call from '+c.label,c.sub);refresh()
+    c.timer=setTimeout(()=>{if(c.state==='ringing'){log('miss',c.label);finish(c,'')}},RING_MS+5000)
+    return
+  }
+  const c=byId(p.call)
+  if(ev==='accept'&&(!c||c.role!=='out'||c.state!=='dialing')){
+    if(!c||c.peerDevice!==p.device)quiet(send(p.from,'taken',{call:p.call,toDevice:p.device,winner:''}))
+    return
+  }
+  if(!c){if(ev==='offer'){stash.set(p.call,p);setTimeout(()=>stash.delete(p.call),8000)}return}
+  // Before an answer, only invited people may respond. After it, only the connected device may.
+  if(c.peerDevice?(p.device!==c.peerDevice||p.from!==c.peer):!c.targets.includes(p.from))return
+  if(ev==='accept'){
+    c.peer=p.from;c.peerDevice=p.device;c.state='connecting';tone()
+    if(c.label!==u.full_name){c.sub=c.label+(c.sub.startsWith('Transferred')?' · '+c.sub:'');c.label=u.full_name}
+    quiet(send(c.targets,'taken',{call:c.id,winner:p.device}));watchConnect(c);refresh()
+    if(await makePc(c))await sendOffer(c)
+  }else if((ev==='decline'||ev==='busy')&&c.state==='dialing'){
+    c.waiting.delete(p.device);if(ev==='busy')c.busy=true
+    if(!c.waiting.size){quiet(send(c.targets,'cancel',{call:c.id}));finish(c,c.busy?c.label+' is busy.':c.label+' declined the call.')}
+  }else if(ev==='cancel'&&c.state==='ringing'){log('miss',c.label);finish(c,'')
+  }else if(ev==='taken'&&c.role==='in'&&p.winner!==DEVICE&&c.state!=='live'){c.logged=true;finish(c,'Answered by someone else.')
+  }else if(ev==='offer'&&c.role==='in'&&c.state!=='ringing')await takeOffer(c,p.sdp)
+  else if(ev==='answer'&&c.pc){await c.pc.setRemoteDescription({type:'answer',sdp:p.sdp});await flushIce(c)
+  }else if(ev==='ice'){
+    if(c.pc&&c.pc.remoteDescription)await c.pc.addIceCandidate(p.ice).catch(()=>{});else c.early.push(p.ice)
+  }else if(ev==='hold'){c.heldByPeer=!!p.on;dock()
+  }else if(ev==='end')finish(c,c.label+(inConv(c.conv).length>1?' left the call.':' hung up.'))
+  else if(ev==='transfer'&&c.state==='live'){
+    const label=p.kind==='dept'?depts.get(p.id):(users.get(p.id)||{}).full_name;if(!label)return
+    const wasActive=c.conv===active;finish(c,'')
+    if(full()||(!wasActive&&active)){say(c.label+' transferred you to '+label+'. Call them when you are free.');return}
+    dial(p.kind,p.id,label,{via:c.label})
+  }else if(ev==='join'&&c.state==='live'){   // only someone already in a live call with me can ask this
+    const w=users.get(p.peer);if(!w||inConv(c.conv).length>1||byId(p.leg))return
+    const n={id:p.leg,role:p.offer?'out':'in',state:'connecting',conv:c.conv,early:[],targets:[],peer:p.peer,peerDevice:p.peerDevice,label:w.full_name,sub:depts.get(w.dept_id)||'',logged:true}
+    legs.push(n);watchConnect(n);refresh()
+    if(p.offer){if(await makePc(n))await sendOffer(n)}
+    else{const s=stash.get(n.id);if(s&&s.device===n.peerDevice&&s.from===n.peer){stash.delete(n.id);await takeOffer(n,s.sdp)}}
+  }
+}
+function finish(c,msg){
+  if(c.state==='over')return
+  const was=c.state,dur=c.t0?Date.now()-c.t0:0
+  c.state='over';clearTimeout(c.timer);clearTimeout(c.lost)
+  if(was==='dialing'||was==='ringing'){tone();closeNote()}
+  if(c.out)c.out.stop();if(c.pc)c.pc.close();if(c.el)c.el.srcObject=null
+  legs=legs.filter(l=>l!==c)
+  if(!c.logged&&was!=='ringing')log(c.role,c.label,dur?clock(dur):msg==='No answer'?msg:was==='dialing'?'Not connected':'')
+  if(c.conv===active&&!inConv(c.conv).length)activate(!dur&&c.prev&&inConv(c.prev).length?c.prev:null)
+  if(!talking().length&&mic){mic.getTracks().forEach(t=>t.stop());mic=null}
+  if(msg)say(msg);refresh()
+}
+
+/* ── Call-back requests ── */
+const backKey=()=>'tdmh_calls_back_'+me.id
+let backs=[]
+function loadBacks(){try{backs=(JSON.parse(localStorage.getItem(backKey()))||[]).filter(b=>Date.now()-b.at<864e5&&users.has(b.uid))}catch{backs=[]}renderBacks()}
+function saveBacks(){try{localStorage.setItem(backKey(),JSON.stringify(backs))}catch{}renderBacks()}
+function addBack(p,u){
+  if(!p.id)return
+  backs=[{id:String(p.id),uid:u.id,to:String(p.to||'').slice(0,80),at:Date.now()},...backs.filter(b=>b.uid!==u.id)].slice(0,30)
+  saveBacks();if(!open().length){tone('wait1');notify('Call-back request',u.full_name+' wants you to call back.')}
+}
+function removeBack(id){if(backs.some(b=>b.id===id)){backs=backs.filter(b=>b.id!==id);saveBacks()}}
+function doneBack(b){   // clear it for everyone in my department, not only here
+  removeBack(b.id)
+  const mates=[...new Set([...online.values()].map(m=>m.uid).filter(x=>x===me.id||(me.dept_id&&deptOf(x)===me.dept_id)))]
+  if(mates.length)quiet(send(mates,'cbdone',{id:b.id}))
+}
+function askBack(r){
+  const to=[...new Set(devices(r.kind,r.id).map(([,m])=>m.uid))];if(!to.length)return
+  asked.set(r.id,1);render()
+  send(to,'callback',{id:crypto.randomUUID(),to:r.kind==='dept'?r.name:''}).then(()=>{
+    say('Request sent. '+r.name+' will see it on their screen.');setTimeout(()=>{asked.delete(r.id);render()},60000)
+  },()=>{asked.delete(r.id);say('The request was not sent. Check the connection.');render()})
+}
+function renderBacks(){
+  show('backs',!!backs.length)
+  $('backList').replaceChildren(...backs.map(b=>{
+    const u=users.get(b.uid),li=document.createElement('li'),nm=document.createElement('div'),n=document.createElement('b'),s=document.createElement('span')
+    nm.className='nm';n.textContent=u.full_name
+    s.textContent=(depts.get(u.dept_id)||'No department')+(b.to?' for '+b.to:'')+' · '+new Date(b.at).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})
+    nm.append(n,s)
+    li.append(nm,button('Done','',()=>doneBack(b),'Mark '+u.full_name+' as done'),button('Call back','go',()=>{
+      if(full()){say('Finish or join your current calls first.');return}
+      if(!devices('user',b.uid).some(([,m])=>!m.full)){say(u.full_name+' is offline or busy right now.');return}
+      doneBack(b);dial('user',b.uid,u.full_name)
+    },'Call back '+u.full_name));return li
+  }))
+}
+
+/* ── Call panel ── */
+const clock=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function convText(v){
+  const l=inConv(v);if(!l.length)return ''
+  if(l.some(x=>x.lost))return 'Reconnecting…'
+  if(l[0].state==='dialing')return 'Calling…'
+  if(l[0].state==='connecting')return 'Connecting…'
+  const t=clock(Date.now()-Math.min(...l.filter(x=>x.t0).map(x=>x.t0)))
+  const h=l.filter(x=>x.heldByPeer).map(x=>x.label)
+  return (v!==active?'On hold · ':'')+t+(h.length?' · '+h.join(' and ')+' put you on hold':'')
+}
+function dock(){
+  const r=ringing(),vs=convs(),d=$('dock'),k=document.activeElement&&document.activeElement.dataset.k
+  show('call',!!r&&!vs.length)
+  if(r&&!vs.length&&$('cName').dataset.id!==r.id){$('cName').dataset.id=r.id;$('cName').textContent=r.label;$('cSub').textContent=r.sub;$('bAccept').focus()}
+  const cards=vs.sort((a,b)=>(b===active)-(a===active)).map(v=>{
+    const l=inConv(v),live=l.every(x=>x.state==='live'),on=v===active,name=l.map(x=>x.label).join(' and ')
+    const c=document.createElement('div');c.className='card2'+(on?' on':'')
+    const h=document.createElement('div');h.className='big';h.textContent=name
+    const s=document.createElement('p');s.textContent=l.length>1?'Three-way call':l[0].sub
+    const t=document.createElement('div');t.className='st';t.dataset.v=v;t.textContent=convText(v)
+    const a=document.createElement('div');a.className='acts2'
+    if(l[0].state==='dialing')a.append(button('Cancel','stop',()=>hangConv(v),'','x'+v))
+    else{
+      if(live&&on){
+        const m=button(muted?'Unmute':'Mute',muted?'on':'',()=>{muted=!muted;route();dock()},'','m'+v);m.setAttribute('aria-pressed',muted);a.append(m)
+        a.append(button('Hold','',()=>{activate(null);dock()},'','h'+v))
+        if(l.length===1){
+          a.append(button('Transfer','',()=>{pick={mode:'transfer',conv:v,name};render();$('pick').scrollIntoView({block:'nearest'})},'','t'+v))
+          if(vs.length===1&&!r)a.append(button('Add person','',()=>{pick={mode:'add',conv:v,name};render();$('pick').scrollIntoView({block:'nearest'})},'','a'+v))
+        }
+      }
+      if(live&&!on&&!open().some(x=>x.state==='dialing'||x.state==='connecting')){
+        a.append(button(vs.length>1&&active?'Switch to this call':'Resume','pri',()=>{activate(v);dock()},'','r'+v))
+        const o=vs.find(x=>x!==v)
+        if(o&&l.length===1&&inConv(o).length===1&&inConv(o)[0].state==='live')a.append(button('Join calls','',()=>merge(o,v),'Join both calls into a three-way call','j'+v))
+      }
+      a.append(button(l.length>1?'Leave call':'Hang up','stop',()=>hangConv(v),'Hang up '+name,'x'+v))
+    }
+    c.append(h,s,t,a);return c
+  })
+  if(r&&vs.length){
+    const c=document.createElement('div'),h=document.createElement('div'),s=document.createElement('p'),a=document.createElement('div')
+    c.className='card2 wait';c.setAttribute('role','alert');h.className='big';h.textContent=r.label;s.textContent=r.sub+' · Waiting';a.className='acts2'
+    a.append(button('Hold and answer','go',answer,'','ans'),button('Decline','stop',()=>drop(r),'','dec'));c.append(h,s,a);cards.unshift(c)
+  }
+  if(note){const n=document.createElement('div');n.className='say';n.textContent=note;n.setAttribute('role','status');cards.push(n)}
+  d.replaceChildren(...cards);show('dock',!!cards.length)
+  if(k){const b=[...d.querySelectorAll('[data-k]')].find(x=>x.dataset.k===k);if(b)b.focus()}
+  document.title=r?'☎ '+r.label:vs.length?'In a call · TDMH Calls':'TDMH Calls'
+}
+setInterval(()=>{for(const t of document.querySelectorAll('.st'))t.textContent=convText(t.dataset.v)},500)
+$('bAccept').onclick=answer
+$('bEnd').onclick=()=>{const r=ringing();if(r)drop(r)}
+addEventListener('beforeunload',e=>{if(open().some(l=>l.state==='live'))e.preventDefault()})
+
+/* ── Sound and notification ── */
+let ac=null,toneT=0,gain=null
+function beep(freqs,len,vol){
+  const t=ac.currentTime,g=gain=ac.createGain();g.connect(ac.destination)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len)
+  freqs.forEach(f=>{const o=ac.createOscillator();o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+len)})
+}
+const TONES={ring:[[660,880],1,.22,2000],back:[[425],1,.15,4000],wait:[[520],.25,.1,3500],wait1:[[520,660],.35,.15,0]}
+function tone(kind){
+  clearInterval(toneT);toneT=0
+  if(gain){try{gain.disconnect()}catch{}gain=null}
+  if(!kind||!ac)return
+  ac.resume();const[f,len,vol,every]=TONES[kind],go=()=>beep(f,len,vol)
+  go();if(every)toneT=setInterval(go,every)
+}
+$('bTest').onclick=()=>{if(open().length)return;tone('ring');setTimeout(()=>{if(!open().length)tone()},1200)}
+let noteN=null
+function notify(title,body){
+  if(!('Notification'in window)||Notification.permission!=='granted')return
+  try{noteN=new Notification(title,{body,tag:'tdmh-call',requireInteraction:true});noteN.onclick=()=>{window.focus();closeNote()}}catch{}
+}
+function closeNote(){if(noteN){noteN.close();noteN=null}}
+
+/* ── Recent calls: kept in this browser only ── */
+const recKey=()=>'tdmh_calls_recent_'+me.id
+function recent(){try{return JSON.parse(localStorage.getItem(recKey()))||[]}catch{return[]}}
+function log(kind,name,note){
+  try{localStorage.setItem(recKey(),JSON.stringify([{kind,name,note:note||'',at:Date.now()},...recent()].slice(0,15)))}catch{}
+  renderRecent()
+}
+function renderRecent(){
+  const r=recent()
+  $('rec').replaceChildren(...(r.length?r:[null]).map(x=>{
+    const li=document.createElement('li');if(!x){li.textContent='No calls yet.';return li}
+    const b=document.createElement('b'),s=document.createElement('span');b.textContent=x.name
+    s.textContent=({miss:'Missed',in:'Incoming',out:'Outgoing'}[x.kind])+(x.note?', '+x.note:'')+' · '+new Date(x.at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+    if(x.kind==='miss')li.className='miss';li.append(b,s);return li
+  }))
+}
+
+/* ── Boot ── */
+SB.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me)setTimeout(()=>location.reload(),300)})
+;(async()=>{
+  try{const{data:{session}}=await SB.auth.getSession();if(session){await enter(session.user);return}}
+  catch(x){console.error(x);loginError('Could not reach Core. Check the internet, then reload this page.')}
+  show('gLogin',true)
+})()
+</script>
+</body>
+</html>
