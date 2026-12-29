@@ -162,7 +162,7 @@ public class TicketPrinter {
 
     private void cut(SunmiPrinterService p) {
         try {
-            p.cutPaper();
+            p.cutPaper(null);
         } catch (Throwable first) {
             try {   // ESC/POS partial cut — GS V 66 0
                 p.sendRAWData(new byte[]{0x1D, 0x56, 0x42, 0x00}, null);
