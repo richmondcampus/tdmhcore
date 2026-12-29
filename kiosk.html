@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="color-scheme" content="light"/>
+<title>Install TDMH Queue Kiosk</title>
+<style>
+  :root{ --indigo:#231a9e; --indigo-2:#2418b4; --green:#13802a; --ink:#1c1c33; --muted:#5a5b75; --line:#e1e2ee }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f5fa;color:var(--ink);
+       min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 18px;line-height:1.5}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;max-width:560px;width:100%;
+        padding:34px 30px;box-shadow:0 2px 14px rgba(35,26,158,.06)}
+  h1{font-size:26px;letter-spacing:-.02em;margin-bottom:6px}
+  p.sub{color:var(--muted);margin-bottom:24px}
+  a.btn{display:block;text-align:center;background:var(--indigo);color:#fff;text-decoration:none;
+        font-weight:700;font-size:19px;padding:20px;border-radius:13px}
+  a.btn:active{background:var(--indigo-2)}
+  ol{margin:26px 0 0 20px;color:var(--muted);font-size:15px}
+  li{margin:9px 0}
+  li b{color:var(--ink)}
+  .note{margin-top:24px;padding-top:18px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+  code{background:#f1f2f8;padding:2px 6px;border-radius:5px;font-size:13px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>TDMH Queue Kiosk</h1>
+    <p class="sub">Ticket dispenser for the SUNMI terminal. Open this page <b>on the terminal itself</b>.</p>
+
+    <a class="btn" href="https://github.com/richmondcampus/tdmhcore/releases/download/kiosk-latest/tdmh-queue-kiosk.apk">
+      Download the app
+    </a>
+
+    <ol>
+      <li>Tap the downloaded file to install. If Android refuses, allow
+          <b>Install unknown apps</b> for the browser and tap it again.</li>
+      <li>Open <b>TDMH Queue</b> once.</li>
+      <li>Press <b>Home</b> and choose <b>TDMH Queue</b> → <b>Always</b>, so the
+          terminal returns to the queue after a reboot.</li>
+      <li>Settings are behind <b>seven taps in the top-left corner</b>, then the PIN.
+          It starts as <code>1234</code> — change it.</li>
+      <li>Use <b>Test print</b> there to check the printer before the first patient.</li>
+    </ol>
+
+    <p class="note">The app only shows <code>tdmhcore.io/q</code> full screen and prints the
+      slips. Editing the queuing page needs no new app — this page always offers the newest build.</p>
+  </div>
+</body>
+</html>
