@@ -121,7 +121,32 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy);border-col
 .linky:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
 [data-readonly] input,[data-readonly] select,[data-readonly] textarea,[data-readonly] .btn{opacity:.5;pointer-events:none}
 
+/* ===== RTH deficiencies ===== */
+.scroll{overflow-x:auto}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font:500 12.5px Inter,sans-serif;color:var(--ink)}
+.chip b{font-family:"IBM Plex Mono",monospace;margin-left:5px}
+.chip:hover{border-color:var(--navy)}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.seg{margin-left:auto;display:flex;gap:6px}
+.seg .chip{padding:4px 11px;font-size:12px}
+.filters{display:grid;grid-template-columns:1.6fr 1fr 1fr auto;gap:10px;margin:12px 0}
+.btn.ghost{background:#fff;color:var(--navy)} .btn.ghost:hover{background:var(--line-2)}
+.btn.sm{padding:5px 11px;font-size:12px}
+#trend td.hit{font-weight:600}
+#trend tfoot td{border-top:1.5px solid var(--line);font-weight:600}
+.pct{display:block;font-weight:400;font-size:10.5px;color:var(--slate)}
+.up{color:var(--bad)} .down{color:var(--ok)}
+.def{margin:0;font-size:12.5px} .def b{font-weight:600}
+.def-note{margin:3px 0 0;font-size:12px;color:#7A4B06}
+.again{display:inline-block;margin-top:3px;font-size:11px;font-weight:600;color:var(--bad)}
+#claimsT th,#claimsT td{padding-left:7px;padding-right:7px} #claimsT .btn{white-space:normal} #claimsT td{vertical-align:top} #claimsT tr.done td{color:var(--slate)}
+.prog{height:9px;border-radius:2px;background:var(--line);overflow:hidden;min-width:90px} .prog i{display:block;height:100%;background:var(--ok)}
+.empty{padding:16px 10px;color:var(--slate)}
+
 @media (max-width:760px){
+  .filters{grid-template-columns:1fr} .sec-head{flex-wrap:wrap}
   .result-top{grid-template-columns:1fr}
   .grade-cell{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:baseline;gap:16px}
   .cols,.row3,.row4{grid-template-columns:1fr}
@@ -182,6 +207,47 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy);border-col
       <th class="num">Return rate<br><span style="text-transform:none;letter-spacing:0;font-size:9.5px">of the prior month's filings</span></th><th class="num" id="thAmount">Value returned</th><th style="width:150px">&nbsp;</th><th>Grade</th>
     </tr></thead><tbody></tbody></table>
   </section>
+
+  <section class="sec" id="secTrend">
+    <div class="sec-head"><h3>Deficiencies by month</h3>
+      <div class="seg" role="group" aria-label="Group months by">
+        <button class="chip" type="button" data-basis="released_on" aria-pressed="true">Month returned</button>
+        <button class="chip" type="button" data-basis="admitted_on" aria-pressed="false">Month admitted</button>
+      </div></div>
+    <p class="hint" id="trendHint" style="margin:10px 0"></p>
+    <div class="scroll"><table id="trend"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Refiling deadlines</h3><span class="note" id="dueNote"></span></div>
+    <div class="scroll"><table id="dueT"><thead><tr><th>Released</th><th class="num">Claims</th><th class="num">Refiled</th><th class="num">Still open</th><th>Progress</th><th>Comply until</th><th class="num">Days left</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Returned claims</h3><span class="note" id="claimsNote"></span></div>
+    <div class="chips" id="issueChips" role="group" aria-label="Filter by deficiency"></div>
+    <div class="filters">
+      <input type="search" id="fText" placeholder="Search claim no. or patient" aria-label="Search claim number or patient">
+      <select id="fMonth" aria-label="Month returned"></select>
+      <select id="fState" aria-label="Status"><option value="open">Still open</option><option value="again">Returned again</option><option value="done">Refiled</option><option value="">All</option></select>
+      <button class="btn ghost" id="csvBtn" type="button">Export CSV</button>
+    </div>
+    <div class="scroll"><table id="claimsT"><thead><tr><th>Claim</th><th>Confined</th><th>Date returned</th><th>Deficiency</th><th>Comply until</th><th></th></tr></thead><tbody></tbody></table></div>
+    <span class="toast" id="claimToast" role="status"></span>
+  </section>
+
+  <details class="panel" id="pImport" hidden>
+    <summary>Add an RTH transmittal (PDF)</summary>
+    <div class="panel-body">
+      <p class="hint">Choose the PDF exactly as PhilHealth sent it. It is read in this browser and the file itself is not uploaded; only the claim list is saved. Claims already recorded are skipped.</p>
+      <div class="row3">
+        <div class="field"><label for="iFile">RTH PDF</label><input type="file" id="iFile" accept="application/pdf" multiple></div>
+        <div class="field"><label for="iPass">PDF password (if locked)</label><input type="password" id="iPass" autocomplete="off"></div>
+        <div class="field"><button class="btn" id="iRead" type="button">Read PDF</button></div>
+      </div>
+      <div id="iOut" role="status"></div>
+    </div>
+  </details>
 
   <section class="sec">
     <div class="sec-head"><h3>Daily filings</h3><span class="note" id="dailyNote"></span></div>
@@ -316,7 +382,7 @@ function scale(rate){
 
 function render(){
   if(!selected || !months().includes(selected)) selected = months().slice(-1)[0] || null;
-  renderRail(); renderLedger(); renderDaily();
+  renderRail(); renderLedger(); renderDaily(); renderClaims();
   if(!selected){ $('#result').innerHTML=''; $('#caveat').innerHTML=''; return; }
   const a = assess(selected);
 
@@ -395,6 +461,185 @@ function renderDaily(){
   $('#dailyNote').textContent = rows.length ? `${active} of ${rows.length} recorded days had filings.` : '';
 }
 
+/* ===== RTH deficiencies =====
+   One row per claim per transmittal (pc_rth_claims), read through
+   pc_rth_claim_list(): admins get names, the PIN account gets initials. */
+const ISSUES = {
+  esoa:['eSOA (XML)','missing or needs correction'], cf4xml:['CF4 XML error','for the service provider to fix'],
+  file:['Attachment will not open','or is missing'], lab:['Lab / diagnostic results','not attached'],
+  cf4:['CF4 incomplete','or no electronic CF4'], csf:['CSF','incomplete or wrong file'],
+  cf2:['CF2 dates and times','to be clarified'], soa:['Itemized SOA','not attached'],
+  prev:['Previous RTH letter','and validation report'], accr:['Doctor accreditation / TIN','belongs to another doctor'],
+  clarify:['Discrepancy','to be clarified'], other:['Other','']
+};
+const RULES = [['esoa',/prescribed eSOA/i],['cf4xml',/ERRORS ENCOUNTERED IN CF4 XML/i],['file',/Failed to load|Unavailable all/i],
+  ['lab',/REQUIRED LABORATORY/i],['cf4',/NO ELECTRONIC CF4|CF4 NOT PROPERLY/i],['csf',/\bCSF\b/],['cf2',/CLAIM FORM 2/i],
+  ['soa',/Statement of Account/i],['prev',/previous RTH Letter/i],['accr',/ACCREDITATION #/i],['clarify',/Please clarify/i]];
+let CLAIMS = [], CLAIMS_ERR = null, basis = 'released_on', fIssue = '';
+const issueName = c => (ISSUES[c]||[c])[0];
+const nice = d => d ? MONTHS[+d.slice(5,7)].slice(0,3)+' '+(+d.slice(8,10))+', '+d.slice(0,4) : '—';
+const todayISO = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila'}).format(new Date());
+const daysTo = d => Math.round((Date.parse(d)-Date.parse(todayISO()))/864e5);
+/* A claim number starts with the date it was first filed (YYMMDD). A later
+   received date means it had already been refiled once and came back again. */
+const isAgain = c => (!!c.received_on && c.claim_no.slice(0,6) !== c.received_on.slice(2).replace(/-/g,''))
+  || CLAIMS.some(o=>o.claim_no===c.claim_no && o.released_on<c.released_on);
+const isAdmin = () => PROFILE?.claims_role === 'admin';
+const count = (rows,code) => rows.filter(c=>c.issues.includes(code)).length;
+
+function renderClaims(){ renderTrend(); renderDue(); renderChips(); renderList(); }
+
+function renderTrend(){
+  const T = $('#trend'), hint = $('#trendHint');
+  document.querySelectorAll('[data-basis]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.basis===basis)));
+  const rows = CLAIMS.filter(c=>c[basis]);
+  if(!rows.length){ T.tHead.innerHTML=T.tFoot.innerHTML=''; hint.textContent='';
+    T.tBodies[0].innerHTML = `<tr><td class="empty">${CLAIMS_ERR ? 'Could not load the claims: '+esc(CLAIMS_ERR) : LIVE ? 'No transmittals recorded yet.' : 'Sign in to see returned claims.'}</td></tr>`; return; }
+  const have = [...new Set(rows.map(c=>mk(c[basis])))].sort();
+  let ks = []; for(let k=have[have.length-1]; k>=have[0]; k=prev(k)) ks.unshift(k);
+  ks = ks.slice(-12);
+  const by = Object.fromEntries(ks.map(k=>[k, rows.filter(c=>mk(c[basis])===k)]));
+  // The running month is left out of the comparison: it would always look better.
+  const filled = ks.filter(k=>by[k].length && k<mk(todayISO())), now = filled[filled.length-1], was = filled[filled.length-2];
+  const ret = basis==='released_on';
+  hint.textContent = ret
+    ? 'Counted in the month PhilHealth released the letter. The percentage is the share of that month\u2019s returned claims with the deficiency.' + (was ? ' The comparison uses the last two finished months.' : ' The comparison appears once two finished months are loaded. Add earlier transmittals below.')
+    : 'Counted in the month the patient was admitted, which is when the paperwork was made. Recent months can still rise as PhilHealth reviews more claims.';
+  const share = (k,c) => by[k].length ? count(by[k],c)/by[k].length*100 : 0;
+  const codes = Object.keys(ISSUES).filter(c=>count(rows,c)).sort((a,b)=>count(rows,b)-count(rows,a));
+  const showDiff = ret && was;
+  T.tHead.innerHTML = `<tr><th>Deficiency</th>${ks.map(k=>`<th class="num">${short(k)}</th>`).join('')}${showDiff?`<th class="num">${short(now)} vs ${short(was)}</th>`:''}</tr>`;
+  T.tBodies[0].innerHTML = codes.map(c=>{
+    const d = showDiff ? count(by[now],c)-count(by[was],c) : 0;
+    return `<tr><td><b>${esc(ISSUES[c][0])}</b><span class="pct">${esc(ISSUES[c][1])}</span></td>${ks.map(k=>{
+      if(!by[k].length) return '<td class="num tiny">—</td>';
+      const n=count(by[k],c), p=share(k,c);
+      return `<td class="num mono ${n?'hit':''}" style="${n?`background:rgba(175,31,45,${(.04+p/100*.22).toFixed(3)})`:''}">${n}<span class="pct">${n?Math.round(p)+'%':''}</span></td>`;
+    }).join('')}${showDiff?`<td class="num mono ${d>0?'up':d<0?'down':''}">${d>0?'\u25B2 '+d+' more':d<0?'\u25BC '+(-d)+' fewer':'same'}</td>`:''}</tr>`;
+  }).join('');
+  const line = (t,f) => `<tr><td>${t}</td>${ks.map(k=>`<td class="num mono">${f(k)}</td>`).join('')}${showDiff?'<td></td>':''}</tr>`;
+  T.tFoot.innerHTML = line('Claims listed', k=>by[k].length||'—')
+    + line('Returned again after refiling', k=>by[k].length ? by[k].filter(isAgain).length : '—')
+    + (ret ? line('Monthly RTH count on record', k=>RTH.has(k)?RTH.get(k).n.toLocaleString():'—') : '');
+}
+
+function renderDue(){
+  const g = {}; CLAIMS.forEach(c=>{ (g[c.released_on+'|'+c.due_on] ||= []).push(c); });
+  const open = CLAIMS.filter(c=>!c.refiled_on);
+  $('#dueNote').textContent = CLAIMS.length ? `${open.length} of ${CLAIMS.length} claims still to refile.` : '';
+  $('#dueT').tBodies[0].innerHTML = Object.keys(g).sort((a,b)=>a.split('|')[1]<b.split('|')[1]?-1:1).map(k=>{
+    const [rel,due]=k.split('|'), all=g[k], done=all.filter(c=>c.refiled_on).length, left=all.length-done, d=daysTo(due);
+    return `<tr><td class="mono">${nice(rel)}</td><td class="num mono">${all.length}</td><td class="num mono">${done}</td><td class="num mono"><b>${left}</b></td>
+      <td><div class="prog"><i style="width:${done/all.length*100}%"></i></div></td><td class="mono">${nice(due)}</td>
+      <td class="num mono" style="font-weight:600;color:${!left?'var(--ok)':d<=14?'var(--bad)':d<=30?'var(--warn)':'inherit'}">${!left?'Done':d<0?'Lapsed':d}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">Nothing to refile.</td></tr>';
+}
+
+function filtered(skipIssue){
+  const q=$('#fText').value.trim().toLowerCase(), m=$('#fMonth').value, st=$('#fState').value;
+  return CLAIMS.filter(c=>(!q || c.claim_no.includes(q) || c.patient.toLowerCase().includes(q))
+    && (!m || mk(c.released_on)===m) && (!st || (st==='open'?!c.refiled_on : st==='done'?!!c.refiled_on : isAgain(c)))
+    && (skipIssue || !fIssue || c.issues.includes(fIssue)));
+}
+function renderChips(){
+  const ms=[...new Set(CLAIMS.map(c=>mk(c.released_on)))].sort().reverse(), keep=$('#fMonth').value;
+  $('#fMonth').innerHTML='<option value="">All months</option>'+ms.map(k=>`<option value="${k}">Returned ${label(k)}</option>`).join('');
+  $('#fMonth').value = ms.includes(keep)?keep:'';
+  const rows=filtered(true), codes=Object.keys(ISSUES).filter(c=>count(rows,c)||c===fIssue).sort((a,b)=>count(rows,b)-count(rows,a));
+  $('#issueChips').innerHTML = CLAIMS.length ? [['','All',rows.length], ...codes.map(c=>[c,issueName(c),count(rows,c)])].map(([c,t,n])=>
+    `<button class="chip" type="button" data-issue="${c}" aria-pressed="${c===fIssue}">${esc(t)}<b>${n}</b></button>`).join('') : '';
+}
+function renderList(){
+  const rows=filtered();
+  $('#claimsNote').textContent = CLAIMS.length ? `${rows.length} shown. A claim can have more than one deficiency.` : '';
+  $('#claimsT').tBodies[0].innerHTML = rows.map(c=>`<tr class="${c.refiled_on?'done':''}">
+    <td><b>${esc(c.patient)}</b><br><span class="tiny">${esc(c.claim_no)}</span>${isAgain(c)?'<br><span class="again">Returned again</span>':''}</td>
+    <td class="tiny" style="white-space:nowrap">${nice(c.admitted_on)}<br>to ${nice(c.discharged_on)}</td>
+    <td class="tiny" style="white-space:nowrap">${nice(c.released_on)}</td>
+    <td><p class="def"><b>${c.issues.map(i=>esc(issueName(i))).join(' + ')}</b><br>${c.deficiency.map(esc).join('<br>')}</p>${c.note?`<p class="def-note">Note: ${esc(c.note)}</p>`:''}</td>
+    <td class="tiny" style="white-space:nowrap">${nice(c.due_on)}</td>
+    <td>${c.refiled_on?`<span class="tiny down">Refiled<br>${nice(c.refiled_on)}</span><br>`:''}${isAdmin()?`<button class="btn ghost sm" type="button" data-refile="${c.id}">${c.refiled_on?'Undo':'Mark refiled'}</button>`:''}</td></tr>`).join('')
+    || `<tr><td colspan="6" class="empty">${!LIVE?'Sign in to see returned claims.':CLAIMS.length?'No claims match these filters.':'No transmittals recorded yet.'}</td></tr>`;
+}
+document.querySelectorAll('[data-basis]').forEach(b=>b.onclick=()=>{ basis=b.dataset.basis; renderTrend(); });
+$('#issueChips').onclick = e=>{ const b=e.target.closest('[data-issue]'); if(b){ fIssue=b.dataset.issue; renderChips(); renderList(); } };
+['#fText','#fMonth','#fState'].forEach(s=>$(s).addEventListener('input',()=>{ renderChips(); renderList(); }));
+$('#claimsT').onclick = async e=>{
+  const b=e.target.closest('[data-refile]'); if(!b) return;
+  const c=CLAIMS.find(x=>x.id===b.dataset.refile), on=c.refiled_on?null:todayISO();
+  b.disabled=true;
+  const {data,error}=await sb.from('pc_rth_claims').update({refiled_on:on, refiled_by:on?PROFILE.id:null}).eq('id',c.id).select('id');
+  if(error||!data?.length){ b.disabled=false; say('#claimToast','Not saved: '+(error?.message||'no access'),6000); return; }
+  c.refiled_on=on; renderClaims(); say('#claimToast', on?'Marked as refiled':'Moved back to open');
+};
+$('#csvBtn').onclick = ()=>{
+  const q=v=>{ v=String(v??''); if(/^[=+\-@]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; };
+  const head=['Claim no.','Patient','Admitted','Discharged','Claim received','Date returned','Comply until','Deficiency','PhilHealth wording','Note','Returned again','Refiled on'];
+  const body=filtered().map(c=>['="'+c.claim_no+'"',c.patient,c.admitted_on,c.discharged_on,c.received_on,c.released_on,c.due_on,c.issues.map(issueName).join(' + '),c.deficiency.join('; '),c.note,isAgain(c)?'Yes':'',c.refiled_on]);
+  const csv='\uFEFF'+[head,...body].map(r=>r.map((v,i)=>i===0&&/^="/.test(v)?'"'+v.replace(/"/g,'""')+'"':q(v)).join(',')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='RTH-claims-'+todayISO()+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+
+/* ----- reading a PhilHealth RTH PDF ----- */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let PENDING=[];
+function loadPdfJs(){
+  return window.pdfjsLib ? Promise.resolve() : new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=PDFJS+'pdf.min.js';
+    s.onload=()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'; ok(); }; s.onerror=()=>no(new Error('The PDF reader did not load. Check the connection.')); document.head.appendChild(s); });
+}
+async function pageLines(page){
+  const out=[]; (await page.getTextContent()).items.forEach(t=>{ if(!t.str.trim()) return; const x=t.transform[4], y=t.transform[5];
+    let l=out.find(o=>Math.abs(o.y-y)<3); if(!l) out.push(l={y,p:[]}); l.p.push([x,t.str]); });
+  return out.sort((a,b)=>b.y-a.y).map(l=>l.p.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim());
+}
+const us = s=>{ const m=String(s||'').match(/(\d\d)\/(\d\d)\/(\d{4})/); return m?`${m[3]}-${m[1]}-${m[2]}`:null; };
+const longDate = s=>{ const m=String(s||'').match(/([A-Z][a-z]+) (\d{1,2}), (\d{4})/); const i=m?MONTHS.indexOf(m[1]):-1; return i>0?`${m[3]}-${String(i).padStart(2,'0')}-${m[2].padStart(2,'0')}`:null; };
+function parseRth(pages){
+  const first=pages[0].join('\n'), batch=us((first.match(/\d\d\/\d\d\/\d{4}/)||[])[0]);
+  if(!/RTH Transmittal/i.test(first)) throw new Error('this is not an RTH transmittal');
+  const expected=+((first.match(/RTH Count\s*:?\s*(\d+)/)||[])[1]||0), got={}, rows=[];
+  pages.forEach(L=>L.forEach(l=>{ const c=l.match(/\b(\d{13})\b/), d=l.match(/\d\d\/\d\d\/\d{4}/g); if(c&&d&&d.length>=3) got[c[1]]=us(d[d.length-1]); }));
+  pages.forEach(L=>{
+    const t=L.join('\n'), claim=(t.match(/\*(\d{13})\*/)||[])[1]; if(!claim) return;
+    const a=L.findIndex(l=>/^following requirement/i.test(l)), z=L.findIndex(l=>/^You are requested to comply/i.test(l)), n=L.findIndex((l,i)=>i>a&&/^NOTE:/.test(l));
+    if(a<0||z<0||n<0) throw new Error('claim '+claim+' could not be read');
+    const def=[]; L.slice(a+1,n).forEach(l=>{ if(/^FIX AND RE-FILE/.test(l)&&def.length) def[def.length-1]+=' '+l; else def.push(l); });
+    const txt=def.join(' '), issues=RULES.filter(r=>r[1].test(txt)).map(r=>r[0]), conf=t.match(/Confinement Period\s*:?\s*(\S+) to (\S+)/)||[];
+    rows.push({claim_no:claim, batch_date:batch, released_on:longDate(L.find(l=>longDate(l))), due_on:longDate((t.match(/above until \w+, (\w+ \d+, \d{4})/)||[])[1]),
+      patient:((t.match(/Name of Patient\s*:?\s*(.+)/)||[])[1]||'').trim(), admitted_on:us(conf[1]), discharged_on:us(conf[2]), received_on:got[claim]||null,
+      issues:issues.length?issues:['other'], deficiency:def, note:[L[n].replace(/^NOTE:\s*/,''),...L.slice(n+1,z)].join(' ').trim()||null});
+  });
+  const bad=rows.find(r=>!r.batch_date||!r.released_on||!r.due_on||!r.patient);
+  if(bad) throw new Error('claim '+bad.claim_no+' is missing a date or a name');
+  if(!rows.length||rows.length!==expected) throw new Error(`the transmittal says ${expected} claims but ${rows.length} letters were found`);
+  return rows;
+}
+$('#iRead').onclick = async ()=>{
+  const files=[...$('#iFile').files], out=$('#iOut'); PENDING=[];
+  if(!files.length){ out.textContent='Choose a PDF first.'; return; }
+  out.textContent='Reading\u2026'; $('#iRead').disabled=true;
+  const msgs=[];
+  try{ await loadPdfJs();
+    for(const f of files){
+      try{
+        const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(), password:$('#iPass').value||undefined, isEvalSupported:false}).promise, pages=[];
+        for(let i=1;i<=doc.numPages;i++) pages.push(await pageLines(await doc.getPage(i)));
+        const rows=parseRth(pages), known=new Set([...CLAIMS,...PENDING].map(c=>c.claim_no+c.batch_date)), fresh=rows.filter(r=>!known.has(r.claim_no+r.batch_date));
+        PENDING.push(...fresh);
+        msgs.push(`${f.name}: ${rows.length} claims released ${nice(rows[0].released_on)}, ${fresh.length} new`);
+      }catch(e){ msgs.push(`${f.name}: not read. ${e.name==='PasswordException'?'The PDF is locked; check the password.':e.message}`); }
+    }
+  }catch(e){ msgs.push(e.message); }
+  $('#iRead').disabled=false;
+  out.innerHTML = msgs.map(m=>`<div class="hint" style="margin:0 0 6px">${esc(m)}</div>`).join('') + (PENDING.length?`<button class="btn" id="iSave" type="button">Save ${PENDING.length} claims</button>`:'');
+  if(PENDING.length) $('#iSave').onclick = async ()=>{
+    $('#iSave').disabled=true;
+    const {data,error}=await sb.from('pc_rth_claims').upsert(PENDING,{onConflict:'claim_no,batch_date',ignoreDuplicates:true}).select('id');
+    if(error){ $('#iSave').disabled=false; out.insertAdjacentHTML('beforeend',`<div class="gate-err">Not saved: ${esc(error.message)}</div>`); return; }
+    PENDING=[]; $('#iFile').value=''; out.textContent=`${data.length} claims saved.`; scheduleReload();
+  };
+};
+
 /* ===== sheet sync ===== */
 function renderSync(){
   const box = $('#syncBox');
@@ -433,16 +678,29 @@ $('#saveRth').onclick = async ()=>{
 function setLive(s,t){ $('#live').classList.toggle('on',s==='on'); $('#live').classList.toggle('err',s==='err'); $('#liveTxt').textContent=t; }
 const stamp = () => setLive('on','Live · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}));
 
+/* The API returns at most 1,000 rows a call, and a bad month alone is 600+. */
+async function loadClaims(){
+  const all=[];
+  for(;;){
+    const {data,error} = await sb.rpc('pc_rth_claim_list').range(all.length, all.length+999);
+    if(error) return {error};
+    all.push(...data);
+    if(data.length<1000) return {data:all};
+  }
+}
 async function loadAll(){
-  const [d,r,y] = await Promise.all([
+  const [d,r,y,c] = await Promise.all([
     sb.from('pc_daily').select('submitted_on,total').order('submitted_on'),
     sb.from('pc_rth').select('period,returned,returned_amount'),
-    sb.from('pc_sync').select('*').eq('id',1).maybeSingle()
+    sb.from('pc_sync').select('*').eq('id',1).maybeSingle(),
+    loadClaims()
   ]);
   if(d.error||r.error){ setLive('err','Load failed'); return false; }
   DAILY = new Map((d.data||[]).map(x=>[x.submitted_on, x.total]));
   RTH   = new Map((r.data||[]).map(x=>[String(x.period).slice(0,7), {n:x.returned, amount:x.returned_amount===null?null:+x.returned_amount}]));
   SYNC  = y.data || null;
+  CLAIMS_ERR = c.error ? c.error.message : null;
+  CLAIMS = c.data || [];
   return true;
 }
 function scheduleReload(){
@@ -455,6 +713,7 @@ function subscribe(){
     .on('postgres_changes',{event:'*',schema:'public',table:'pc_daily'}, scheduleReload)
     .on('postgres_changes',{event:'*',schema:'public',table:'pc_rth'},   scheduleReload)
     .on('postgres_changes',{event:'*',schema:'public',table:'pc_sync'},  scheduleReload)
+    .on('postgres_changes',{event:'*',schema:'public',table:'pc_rth_claims'}, scheduleReload)
     .subscribe(s=>{
       if(s==='SUBSCRIBED') setLive('on','Live');
       else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT') setLive('err','Reconnecting');
@@ -483,6 +742,7 @@ async function startSession(){
   $('#brand').hidden  = true;
   const ro = PROFILE.claims_role === 'viewer';
   ['#pSync','#pRth'].forEach(s=> ro ? $(s).setAttribute('data-readonly','') : $(s).removeAttribute('data-readonly'));
+  $('#pImport').hidden = ro;
   LIVE = await loadAll();
   if(LIVE){ selected=null; render(); renderSync(); subscribe(); }
 }
